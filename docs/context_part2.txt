@@ -1,4 +1,1085 @@
-﻿## app/Views/profile/index.php
+﻿## app/Views/items/deleted_items.php
+```php
+<?php echo $this->extend('layout'); ?>
+<?php echo $this->section('content'); ?>
+
+<div class="actions-container">
+    <a href="<?php echo base_url('/'); ?>"
+        onclick="return retourAuxCartes(event, this.href);"
+        class="btn btn-cancel">Retour aux cartes</a>
+</div>
+
+<div class="container">
+    <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 15px;">
+        <h2 style="margin: 0;">Corbeille</h2>
+
+        <?php if (!empty($deletedItems)) { ?>
+        <div style="display: flex; gap: 10px;">
+            <a href="<?php echo base_url('ra'); ?>" class="btn btn-success"
+                onclick="return confirm('Êtes-vous sûr de vouloir restaurer TOUTES les cartes de la corbeille ?');">
+                Tout restaurer
+            </a>
+            <a href="<?php echo base_url('re'); ?>" class="btn" style="background-color: var(--danger); color: #fff;"
+                onclick="return confirm('ATTENTION ACTION IRRÉVERSIBLE !\nÊtes-vous sûr de vouloir détruire DÉFINITIVEMENT toutes les cartes de cette page ?');">
+                Tout détruire
+            </a>
+        </div>
+        <?php } ?>
+    </div>
+
+    <?php if (empty($deletedItems)) { ?>
+    <div class="empty-state">
+        <h3 style="color: var(--text-main);">Aucune carte dans la corbeille.</h3>
+        <p>Les cartes supprimées apparaîtront ici.</p>
+    </div>
+    <?php } else { ?>
+    <div class="cards-grid">
+        <?php foreach ($deletedItems as $item) { ?>
+        <div class="card fade-in" data-id="<?php echo esc($item->id); ?>" style="opacity: 0.8; filter: grayscale(20%);">
+
+            <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
+                <div class="card-body">
+                    <!-- Indication visuelle de la suppression -->
+                    <div style="margin-bottom: 10px;">
+                        <span
+                            style="background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">
+                            Supprimée le : <?php echo date('d/m/Y', strtotime($item->deleted_at)); ?>
+                        </span>
+                    </div>
+
+                    <h4 class="card-title search-target-title"><?php echo htmlspecialchars($item->titre); ?></h4>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Auteur :
+                        <?php echo htmlspecialchars($item->author_name ?? 'Inconnu'); ?></p>
+
+                    <?php if (!empty($item->description)) { ?>
+                    <p class="card-desc search-target-desc"><?php echo htmlspecialchars($item->description); ?></p>
+                    <?php } ?>
+
+                    <div class="card-badges">
+                        <?php if (!empty($item->saison)) { ?>
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <span class="badge badge-season">S. <span
+                                    id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
+                                        echo ' / '.htmlspecialchars($item->total_saisons);
+                                    } ?></span>
+                        </div>
+                        <?php } ?>
+
+                        <?php if (!empty($item->episode)) { ?>
+                        <div style="display: flex; flex-direction: column; align-items: center;">
+                            <span class="badge badge-episode">Ép. <span
+                                    id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><?php if (!empty($item->total_episodes)) {
+                                        echo ' / '.htmlspecialchars($item->total_episodes);
+                                    } ?></span>
+                        </div>
+                        <?php } ?>
+                    </div>
+                </div>
+
+                <?php if (!empty($item->image)) { ?>
+                <div class="card-image">
+                    <img src="<?php echo htmlspecialchars($item->image); ?>"
+                        alt="<?php echo htmlspecialchars($item->titre); ?>" class="image-view" loading="lazy"
+                        decoding="async" fetchpriority="low">
+                </div>
+                <?php } ?>
+            </a>
+
+            <div class="card-actions-bottom" style="justify-content: space-between;">
+                <a href="<?php echo base_url('rr/'.$item->id); ?>" class="btn-icon btn-edit-sm"
+                    style="color: var(--success); font-weight: bold;">
+                    Restaurer
+                </a>
+                <a href="<?php echo base_url('rd/'.$item->id); ?>"
+                    onclick="return confirm('Êtes-vous sûr de vouloir détruire définitivement cette carte ?');"
+                    class="btn-icon btn-delete-sm" style="color: var(--danger);">
+                    Détruire
+                </a>
+            </div>
+        </div>
+        <?php } ?>
+    </div>
+    <?php } ?>
+</div>
+
+<?php echo $this->endSection(); ?>
+```
+
+## app/Views/items/global_items.php
+```php
+<?php echo $this->extend('layout'); ?>
+<?php echo $this->section('content'); ?>
+
+<div class="actions-container">
+    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
+        class="btn btn-cancel">Retour aux cartes</a>
+</div>
+
+<div style="margin-bottom: 2.5rem;">
+    <h2>Cartes intéressantes</h2>
+    <p style="color: var(--text-muted);">Voici les cartes publiques créées par la communauté. (Non vérifiées par
+        l'Admin).</p>
+</div>
+
+<?php if (empty($items)) { ?>
+<div class="empty-state">
+    <h3 style="color: var(--text-main);">Aucune carte publique à transférer.</h3>
+    <p>Les cartes partagées par les utilisateurs apparaîtront ici.</p>
+</div>
+<?php } else { ?>
+<div class="cards-grid">
+    <?php foreach ($items as $item) { ?>
+    <div class="card fade-in <?php echo 'Terminé' === $item->status ? 'status-completed' : ''; ?>"
+        id="card-<?php echo esc($item->id); ?>"
+        data-id="<?php echo esc($item->id); ?>"
+        data-status="<?php echo esc($item->status); ?>"
+        data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
+
+        <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
+            <div class="card-body">
+                <?php
+                        $isFuture = false;
+        $dateSortieFormatted = '';
+        $textColor = '';
+
+        if (!empty($item->date_sortie)) {
+            $timezone = new DateTimeZone('Europe/Paris');
+            $dateSortie = new DateTime($item->date_sortie, $timezone);
+            $now = new DateTime('now', $timezone);
+            if ($dateSortie > $now) {
+                $isFuture = true;
+                $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
+                $textColor = 'color: var(--danger);';
+            }
+        }
+        ?>
+
+                <h4 class="card-title search-target-title" style="<?php echo $textColor; ?>">
+                    <?php echo htmlspecialchars($item->titre); ?></h4>
+
+                <?php if ($isFuture) { ?>
+                <p class="card-date" style="<?php echo $textColor; ?>">Suivant le : <?php echo $dateSortieFormatted; ?>
+                </p>
+                <?php } ?>
+
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Status :
+                    <span id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span>
+                </p>
+
+                <?php
+            $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
+        $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
+
+        if ($isPendingNew || $hasPendingRevision) {
+            ?>
+                <div
+                    style="background-color: var(--warning); color: var(--text-main); padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.8rem; display: inline-block; margin-top: 5px; margin-bottom: 5px;">
+                    <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
+                </div>
+                <?php } ?>
+
+                <?php if (!empty($item->description)) { ?>
+                <p class="card-desc search-target-desc"><?php echo htmlspecialchars($item->description); ?></p>
+                <?php } ?>
+
+                <div class="card-badges">
+                    <?php if (!empty($item->saison)) { ?>
+                    <div style="display: flex; flex-direction: column; align-items: center;">
+                        <span class="badge badge-season">
+                            Saison <span
+                                id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
+                                    echo ' / '.htmlspecialchars($item->total_saisons);
+                                } ?>
+                        </span>
+                        <?php if (!empty($item->total_saisons) && !empty($item->saison)) {
+                            $saisons_restantes = max(0, $item->total_saisons - $item->saison);
+                            if ($saisons_restantes > 0) {
+                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$saisons_restantes} restantes)</span>";
+                            } else {
+                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminée</span>";
+                            }
+                        } ?>
+                    </div>
+                    <?php } ?>
+
+                    <?php if (!empty($item->episode)) { ?>
+                    <div style="display: flex; flex-direction: column; align-items: center;">
+                        <span class="badge badge-episode">
+                            Ép. <span
+                                id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><span
+                                id="ep-total-<?php echo $item->id; ?>"><?php if (!empty($item->total_episodes)) {
+                                    echo ' / '.htmlspecialchars($item->total_episodes);
+                                } ?></span>
+
+                            <?php if (auth()->loggedIn() && (int) $item->id_user === (int) auth()->id()) { ?>
+                            <button type="button" class="btn-increment btn-increment-episode"
+                                data-id="<?php echo $item->id; ?>">+1</button>
+                            <?php } ?>
+                        </span>
+
+                        <?php if (!empty($item->total_episodes) && !empty($item->episode)) {
+                            $restants = max(0, $item->total_episodes - $item->episode);
+                            if ($restants > 0) {
+                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$restants} restants)</span>";
+                            } else {
+                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminé</span>";
+                            }
+                        } ?>
+                    </div>
+                    <?php } ?>
+                </div>
+            </div>
+
+            <?php if (!empty($item->image)) { ?>
+            <div class="card-image">
+                <img src="<?php echo htmlspecialchars($item->image); ?>"
+                    alt="<?php echo htmlspecialchars($item->titre); ?>" class="image-view" loading="lazy"
+                    decoding="async" fetchpriority="low">
+            </div>
+            <?php } ?>
+        </a>
+
+        <div class="card-actions-bottom">
+            <a href="<?php echo base_url('u/'.esc($item->id)); ?>" class="btn-icon btn-edit-sm">S'approprier la
+                carte (Admin)</a>
+        </div>
+    </div>
+    <?php } ?>
+</div>
+<?php } ?>
+
+<script>
+window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?>;
+</script>
+
+<?php echo $this->endSection(); ?>
+```
+
+## app/Views/items/item_form.php
+```php
+<?php echo $this->extend('layout'); ?>
+<?php echo $this->section('content'); ?>
+
+<div class="actions-container">
+    <a href="<?php echo esc($redirect_url); ?>" onclick="return retourAuxCartes(event, this.href);"
+        class="btn btn-cancel">Retour aux cartes</a>
+</div>
+
+<div class="form-container card">
+    <h2 class="header-title"><?php echo isset($item) ? '📝 Modifier la carte' : '+ Ajouter une carte'; ?></h2>
+
+    <form action="<?php echo base_url('s'); ?>" method="POST">
+        <!-- Sauvegarde de l'URL précédente pour rediriger l'utilisateur au bon endroit -->
+        <input type="hidden" name="redirect_url" value="<?php echo esc($redirect_url); ?>">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="id" value="<?php echo isset($item) ? esc($item->id) : ''; ?>">
+
+        <!-- Bouton API d'auto-remplissage via TMDB / Mangadex -->
+        <div style="text-align: right; margin-bottom: 10px;">
+            <button type="button" id="btn-api-search" class="btn btn-primary btn-sm">🪄 Auto-remplir</button>
+            <small id="api-status" style="display:none; color: var(--success);"></small>
+        </div>
+
+        <div class="form-group" style="position: relative;">
+            <label for="titre" class="form-label">Titre *</label>
+            <input type="text" id="titre" name="titre" class="form-control" autocomplete="off"
+                value="<?php echo isset($item) ? esc($item->titre) : ''; ?>" required>
+            <small class="form-help">Saisis un titre puis choisis une suggestion, ou continue sans
+                auto-remplissage.</small>
+            <button type="button" id="clear-api-search" class="btn btn-cancel btn-sm" hidden>Effacer les
+                résultats</button>
+
+            <!-- Conteneur pour afficher les résultats de l'API -->
+            <div id="api-results-container"
+                style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); max-height: 350px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 5px;">
+            </div>
+        </div>
+
+        <div class="form-group row">
+            <div class="col-half">
+                <label for="id_division" class="form-label">Division *</label>
+                <select id="id_division" name="id_division" class="form-control" required>
+                    <option value="" disabled <?php echo !isset($item) ? 'selected' : ''; ?>>-- Sélectionner --</option>
+                    <?php foreach ($divisions as $div) { ?>
+                    <option value="<?php echo esc($div['id']); ?>"
+                        <?php echo (isset($item) && $item->id_division == $div['id']) ? 'selected' : ''; ?>>
+                        <?php echo esc($div['nom']); ?></option>
+                    <?php } ?>
+                </select>
+            </div>
+
+            <div class="col-half">
+                <label for="sous_categorie_select" class="form-label">Sous-catégorie (Optionnel)</label>
+                <select id="sous_categorie_select" name="sous_categorie_select" class="form-control"
+                    onchange="toggleNewSubCategory()">
+                    <option value="">-- Aucune --</option>
+                    <?php
+                    $itemSub = isset($item) ? $item->sous_categorie : '';
+$found = false;
+
+if (isset($subCategories) && is_array($subCategories)) {
+    foreach ($subCategories as $sub) {
+        $selected = ($itemSub === $sub) ? 'selected' : '';
+        if ($selected) {
+            $found = true;
+        }
+        ?>
+                    <option value="<?php echo esc($sub); ?>" <?php echo $selected; ?>><?php echo esc($sub); ?></option>
+                    <?php
+    }
+}
+?>
+
+                    <?php if ($itemSub && !$found) { ?>
+                    <option value="<?php echo esc($itemSub); ?>" selected><?php echo esc($itemSub); ?></option>
+                    <?php } ?>
+
+                    <option value="__NEW__" style="font-weight: bold; color: var(--primary);">+ Créer une nouvelle...
+                    </option>
+                </select>
+                <!-- Champ masqué qui s'affiche si l'utilisateur veut créer une nouvelle sous-catégorie -->
+                <input type="text" id="sous_categorie_new" name="sous_categorie_new" class="form-control"
+                    style="display: none; margin-top: 10px;" placeholder="Nom de la nouvelle sous-catégorie">
+            </div>
+        </div>
+
+        <div class="form-group row">
+            <div class="col-half">
+                <label for="status" class="form-label">Statut</label>
+                <select id="status" name="status" class="form-control">
+                    <?php $currentStatus = isset($item) ? $item->status : 'Aucun'; ?>
+                    <?php foreach ($statuts as $statut) { ?>
+                    <option value="<?php echo esc($statut['nom']); ?>"
+                        <?php echo ($statut['nom'] == $currentStatus) ? 'selected' : ''; ?>>
+                        <?php echo esc($statut['nom']); ?></option>
+                    <?php } ?>
+                </select>
+            </div>
+
+            <div id="public-option" class="col-half"
+                style="display: <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'none' : 'flex'; ?>; align-items: flex-end; padding-bottom: 5px;"
+                <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'hidden' : ''; ?>>
+                <div>
+                    <input type="checkbox" id="is_public" name="is_public" value="1"
+                        <?php echo (isset($item) && in_array($item->is_public, [1, 2])) ? 'checked' : ''; ?>>
+                    <label for="is_public" class="form-label" style="display:inline; margin-left: 8px;">Rendre ce lien
+                        visible au public</label>
+                    <small style="display: block; margin-top: 5px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--danger)"
+                            class="bi bi-exclamation-circle-fill" viewBox="0 0 16 16">
+                            <path
+                                d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M8 4a.905.905 0 0 0-.9.995l.35 3.507a.552.552 0 0 0 1.1 0l.35-3.507A.905.905 0 0 0 8 4m.002 6a1 1 0 1 0 0 2 1 1 0 0 0 0-2" />
+                        </svg> Le partage de cette carte peut la rendre visible publiquement.
+                    </small>
+                    <div id="public-preview" class="form-help" hidden>Le titre, l’image, la description et le lien
+                        seront visibles sur la carte publique. La progression peut être partagée avec cette carte.</div>
+                </div>
+            </div>
+        </div>
+
+        <details class="form-group" id="optional-fields"
+            <?php echo (isset($item) && (!empty($item->description) || !empty($item->image) || !empty($item->date_sortie))) ? 'open' : ''; ?>>
+            <summary class="form-label" style="cursor:pointer">Détails complémentaires (description, sortie, image)
+            </summary>
+            <div class="form-group">
+                <label for="description" class="form-label">Description</label>
+                <?php
+                $descLen = isset($item) ? mb_strlen($item->description ?? '') : 0;
+// Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
+$maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
+?>
+                <textarea id="description" name="description" class="form-control" rows="1"
+                    <?php echo $maxLimitAttr; ?>><?php echo isset($item) ? esc($item->description) : ''; ?></textarea>
+                <small id="char-count"
+                    style="display: block; text-align: right; margin-top: 5px; font-weight: bold;"></small>
+            </div>
+            <div class="form-group">
+                <label for="date_sortie" class="form-label">Date et heure de sortie</label>
+                <div style="display: grid; gap: 10px;">
+                    <input type="datetime-local" id="date_sortie" name="date_sortie" class="form-control"
+                        value="<?php echo (isset($item) && $item->date_sortie) ? date('Y-m-d\TH:i', strtotime($item->date_sortie)) : ''; ?>">
+                    <button type="button" class="btn btn-cancel"
+                        onclick="document.getElementById('date_sortie').value = '';">Ne pas définir</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="img" class="form-label">Image (URL) :</label>
+                <small style="display: block; margin-bottom: 10px; color: var(--text-muted);">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
+                        class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
+                        <path
+                            d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
+                    </svg>
+                    <strong>Astuce :</strong> Si l'image automatique ne convient pas, trouvez des affiches de haute
+                    qualité
+                    sur
+                    <a href="https://theposterdb.com/" target="_blank"
+                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">TPDb
+                        (Films/Séries)</a>
+                    ou
+                    <a href="https://myanimelist.net/" target="_blank"
+                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">MyAnimeList</a>.<br>
+                    Format recommandé : <strong>400x600 (Ratio 2:3)</strong>.
+                </small>
+
+                <div style="display: flex; gap: 15px; align-items: flex-start;">
+                    <div style="flex-grow: 1;">
+                        <input type="text" id="img" name="image" class="form-control"
+                            value="<?php echo htmlspecialchars($item->image ?? ''); ?>"
+                            placeholder="https://exemple.com/image.jpg">
+                    </div>
+                    <!-- Box d'aperçu dynamique de l'image -->
+                    <div
+                        style="flex-shrink: 0; width: 80px; height: 120px; border: 2px dashed var(--border-color); border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--bg-body); transition: var(--transition);">
+                        <img id="img-preview" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu"
+                            style="width: 100%; height: 100%; object-fit: cover; display: <?php echo !empty($item->image) ? 'block' : 'none'; ?>;">
+                        <span id="img-placeholder"
+                            style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 5px; display: <?php echo empty($item->image) ? 'block' : 'none'; ?>;">Aperçu</span>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <div class="form-group">
+            <label for="lien" class="form-label">Lien (URL) :</label>
+            <small style="user-select: text;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
+                    class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
+                    <path
+                        d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
+                </svg>
+                Astuce : <b>{s}</b> = saison, <b>{ep}</b> = épisode normal (1). <br>
+                Utilise <b>{ep2}</b>, <b>{ep3}</b> ou <b>{ep4}</b> pour forcer les zéros (ex: <b>01</b>, <b>001</b>,
+                <b>0001</b>).
+            </small>
+            <input type="text" id="lien" name="lien" class="form-control"
+                value="<?php echo htmlspecialchars($item->lien ?? ''); ?>">
+        </div>
+
+        <fieldset id="progress-fields" class="form-group" style="border:0;padding:0;margin:0;">
+            <legend class="form-label">Progression <small>(facultatif)</small></legend>
+            <div class="form-group row" style="gap: 15px;">
+                <div style="flex: 1;">
+                    <label for="saison" class="form-label">Saison actuelle</label>
+                    <input type="number" id="saison" name="saison" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->saison) : ''; ?>">
+                </div>
+                <div style="flex: 1;">
+                    <label for="total_saisons" class="form-label">Total saisons</label>
+                    <input type="number" id="total_saisons" name="total_saisons" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->total_saisons) : ''; ?>">
+                </div>
+            </div>
+
+            <div class="form-group row" style="gap: 15px;">
+                <div style="flex: 1;">
+                    <label for="episode" class="form-label">Épisode actuel</label>
+                    <input type="number" id="episode" name="episode" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->episode) : ''; ?>">
+                </div>
+                <div style="flex: 1;">
+                    <label for="total_episodes" class="form-label">Total épisodes (de la saison)</label>
+                    <input type="number" id="total_episodes" name="total_episodes" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->total_episodes) : ''; ?>">
+                </div>
+            </div>
+
+        </fieldset>
+        <div class="form-actions">
+            <a href="<?php echo esc($redirect_url); ?>" onclick="return retourAuxCartes(event, this.href);"
+                class="btn btn-cancel">Annuler</a>
+            <button type="submit" class="btn btn-success">Enregistrer</button>
+        </div>
+    </form>
+</div>
+
+<?php echo $this->endSection(); ?>
+```
+
+## app/Views/layout.php
+```php
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?php echo env('SITENAME'); ?></title>
+    <meta name="description"
+        content="Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres préférées.">
+    <meta property="og:title" content="<?php echo env('SITENAME'); ?>">
+    <meta property="og:description" content="Centralisez et suivez votre progression sur vos œuvres préférées.">
+    <meta property="og:image" content="<?php echo base_url('favicon.ico?v=2'); ?>">
+    <meta property="og:url" content="<?php echo base_url(); ?>">
+    <meta property="og:type" content="website">
+
+    <link rel="icon" type="image/x-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
+    <link rel="apple-touch-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
+
+    <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
+    <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
+    <link rel="preconnect" href="https://cdn.myanimelist.net" crossorigin>
+    <link rel="dns-prefetch" href="https://image.tmdb.org">
+    <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
+    <meta id="meta-theme-color" name="theme-color" content="#111318">
+
+    <?php
+    $dbPalette = null;
+    $dbMode = null;
+    if (auth()->loggedIn()) {
+        $themeUser = auth()->user();
+        $allowedPalettes = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
+        $allowedModes = ['light', 'dark'];
+        if (isset($themeUser->theme_palette) && in_array((string) $themeUser->theme_palette, $allowedPalettes, true)) {
+            $dbPalette = (string) $themeUser->theme_palette;
+        }
+        if (isset($themeUser->theme_mode) && in_array((string) $themeUser->theme_mode, $allowedModes, true)) {
+            $dbMode = (string) $themeUser->theme_mode;
+        }
+    }
+    ?>
+    <!-- Restauration du thème avant le rendu (priorité BDD si connecté, sinon localStorage) -->
+    <script>
+    (function() {
+        var palettes = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
+        var modes = ['light', 'dark'];
+        var dbPalette = <?php echo json_encode($dbPalette); ?>;
+        var dbMode = <?php echo json_encode($dbMode); ?>;
+        var palette = 'gold';
+        var mode = 'dark';
+
+        if (dbPalette && palettes.indexOf(dbPalette) !== -1 && dbMode && modes.indexOf(dbMode) !== -1) {
+            palette = dbPalette;
+            mode = dbMode;
+            try {
+                localStorage.setItem('theme_palette', palette);
+                localStorage.setItem('theme_mode', mode);
+                localStorage.setItem('theme', mode);
+            } catch (_) {}
+        } else {
+            try {
+                var storedPalette = localStorage.getItem('theme_palette');
+                var storedMode = localStorage.getItem('theme_mode');
+                if (palettes.indexOf(storedPalette) !== -1) {
+                    palette = storedPalette;
+                }
+                if (modes.indexOf(storedMode) !== -1) {
+                    mode = storedMode;
+                } else {
+                    var legacy = localStorage.getItem('theme');
+                    if (legacy === 'light') {
+                        palette = 'gold';
+                        mode = 'light';
+                    } else if (legacy === 'obsidian') {
+                        palette = 'obsidian';
+                        mode = 'dark';
+                    } else if (legacy === 'midnight') {
+                        palette = 'midnight';
+                        mode = 'dark';
+                    } else if (legacy === 'emerald') {
+                        palette = 'emerald';
+                        mode = 'dark';
+                    }
+                }
+            } catch (_) {}
+        }
+
+        document.documentElement.setAttribute('data-theme', palette + '-' + mode);
+        document.documentElement.setAttribute('data-mode', mode);
+        document.documentElement.setAttribute('data-bs-theme', mode);
+    })();
+    </script>
+
+    <!-- Gestion du cache des assets -->
+    <?php
+$rootCssVersion = file_exists(FCPATH . 'assets/root.css') ? filemtime(FCPATH . 'assets/root.css') : '1';
+$styleCssVersion = file_exists(FCPATH . 'assets/style.css') ? filemtime(FCPATH . 'assets/style.css') : '1';
+$avatarCssVersion = file_exists(FCPATH . 'assets/avatar.css') ? filemtime(FCPATH . 'assets/avatar.css') : '1';
+$scriptJsVersion = file_exists(FCPATH . 'assets/script.js') ? filemtime(FCPATH . 'assets/script.js') : '1';
+$profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH . 'assets/profile.js') : '1';
+$categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
+$currentPath = trim((string) uri_string(), '/');
+$isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
+?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/avatar.css?v=' . $avatarCssVersion); ?>">
+
+    <!-- Sécurité CSRF pour les requêtes AJAX -->
+    <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
+    <meta name="csrf-header" content="<?php echo csrf_header(); ?>">
+    <meta id="meta-theme-color" name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)">
+
+    <!-- Variables globales exposées pour les scripts JS -->
+    <script>
+    window.siteConfig = {
+        "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
+        "updateOrderUrl": "<?php echo base_url('o'); ?>",
+        "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
+        "updateThemeUrl": "<?php echo base_url('p/theme'); ?>",
+        "isLoggedIn": <?php echo auth()->loggedIn() ? 'true' : 'false'; ?>,
+        "csrfHeader": "<?php echo csrf_header(); ?>",
+        "csrfToken": "<?php echo csrf_hash(); ?>"
+    };
+    </script>
+
+    <?php if (auth()->loggedIn()) { ?>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
+    <?php } ?>
+    <script src="<?php echo base_url('assets/script.js?v=' . $scriptJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/profile.js?v=' . $profileJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/categories-nav.js?v=' . $categoriesNavVersion); ?>" defer></script>
+    <?php if ($isFormPage) {
+    $mediaAutofillVersion = file_exists(FCPATH . 'assets/media-autofill.js') ? filemtime(FCPATH . 'assets/media-autofill.js') : '1';
+    ?>
+    <script src="<?php echo base_url('assets/media-autofill.js?v=' . $mediaAutofillVersion); ?>" defer></script>
+    <?php } ?>
+
+    <?php
+    $basePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
+    $currentUri = trim((string) uri_string(), '/');
+    $isOnCategoryPage = ($currentUri === '' || str_starts_with($currentUri, 'c/'));
+    ?>
+    <script type="speculationrules">
+        {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "<?php echo $basePath; ?>/*" },
+              <?php if ($isOnCategoryPage) { ?>
+              { "not": { "href_matches": "<?php echo $basePath; ?>/c/*" } },
+              <?php } ?>
+              { "not": { "href_matches": "<?php echo $basePath; ?>/x" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/d/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/u/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/rr/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/rd/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/ra" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/re" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/p/export/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/i/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/v/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/u/*/x" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/u/*/b" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/sc/delete/*" } },
+              { "not": { "href_matches": "<?php echo $basePath; ?>/a/fnd*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+    </script>
+</head>
+
+<body>
+    <div id="toast-container" class="toast-container"></div>
+
+    <header class="main-header">
+        <h1>
+            <a href="<?php echo base_url('/'); ?>" style="color:inherit;">
+                <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
+                    alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
+            </a>
+        </h1>
+
+        <div class="user-nav">
+            <!-- Navigation conditionnelle selon l'état de connexion -->
+            <?php if (auth()->loggedIn()) {
+                $navUser = auth()->user();
+                $navIsSuperAdmin = $navUser->inGroup('superadmin');
+                $navIsAdmin = $navUser->inGroup('admin', 'superadmin');
+                $navRoleLabel = $navIsSuperAdmin ? 'Super Admin' : ($navIsAdmin ? 'Administrateur' : 'Membre');
+
+                $navPendingTotal = 0;
+                $navToAdminCount = 0;
+                $navDeadLinksCount = 0;
+
+                if ($navIsAdmin) {
+                    $navDb = db_connect();
+
+                    if (isset($pendingTotal)) {
+                        $navPendingTotal = (int) $pendingTotal;
+                    } else {
+                        $pendingItemsCount = $navDb->table('item')
+                            ->where('is_public', 2)
+                            ->where('deleted_at IS NULL', null, false)
+                            ->countAllResults();
+                        $pendingRevsCount = $navDb->table('item_revisions')
+                            ->where('revision_status', 'pending')
+                            ->countAllResults();
+                        $navPendingTotal = $pendingItemsCount + $pendingRevsCount;
+                    }
+
+                    if (isset($toAdminCount)) {
+                        $navToAdminCount = (int) $toAdminCount;
+                    } else {
+                        $navToAdminCount = $navDb->table('item')
+                            ->where('id_division <=', 11)
+                            ->where('is_public', 1)
+                            ->where('id_user !=', 1)
+                            ->where('deleted_at IS NULL', null, false)
+                            ->countAllResults();
+                    }
+
+                    $navDeadLinksCount = $navDb->table('cron_logs')
+                        ->whereIn('task_name', [
+                            \App\Models\CronLogModel::TASK_PENDING_USER_REPORT,
+                            \App\Models\CronLogModel::TASK_CONFIRMED_DEAD,
+                        ])
+                        ->countAllResults();
+                }
+
+                $navAlertCount = $navPendingTotal + $navToAdminCount + $navDeadLinksCount;
+                ?>
+            <div class="profile-dropdown" id="header-profile-dropdown">
+                <button type="button" class="welcome-text header-profile-btn" id="header-profile-trigger"
+                    aria-haspopup="true" aria-expanded="false">
+                    <span class="header-avatar-slot" data-avatar-slot="header">
+                        <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
+                    </span>
+                    <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
+                    <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
+                    <span class="header-alert-badge"
+                        title="<?php echo $navAlertCount; ?> élément(s) en attente"><?php echo $navAlertCount; ?></span>
+                    <?php } ?>
+                    <svg class="header-profile-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12"
+                        fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                        <path fill-rule="evenodd"
+                            d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708" />
+                    </svg>
+                </button>
+
+                <div class="profile-dropdown-menu" id="header-profile-menu" role="menu" hidden>
+                    <!-- En-tête du menu -->
+                    <div class="profile-dropdown-header">
+                        <span data-avatar-slot="header">
+                            <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'dropdown-user-avatar', 38); ?>
+                        </span>
+                        <div class="profile-dropdown-identity">
+                            <strong><?php echo esc($navUser->username); ?></strong>
+                            <span><?php echo esc($navRoleLabel); ?></span>
+                        </div>
+                        <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-quicklink">Profil</a>
+                    </div>
+
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Section Compte & Paramètres -->
+                    <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+                                <path fill-rule="evenodd"
+                                    d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
+                            </svg>
+                            <span>Mon profil</span>
+                        </a>
+                        <a href="<?php echo base_url('p?tab=display'); ?>" class="profile-dropdown-item"
+                            role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0" />
+                                <path
+                                    d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52z" />
+                            </svg>
+                            <span>Paramètres</span>
+                        </a>
+                        <a href="<?php echo base_url('p?tab=security'); ?>" class="profile-dropdown-item"
+                            role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2" />
+                            </svg>
+                            <span>Sécurité</span>
+                        </a>
+                    </div>
+
+                    <?php if ($navIsAdmin) { ?>
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Section Modération & Administration -->
+                    <div class="profile-dropdown-group">
+                        <span class="profile-dropdown-label">Administration</span>
+
+                        <a href="<?php echo base_url('a/i'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z" />
+                                <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0" />
+                            </svg>
+                            <span>Cartes en attente</span>
+                            <?php if ($navPendingTotal > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navPendingTotal; ?></span>
+                            <?php } ?>
+                        </a>
+
+                        <a href="<?php echo base_url('g'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m7.5-6.923c-.67.204-1.335.82-1.887 1.855A8 8 0 0 0 5.145 4H7.5zM4.09 4a9.3 9.3 0 0 1 .64-1.539 7 7 0 0 1 .597-.933A7.03 7.03 0 0 0 2.255 4zm-.582 3.5c.03-.877.138-1.718.312-2.5H1.674a7 7 0 0 0-.656 2.5zM4.847 5a12.5 12.5 0 0 0-.338 2.5H7.5V5zM8.5 5v2.5h2.99a12.5 12.5 0 0 0-.337-2.5zM4.51 8.5a12.5 12.5 0 0 0 .337 2.5H7.5V8.5zm3.99 0V11h2.653c.187-.765.306-1.608.338-2.5zM5.145 12q.208.58.468 1.068c.552 1.035 1.218 1.65 1.887 1.855V12zm.182 2.472a7 7 0 0 1-.597-.933A9.3 9.3 0 0 1 4.09 12H2.255a7 7 0 0 0 3.072 2.472M3.82 11a13.7 13.7 0 0 1-.312-2.5h-2.49c.062.89.291 1.733.656 2.5zm6.853 3.472A7 7 0 0 0 13.745 12H11.91a9.3 9.3 0 0 1-.64 1.539 7 7 0 0 1-.597.933M8.5 12v2.923c.67-.204 1.335-.82 1.887-1.855q.26-.487.468-1.068zm3.68-1h2.146c.365-.767.594-1.61.656-2.5h-2.49a13.7 13.7 0 0 1-.312 2.5m2.802-3.5a7 7 0 0 0-.656-2.5H12.18c.174.782.282 1.623.312 2.5zM11.27 2.461c.247.464.462.98.64 1.539h1.835a7 7 0 0 0-3.072-2.472c.218.284.418.598.597.933M10.855 4a8 8 0 0 0-.468-1.068C9.835 1.897 9.17 1.282 8.5 1.077V4z" />
+                            </svg>
+                            <span>Autres publiques</span>
+                            <?php if ($navToAdminCount > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navToAdminCount; ?></span>
+                            <?php } ?>
+                        </a>
+
+                        <a href="<?php echo base_url('a/d'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9q-.13 0-.25.031A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.714.82-1z" />
+                                <path
+                                    d="M9 5.5a3 3 0 0 0-2.83 4h1.098A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.535a4 4 0 0 1-.82 1H12a3 3 0 1 0 0-6z" />
+                            </svg>
+                            <span>Liens morts</span>
+                            <?php if ($navDeadLinksCount > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navDeadLinksCount; ?></span>
+                            <?php } ?>
+                        </a>
+
+                        <a href="<?php echo base_url('a/l'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M5 10.5a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5" />
+                                <path
+                                    d="M3 0h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1h1v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v1H1V2a2 2 0 0 1 2-2" />
+                            </svg>
+                            <span>Logs &amp; Audit</span>
+                        </a>
+
+                        <?php if ($navIsSuperAdmin) { ?>
+                        <a href="<?php echo base_url('a/u'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6m-5.784 6A2.24 2.24 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.3 6.3 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1zM4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5" />
+                            </svg>
+                            <span>Gérer les utilisateurs</span>
+                        </a>
+
+                        <a href="<?php echo base_url('a/sc'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M10.478 1.647a.5.5 0 1 0-.956-.294l-4 13a.5.5 0 0 0 .956.294zM4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0m6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0" />
+                            </svg>
+                            <span>Config Scraping</span>
+                        </a>
+
+                        <a href="<?php echo base_url('a/av'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
+                                <path
+                                    d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1z" />
+                            </svg>
+                            <span>Gérer les avatars</span>
+                        </a>
+                        <?php } ?>
+                    </div>
+                    <?php } ?>
+
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Déconnexion -->
+                    <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('x'); ?>"
+                            class="profile-dropdown-item profile-dropdown-danger btn-logout" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path fill-rule="evenodd"
+                                    d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0z" />
+                                <path fill-rule="evenodd"
+                                    d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708z" />
+                            </svg>
+                            <span>Déconnexion</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <?php } else { ?>
+            <a href="<?php echo base_url('z'); ?>" class="btn-login">Connexion</a>
+            <a href="<?php echo base_url('y'); ?>" class="btn-register">Créer un compte</a>
+            <?php } ?>
+        </div>
+    </header>
+
+    <!-- Onglets de navigation principaux (Headers) -->
+    <?php if (isset($headersWithNoLogin) && !empty($headersWithNoLogin)) { ?>
+    <?php if (auth()->loggedIn() && isset($headersWithLogin) && !empty($headersWithLogin)) { ?>
+    <nav class="category-nav container">
+        <?php foreach ($headersWithLogin as $h) { ?>
+        <a href="<?php echo base_url('c/' . $h['id']); ?>"
+            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
+            <?php echo esc($h['nom']); ?>
+        </a>
+        <?php } ?>
+    </nav>
+    <?php } else { ?>
+    <nav class="category-nav container">
+        <?php foreach ($headersWithNoLogin as $h) { ?>
+        <a href="<?php echo base_url('c/' . $h['id']); ?>"
+            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
+            <?php echo esc($h['nom']); ?>
+        </a>
+        <?php } ?>
+    </nav>
+    <?php } ?>
+    <?php } else { ?>
+    <nav class="category-nav container"></nav>
+    <?php } ?>
+
+    <!-- Conteneur principal injectant le contenu des vues enfants -->
+    <main class="container">
+        <?php echo $this->renderSection('content'); ?>
+    </main>
+
+    <footer class="main-footer"
+        style="margin-top: 4rem; padding: 3rem 0 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color);">
+        <div class="container"
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
+            <div>
+                <h3
+                    style="color: var(--text-main); font-size: 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;">
+                    <img src="<?php echo base_url('favicon.ico?v=2'); ?>" alt="Logo" class="logo-footer">
+                    <?php echo env('SITENAME'); ?>
+                </h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+                    Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres
+                    préférées.
+                </p>
+            </div>
+            <div>
+                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Navigation</h4>
+                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
+                    class="footer-links">
+                    <li><a href="<?php echo base_url('/'); ?>">Accueil</a></li>
+                    <?php if (auth()->loggedIn()) { ?>
+                    <li><a href="<?php echo base_url('p'); ?>">Mon Profil</a></li>
+                    <li><a href="<?php echo base_url('m'); ?>">Ajouter une carte</a></li>
+                    <?php } else { ?>
+                    <li><a href="<?php echo base_url('z'); ?>">Connexion</a></li>
+                    <li><a href="<?php echo base_url('y'); ?>">Créer un compte</a></li>
+                    <?php } ?>
+                </ul>
+            </div>
+            <div>
+                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Informations</h4>
+                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
+                    class="footer-links">
+                    <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
+                    <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
+                    <li><a href="<?php echo base_url('v'); ?>">Politique de confidentialité</a></li>
+                    <li><a href="mailto:<?php echo env('EMAILPRO'); ?>">Contactez-nous</a></li>
+                </ul>
+            </div>
+        </div>
+        <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border-color);">
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0;">
+                &copy; <?php echo date('Y'); ?> <?php echo env('SITENAME'); ?>. Tous droits réservés.
+            </p>
+        </div>
+    </footer>
+
+    <!-- Bannière de consentement pour les cookies essentiels -->
+    <div id="site-consent-box"
+        style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid var(--border-color); padding: 15px 25px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 9999; flex-direction: row; align-items: center; gap: 20px; width: 90%; max-width: 600px;">
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-main);">
+            Nous utilisons des cookies techniques strictement nécessaires au fonctionnement du site. En continuant, vous
+            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" style="color: var(--primary);">En
+                savoir plus</a>.
+        </p>
+        <button id="btn-understand-consent" class="btn btn-primary"
+            style="padding: 8px 16px; white-space: nowrap;">Compris</button>
+    </div>
+
+    <!-- Script du menu déroulant de profil -->
+    <script>
+    (function() {
+        var dropdown = document.getElementById('header-profile-dropdown');
+        var trigger = document.getElementById('header-profile-trigger');
+        var menu = document.getElementById('header-profile-menu');
+        if (!dropdown || !trigger || !menu) return;
+
+        function setOpen(open) {
+            menu.hidden = !open;
+            dropdown.classList.toggle('is-open', open);
+            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        trigger.addEventListener('click', function(e) {
+            e.stopPropagation();
+            setOpen(menu.hidden);
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!menu.hidden && !dropdown.contains(e.target)) {
+                setOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !menu.hidden) {
+                setOpen(false);
+            }
+        });
+    })();
+    </script>
+
+    <!-- Script de gestion du consentement (Local Storage) -->
+    <script>
+    (function() {
+        var banner = document.getElementById('site-consent-box');
+        var btn = document.getElementById('btn-understand-consent');
+        var consentAccepted = false;
+        try {
+            consentAccepted = localStorage.getItem('site_consent_ok') === 'true';
+        } catch (_) {}
+        if (!consentAccepted) {
+            banner.style.display = 'flex';
+        }
+        btn.addEventListener('click', function() {
+            try {
+                localStorage.setItem('site_consent_ok', 'true');
+            } catch (_) {}
+            banner.style.display = 'none';
+        });
+    })();
+    </script>
+
+    <!-- Système de notifications (Toasts) via Flashdata de CodeIgniter -->
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        <?php if (session()->getFlashdata('success')) { ?>
+        if (typeof showToast === 'function') showToast(
+            <?php echo json_encode(session()->getFlashdata('success')); ?>, "success");
+        <?php } ?>
+        <?php if (session()->getFlashdata('error')) { ?>
+        if (typeof showToast === 'function') showToast(
+            <?php echo json_encode(session()->getFlashdata('error')); ?>, "danger");
+        <?php } ?>
+        <?php if (session()->getFlashdata('message')) { ?>
+        if (typeof showToast === 'function') showToast(
+            <?php echo json_encode(session()->getFlashdata('message')); ?>, "info");
+        <?php } ?>
+    });
+    </script>
+</body>
+
+</html>
+```
+
+## app/Views/profile/index.php
 ```php
 <?php echo $this->extend('layout'); ?>
 <?php echo $this->section('content'); ?>
@@ -1101,6 +2182,10 @@ ServerSignature Off
    AVATARS GLOBAUX & BOUTON PROFIL HEADER
    ========================================= */
 
+.profile-dropdown {
+    position: relative;
+}
+
 .header-profile-btn {
     display: inline-flex;
     align-items: center;
@@ -1111,11 +2196,14 @@ ServerSignature Off
     border: 1px solid var(--border-color);
     color: var(--text-main);
     text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
     transition: var(--transition);
     box-shadow: var(--shadow-xs);
 }
 
-.header-profile-btn:hover {
+.header-profile-btn:hover,
+.profile-dropdown.is-open .header-profile-btn {
     border-color: var(--primary);
     background-color: var(--primary-light);
     color: var(--primary);
@@ -1134,6 +2222,190 @@ ServerSignature Off
     line-height: 1;
 }
 
+.header-profile-chevron {
+    color: var(--text-muted);
+    transition: transform var(--transition);
+    flex-shrink: 0;
+}
+
+.profile-dropdown.is-open .header-profile-chevron {
+    transform: rotate(180deg);
+    color: var(--primary);
+}
+
+.header-alert-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--danger);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* =========================================
+   MENU DÉROULANT SOUS LE PROFIL
+   ========================================= */
+
+.profile-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 265px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 8px;
+    z-index: 1000;
+    animation: dropdownFadeIn 140ms ease;
+}
+
+.profile-dropdown-menu[hidden] {
+    display: none !important;
+}
+
+@keyframes dropdownFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.profile-dropdown-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+}
+
+.profile-dropdown-identity {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.profile-dropdown-identity strong {
+    font-size: 0.92rem;
+    color: var(--text-main);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-dropdown-identity span {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.profile-dropdown-quicklink {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--primary);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+}
+
+.profile-dropdown-quicklink:hover {
+    background-color: var(--primary-light);
+}
+
+.profile-dropdown-divider {
+    height: 1px;
+    background-color: var(--border-color);
+    margin: 6px 4px;
+}
+
+.profile-dropdown-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-dropdown-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-subtle);
+    padding: 4px 10px 2px;
+}
+
+.profile-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.profile-dropdown-item svg {
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: color var(--transition);
+}
+
+.profile-dropdown-item:hover {
+    background-color: var(--bg-body);
+    color: var(--primary);
+}
+
+.profile-dropdown-item:hover svg {
+    color: var(--primary);
+}
+
+.profile-dropdown-badge {
+    margin-left: auto;
+    background-color: var(--danger);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    line-height: 1.4;
+}
+
+.profile-dropdown-danger {
+    color: var(--danger-text);
+    padding: 8px 10px;
+}
+
+.profile-dropdown-danger svg {
+    color: var(--danger-text);
+}
+
+.profile-dropdown-danger:hover {
+    background-color: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.profile-dropdown-danger:hover svg {
+    color: var(--danger-text);
+}
+
+/* =========================================
+   TAILLES D'AVATARS
+   ========================================= */
+
 .user-avatar-img {
     display: block;
     border-radius: var(--radius-sm);
@@ -1148,6 +2420,14 @@ ServerSignature Off
     height: 26px;
     border-radius: 50%;
     font-size: 0.75rem;
+}
+
+.dropdown-user-avatar.user-avatar-img,
+.dropdown-user-avatar.user-avatar-initial {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-md);
+    font-size: 1rem;
 }
 
 .user-avatar-initial {
@@ -1473,6 +2753,12 @@ ServerSignature Off
 }
 
 @media (max-width: 576px) {
+    .profile-dropdown-menu {
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
     .avatar-modal {
         max-height: 92vh;
     }
@@ -2712,7 +3998,40 @@ a:hover {
         return { palette, mode };
     }
 
-    function applyTheme(palette, mode) {
+    async function persistThemeToDb(palette, mode) {
+        if (!window.siteConfig || !window.siteConfig.isLoggedIn || !window.siteConfig.updateThemeUrl) {
+            return;
+        }
+
+        try {
+            const response = await fetch(window.siteConfig.updateThemeUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                },
+                body: JSON.stringify({ palette, mode }),
+            });
+
+            const data = await response.json();
+            if (data && data.csrf_token) {
+                window.siteConfig.csrfToken = data.csrf_token;
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.setAttribute('content', data.csrf_token);
+            }
+
+            if (!response.ok || !data || !data.success) {
+                notify((data && data.message) || 'Impossible de sauvegarder le thème.', 'danger');
+            }
+        } catch (_) {
+            notify('Erreur réseau lors de la sauvegarde du thème.', 'danger');
+        }
+    }
+
+    function applyTheme(palette, mode, shouldPersist = false) {
         const finalPalette = ALLOWED_PALETTES.includes(palette) ? palette : 'gold';
         const finalMode = ALLOWED_MODES.includes(mode) ? mode : 'dark';
         const themeKey = `${finalPalette}-${finalMode}`;
@@ -2743,6 +4062,10 @@ a:hover {
             card.classList.toggle('is-active', active);
             card.setAttribute('aria-checked', active ? 'true' : 'false');
         });
+
+        if (shouldPersist) {
+            persistThemeToDb(finalPalette, finalMode);
+        }
     }
 
     function notify(message, type = 'success') {
@@ -3001,7 +4324,7 @@ a:hover {
             btn.addEventListener('click', function () {
                 const chosenMode = this.getAttribute('data-mode-choice');
                 const { palette } = getSavedThemeConfig();
-                applyTheme(palette, chosenMode);
+                applyTheme(palette, chosenMode, true);
             });
         });
 
@@ -3013,7 +4336,7 @@ a:hover {
             card.addEventListener('click', function () {
                 const chosenPalette = this.getAttribute('data-palette-choice');
                 const { mode } = getSavedThemeConfig();
-                applyTheme(chosenPalette, mode);
+                applyTheme(chosenPalette, mode, true);
             });
         });
 
@@ -3169,7 +4492,7 @@ a:hover {
 
     document.addEventListener('DOMContentLoaded', function () {
         const { palette, mode } = getSavedThemeConfig();
-        applyTheme(palette, mode);
+        applyTheme(palette, mode, false);
         enhanceReturnToCardsLinks();
 
         document.addEventListener('click', (e) => {
@@ -4723,2246 +6046,4 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
-```
-
-## public/assets/style.css
-```css
-/* =========================================
-   BASE & CONTAINER
-   ========================================= */
-
-* {
-    box-sizing: border-box;
-}
-
-@view-transition {
-    navigation: auto;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation-duration: 120ms;
-}
-
-body {
-    background-color: var(--bg-body);
-    color: var(--text-main);
-    font-family: var(--font-family);
-    line-height: var(--line-height);
-    margin: 0;
-    padding: 0;
-    -webkit-font-smoothing: antialiased;
-    transition: background-color var(--transition-smooth),
-        color var(--transition-smooth);
-    user-select: none;
-}
-
-a {
-    color: var(--primary);
-    text-decoration: none;
-    transition: var(--transition);
-}
-
-a:hover {
-    color: var(--primary-hover);
-}
-
-.container {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 0 24px;
-}
-
-/* =========================================
-   HEADER & NAVIGATION GLOBALE
-   ========================================= */
-
-.main-header {
-    display: flex;
-    justify-content: space-between;
-    padding: 16px 30px;
-    margin-bottom: 40px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    transition: background-color 0.3s ease, border-color 0.3s ease;
-    box-shadow: var(--shadow-xs);
-    border-bottom: 1px solid rgba(128, 128, 128, 0.1);
-    background: color-mix(in srgb, var(--bg-body) 88%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-}
-
-.main-header h1 {
-    font-weight: 800;
-    font-size: 1.4rem;
-    letter-spacing: -0.03em;
-    margin: 0;
-}
-
-.main-header h1 a {
-    display: flex;
-    align-items: center;
-    color: inherit;
-}
-
-.logo-site {
-    width: 34px;
-    height: 34px;
-    margin-right: 10px;
-    border-radius: 50%;
-    object-fit: cover;
-    filter: grayscale(100%) contrast(1000%) brightness(0);
-}
-
-.logo-footer {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    object-fit: cover;
-    filter: grayscale(100%) contrast(1000%) brightness(0);
-}
-
-html[data-mode="dark"] .logo-site,
-html[data-mode="dark"] .logo-footer {
-    filter: grayscale(100%) contrast(1000%) brightness(0) invert(1);
-}
-
-.user-nav {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
-.welcome-text {
-    font-weight: 600;
-    color: var(--text-muted);
-    font-size: var(--card-desc-font-size);
-}
-
-.logs {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-}
-
-/* Navigation par catégories (Onglets) */
-.category-nav {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 40px;
-    overflow-x: auto;
-    padding-bottom: 10px;
-    scrollbar-width: none;
-}
-
-.category-nav::-webkit-scrollbar {
-    display: none;
-}
-
-.nav-tab {
-    padding: 0.6rem 1.5rem;
-    background: var(--bg-card);
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: var(--card-desc-font-size);
-    border-radius: var(--radius-pill);
-    transition: var(--transition);
-    white-space: nowrap;
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-sm);
-}
-
-.nav-tab:hover {
-    background: var(--primary-light);
-    color: var(--primary);
-    border-color: var(--primary-light);
-}
-
-.nav-tab.active {
-    background: var(--primary);
-    color: var(--text-main);
-    border-color: var(--primary);
-    box-shadow: var(--shadow-md);
-}
-
-/* Conteneur d'actions */
-.actions-container {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 2.5rem;
-    gap: 15px;
-}
-
-/* =========================================
-   SECTIONS, DIVISIONS & SOUS-CATÉGORIES
-   ========================================= */
-
-.division-section {
-    margin-bottom: 1.5rem;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    transition: var(--transition);
-    overflow: hidden;
-}
-
-.division-section:hover {
-    border-color: var(--primary-light);
-    box-shadow: var(--shadow-md);
-}
-
-.division-title {
-    color: var(--text-main);
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin-bottom: 0;
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    cursor: pointer;
-    list-style: none;
-    padding: 1.25rem 1.5rem;
-    transition: background-color 0.2s ease;
-}
-
-.division-title:hover {
-    background-color: rgba(128, 128, 128, 0.04);
-}
-
-.division-title::-webkit-details-marker {
-    display: none;
-}
-
-.toggle-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    font-size: 0.8rem;
-    color: var(--primary);
-    background: var(--primary-light);
-    border-radius: 50%;
-    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-details[open].division-section .toggle-icon {
-    transform: rotate(90deg);
-    background: var(--primary);
-    color: var(--text-main);
-    box-shadow: var(--shadow-sm);
-}
-
-details[open].division-section .division-title {
-    border-bottom: 1px solid var(--border-color);
-}
-
-.division-body {
-    padding: 1.5rem;
-}
-
-.subcategory-details {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 200px;
-    padding: 10px;
-}
-
-.subcategory-details>summary {
-    list-style: none;
-    padding: 0.5rem 0;
-}
-
-.subcategory-details>summary::-webkit-details-marker {
-    display: none;
-}
-
-.sub-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.7rem;
-    color: var(--primary);
-    background: var(--primary-light);
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    transition: transform 0.3s ease;
-}
-
-.subcategory-details[open]>summary .sub-toggle {
-    transform: rotate(90deg);
-    background: var(--primary);
-    color: var(--text-main);
-}
-
-.drag-handle-sub,
-.drag-handle {
-    cursor: grab;
-    color: var(--text-muted);
-    transition: color 0.2s ease;
-}
-
-.drag-handle-sub {
-    font-size: 1.1rem;
-    padding-right: 5px;
-}
-
-.drag-handle-sub:hover,
-.drag-handle:hover {
-    color: var(--primary);
-}
-
-/* =========================================
-   GRILLE & CARTES
-   ========================================= */
-
-.cards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 24px;
-    min-height: 50px;
-    padding-top: 15px;
-}
-
-.card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    transition: var(--transition);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-}
-
-.card:hover {
-    transform: translateY(-6px);
-    box-shadow: var(--shadow-hover);
-    border-color: var(--primary-light);
-}
-
-.card:active {
-    cursor: grabbing;
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-}
-
-.card-body {
-    padding: 1.5rem 1rem 1.5rem 1.5rem;
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-}
-
-.card-date {
-    font-size: 0.75rem;
-    font-weight: 700;
-    margin-bottom: 5px;
-    position: absolute;
-    top: 1.5rem;
-    width: 85%;
-    text-align: center;
-    background: var(--bg-card);
-    padding: 2px 0;
-    border-radius: 4px;
-}
-
-.card-link-block {
-    display: flex;
-    color: inherit;
-    flex-grow: 1;
-}
-
-.card-title {
-    margin: 0 0 0.5rem 0;
-    color: var(--text-main);
-    font-size: var(--card-title-font-size);
-    font-weight: 700;
-    line-height: 1.3;
-    transition: color 0.2s;
-    word-wrap: break-word;
-}
-
-.card-link-block:hover .card-title {
-    color: var(--primary);
-}
-
-.card-desc {
-    font-size: var(--card-desc-font-size);
-    color: var(--text-muted);
-    line-height: 1.6;
-    margin: 0;
-    max-height: calc(1.6em * 3);
-    overflow-y: auto;
-    padding-right: 6px;
-    word-wrap: break-word;
-}
-
-.card-desc::-webkit-scrollbar {
-    width: 4px;
-}
-
-.card-desc::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.card-desc::-webkit-scrollbar-thumb {
-    background-color: var(--border-color);
-    border-radius: var(--radius-pill);
-}
-
-.card-desc::-webkit-scrollbar-thumb:hover {
-    background-color: var(--text-muted);
-}
-
-.card-image {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding-right: 1rem;
-    flex-shrink: 0;
-}
-
-.image-view {
-    width: 70px;
-    aspect-ratio: 2 / 3;
-    border-radius: var(--radius-md);
-    object-fit: cover;
-    box-shadow: var(--shadow-sm);
-}
-
-/* Badges & actions carte */
-.card-badges {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: auto;
-    padding-top: 20px;
-}
-
-.badge {
-    padding: 0.35rem 0.8rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    cursor: default;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
-}
-
-.badge-season {
-    background: var(--success-bg);
-    color: var(--success-text);
-}
-
-.badge-episode {
-    background: var(--info-bg);
-    color: var(--info-text);
-}
-
-.card-actions-bottom {
-    padding: 1rem 1.5rem;
-    background: rgba(128, 128, 128, 0.02);
-    border-top: 1px solid var(--border-color);
-    display: flex;
-    justify-content: flex-end;
-    gap: 16px;
-    align-items: center;
-}
-
-.status-completed {
-    opacity: 0.6;
-    filter: grayscale(30%);
-}
-
-.btn-icon {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--icon-font-size);
-    font-weight: 600;
-    color: var(--text-muted);
-    transition: var(--transition);
-}
-
-.btn-edit-sm:hover {
-    color: var(--warning);
-}
-
-.btn-delete-sm:hover {
-    color: var(--danger);
-}
-
-.dead-link-badge-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background-color: var(--bg-body);
-    color: var(--success-text);
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    font-size: 0.75rem;
-    font-weight: 700;
-}
-
-.btn-report-link-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: transparent;
-    color: var(--text-muted);
-    border: none;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 4px 8px;
-    border-radius: var(--radius-pill);
-    transition: var(--transition);
-    margin-left: -8px;
-}
-
-.btn-report-link-inline:hover {
-    color: var(--danger);
-    background: var(--danger-bg);
-}
-
-/* =========================================
-   BOUTONS GLOBAUX
-   ========================================= */
-
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.65rem 1.5rem;
-    border-radius: var(--radius-pill);
-    font-weight: 600;
-    font-size: var(--card-desc-font-size);
-    text-decoration: none !important;
-    cursor: pointer;
-    transition: var(--transition);
-    border: none;
-    font-family: inherit;
-    position: relative;
-}
-
-.btn:active {
-    transform: scale(0.96);
-}
-
-.btn-primary,
-.btn-success {
-    background-color: var(--primary);
-    color: var(--text-main);
-    box-shadow: var(--shadow-md);
-}
-
-.btn-primary:hover,
-.btn-success:hover {
-    background-color: var(--primary-hover);
-    box-shadow: var(--shadow-hover);
-    transform: translateY(-2px);
-}
-
-.btn-warning {
-    background-color: var(--bg-card);
-    color: var(--text-main);
-    border: 1px solid var(--border-color);
-}
-
-.btn-info {
-    background-color: var(--info);
-    color: var(--text-main);
-}
-
-.btn-increment {
-    background: var(--info-bg);
-    border: 1px solid var(--danger-text);
-    color: var(--danger-text);
-    cursor: pointer;
-    font-weight: 800;
-    margin-left: 6px;
-    border-radius: var(--radius-pill);
-    padding: 2px 6px;
-    font-size: 0.7rem;
-    transition: all 0.2s;
-}
-
-.btn-increment:hover {
-    background: var(--danger-text);
-    color: var(--text-main);
-}
-
-.btn-login {
-    color: var(--text-main);
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-}
-
-.btn-login:hover {
-    color: var(--primary);
-}
-
-.btn-register {
-    background-color: var(--text-main);
-    color: var(--bg-card);
-    padding: 0.6rem 1.5rem;
-    border-radius: var(--radius-pill);
-    font-weight: 600;
-    box-shadow: var(--shadow-md);
-}
-
-.btn-register:hover {
-    background-color: var(--primary);
-    color: var(--text-main);
-    transform: translateY(-2px);
-}
-
-.btn-logout {
-    color: var(--danger);
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-}
-
-.btn-cancel {
-    background-color: var(--bg-body);
-    color: var(--text-main);
-    border: 1px solid var(--border-color);
-}
-
-.btn-cancel:hover {
-    background-color: var(--border-color);
-}
-
-.btn-suppr {
-    color: var(--primary);
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.btn-suppr:hover {
-    color: var(--text-main);
-}
-
-/* =========================================
-   FORMULAIRES & FILTRES
-   ========================================= */
-
-.form-container {
-    max-width: 600px;
-    margin: 3rem auto;
-    padding: 3rem;
-    background: var(--bg-card);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
-    border: 1px solid var(--border-color);
-}
-
-.form-container .header-title {
-    margin-top: 0;
-    margin-bottom: 2.5rem;
-    text-align: center;
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: var(--text-main);
-}
-
-.form-group {
-    margin-bottom: 1.5rem;
-}
-
-.form-group.row {
-    display: flex;
-    gap: 1.5rem;
-}
-
-.col-half {
-    flex: 1;
-}
-
-.form-label {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-weight: 600;
-    color: var(--text-main);
-    font-size: var(--card-desc-font-size);
-}
-
-.form-help {
-    display: block;
-    margin-top: 0.35rem;
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    line-height: 1.45;
-}
-
-.search-container [hidden],
-.form-container [hidden] {
-    display: none !important;
-}
-
-.card-filter-bar {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 10px;
-}
-
-.card-filter-select {
-    flex: 0 1 240px;
-    width: auto;
-    min-width: 180px;
-    max-width: 100%;
-    min-height: 44px;
-    padding: 0.45rem 0.9rem;
-}
-
-.card-result-count {
-    color: var(--text-muted);
-    line-height: 1.3;
-    white-space: nowrap;
-}
-
-.form-control {
-    width: 100%;
-    padding: 0.85rem 1.2rem;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    font-size: 1rem;
-    font-family: inherit;
-    background-color: var(--bg-body);
-    color: var(--text-main);
-    transition: var(--transition);
-}
-
-.password-wrapper {
-    position: relative;
-}
-
-.password-toggle {
-    position: absolute;
-    right: 15px;
-    top: 3.6rem;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    z-index: 10;
-    font-size: 1.2rem;
-}
-
-.password-toggle:hover {
-    color: var(--text-main);
-}
-
-textarea.form-control {
-    resize: vertical;
-    min-height: 120px;
-}
-
-.form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 2.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
-}
-
-/* =========================================
-   ÉTATS VIDES, ALERTES & TOASTS
-   ========================================= */
-
-.empty-state {
-    text-align: center;
-    padding: 5rem 2rem;
-    background: var(--bg-card);
-    border-radius: var(--radius-xl);
-    border: 2px dashed var(--border-color);
-    color: var(--text-muted);
-    margin-top: 2rem;
-}
-
-.empty-state h2 {
-    color: var(--text-main);
-    margin-bottom: 1rem;
-    font-weight: 800;
-}
-
-.alert {
-    padding: 1rem 1.5rem;
-    border-radius: var(--radius-md);
-    margin-bottom: 1.5rem;
-    font-size: var(--card-desc-font-size);
-    font-weight: 600;
-}
-
-.alert ul {
-    margin: 0;
-    padding-left: 20px;
-}
-
-.alert li {
-    overflow-wrap: anywhere;
-}
-
-.alert-danger {
-    background-color: var(--danger-bg);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: var(--danger-text);
-}
-
-.alert-success {
-    background-color: var(--success-bg);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    color: var(--success-text);
-}
-
-.toast-container {
-    position: fixed;
-    bottom: 25px;
-    right: 25px;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.toast {
-    padding: 16px 24px;
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-    color: var(--text-main);
-    box-shadow: var(--shadow-lg);
-    font-weight: 600;
-    font-size: 0.95rem;
-    transition: opacity 0.4s ease, transform 0.4s ease;
-    border-left: 6px solid transparent;
-    transform: translateX(120%);
-    opacity: 0;
-}
-
-.toast.show {
-    transform: translateX(0);
-    opacity: 1;
-}
-
-.toast-success {
-    border-left-color: var(--success);
-}
-
-.toast-danger {
-    border-left-color: var(--danger);
-}
-
-.toast-info {
-    border-left-color: var(--info);
-}
-
-/* =========================================
-   TABLEAUX ADMIN
-   ========================================= */
-
-.admin-table-container {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-md);
-    overflow-x: auto;
-    margin-bottom: 2rem;
-}
-
-.admin-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.admin-table th {
-    padding: 1.25rem 1.5rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    border-bottom: 1px solid var(--border-color);
-    background: rgba(128, 128, 128, 0.02);
-}
-
-.admin-table td {
-    padding: 1.25rem 1.5rem;
-    color: var(--text-main);
-    border-bottom: 1px solid var(--border-color);
-    vertical-align: middle;
-}
-
-.admin-table tbody tr:hover {
-    background-color: rgba(128, 128, 128, 0.02);
-}
-
-.admin-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.status-badge {
-    display: inline-block;
-    padding: 0.35rem 0.8rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.75rem;
-    font-weight: 700;
-}
-
-.status-badge.active {
-    background: var(--success-bg);
-    color: var(--success-text);
-}
-
-.status-badge.banned {
-    background: var(--danger-bg);
-    color: var(--danger-text);
-}
-
-.action-links {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.btn-action {
-    padding: 0.4rem 1rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.8rem;
-    font-weight: 600;
-    transition: var(--transition);
-}
-
-.btn-edit {
-    background: var(--info-bg);
-    color: var(--info-text);
-}
-
-.btn-edit:hover {
-    background: var(--info);
-    color: var(--text-main);
-    transform: translateY(-2px);
-}
-
-.btn-ban {
-    background: var(--danger-bg);
-    color: var(--danger-text);
-}
-
-.btn-ban:hover {
-    background: var(--danger);
-    color: var(--text-main);
-    transform: translateY(-2px);
-}
-
-/* =========================================
-   FOOTER & UTILITAIRES
-   ========================================= */
-
-.footer-links a {
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    transition: var(--transition);
-}
-
-.footer-links a:hover {
-    color: var(--primary);
-    padding-left: 5px;
-}
-
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.fade-in {
-    animation: fadeInUp 0.5s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
-    opacity: 0;
-}
-
-.sortable-ghost {
-    opacity: 0.4;
-    background-color: var(--primary-light);
-    border: 2px dashed var(--primary);
-    transform: scale(0.98);
-    border-radius: var(--radius-lg);
-}
-
-/* =========================================
-   PROFIL : LAYOUT AVEC SIDEBAR (?tab=...)
-   ========================================= */
-
-.profile-settings-layout {
-    display: grid;
-    grid-template-columns: 245px minmax(0, 1fr);
-    gap: var(--space-8);
-    align-items: start;
-    max-width: 1120px;
-    margin: 0 auto;
-}
-
-.profile-sidebar {
-    position: sticky;
-    top: 90px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-}
-
-.profile-nav-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.profile-nav-group-title {
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-subtle);
-    padding: 0 var(--space-3) var(--space-1);
-}
-
-.profile-nav-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: 0.65rem 0.9rem;
-    border-radius: var(--radius-md);
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    text-decoration: none;
-    transition: var(--transition);
-    border: 1px solid transparent;
-}
-
-.profile-nav-item:hover {
-    color: var(--text-main);
-    background-color: var(--bg-card);
-    border-color: var(--border-color);
-}
-
-.profile-nav-item.active {
-    color: var(--primary);
-    background-color: var(--primary-light);
-    border-color: var(--primary);
-    font-weight: 600;
-}
-
-.profile-nav-item-danger:hover,
-.profile-nav-item-danger.active {
-    color: var(--danger-text);
-    background-color: var(--danger-bg);
-    border-color: rgba(239, 68, 68, 0.35);
-    font-weight: 600;
-}
-
-.profile-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    min-width: 0;
-}
-
-.profile-content p {
-    overflow-wrap: anywhere;
-}
-
-.profile-card {
-    margin-bottom: 0;
-}
-
-.profile-card .card-body {
-    min-width: 0;
-}
-
-.profile-card h3 {
-    margin-top: 0 !important;
-}
-
-.profile-card-danger {
-    border: 1px solid var(--danger);
-}
-
-.profile-section-header {
-    margin-bottom: var(--space-1);
-}
-
-.profile-section-title {
-    margin: 0;
-    font-size: var(--font-size-2xl);
-    font-weight: 800;
-    color: var(--text-main);
-    display: inline-block;
-    border-bottom: 3px solid var(--primary);
-    padding-bottom: 4px;
-}
-
-.profile-section-title-danger {
-    border-bottom-color: var(--danger);
-}
-
-.profile-section-subtitle {
-    margin: var(--space-2) 0 0;
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-}
-
-/* Carte de membre */
-.profile-member-card {
-    background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 60%);
-    border: 1px solid var(--border-color);
-}
-
-.profile-member-kicker {
-    display: block;
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: var(--space-3);
-}
-
-.profile-member-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-}
-
-.profile-member-identity {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-}
-
-.profile-avatar {
-    width: 52px;
-    height: 52px;
-    border-radius: var(--radius-lg);
-    background-color: var(--primary);
-    color: var(--bg-body);
-    font-size: 1.4rem;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.profile-member-name {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--text-main);
-    line-height: 1.2;
-}
-
-.profile-member-role {
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-    margin-top: 2px;
-}
-
-.profile-member-number {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    color: var(--text-main);
-    font-variant-numeric: tabular-nums;
-}
-
-.profile-member-number-prefix {
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-}
-
-.profile-member-number strong {
-    font-size: 1.9rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-}
-
-.profile-member-footer {
-    margin-top: var(--space-4);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border-color);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
-
-.profile-member-sep {
-    opacity: 0.5;
-}
-
-/* Infos compte */
-.profile-info-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--space-4);
-    margin-top: var(--space-3);
-}
-
-.profile-info-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.profile-info-label {
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.profile-info-value {
-    padding: 0.65rem 0.9rem;
-    background-color: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    color: var(--text-main);
-    font-weight: 500;
-    word-break: break-word;
-}
-
-.profile-info-hint {
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-}
-
-.profile-info-hint a {
-    color: var(--primary);
-    text-decoration: underline;
-    font-weight: 600;
-}
-
-.profile-current-meta {
-    margin: 0 0 var(--space-4);
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-}
-
-/* Répartition par statut */
-.profile-status-bar {
-    display: flex;
-    width: 100%;
-    height: 10px;
-    border-radius: var(--radius-pill);
-    overflow: hidden;
-    background-color: var(--bg-body);
-    border: 1px solid var(--border-color);
-    margin: var(--space-3) 0 var(--space-4);
-}
-
-.profile-status-segment {
-    height: 100%;
-    display: block;
-}
-
-.profile-status-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: var(--space-3);
-}
-
-.profile-status-tile {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0.65rem 0.85rem;
-    background-color: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-}
-
-.profile-status-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.profile-status-label {
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-    flex-grow: 1;
-}
-
-.profile-status-count {
-    font-size: var(--font-size-md);
-    color: var(--text-main);
-}
-
-.status-bar-encours {
-    background-color: var(--primary);
-}
-
-.status-bar-avoir {
-    background-color: #3b82f6;
-}
-
-.status-bar-pause {
-    background-color: var(--warning);
-}
-
-.status-bar-termine {
-    background-color: var(--success);
-}
-
-.status-bar-aucun {
-    background-color: var(--text-subtle);
-}
-
-/* Séries dans le profil */
-.profile-series-section {
-    min-width: 0;
-}
-
-.profile-series-section+.profile-series-section {
-    margin-top: 36px;
-}
-
-.profile-series-section h3 {
-    margin: 0 0 15px !important;
-}
-
-.profile-summary {
-    display: flex;
-    align-items: center;
-    gap: 8px 24px;
-    flex-wrap: wrap;
-    margin: 0 0 16px;
-}
-
-.profile-summary p {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin: 0 0 0 1rem !important;
-}
-
-.profile-summary .badge {
-    padding: 3px 8px;
-    border-radius: var(--radius-md);
-    background-color: var(--warning);
-    color: var(--text-main);
-    white-space: nowrap;
-}
-
-.profile-series-table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-    table-layout: fixed;
-}
-
-.profile-series-table th,
-.profile-series-table td {
-    padding: 12px !important;
-}
-
-.profile-series-table th {
-    background-color: var(--bg-body) !important;
-    color: var(--text-main) !important;
-    border-bottom: 2px solid var(--border-color) !important;
-}
-
-.profile-series-table th:first-child,
-.profile-series-table td:first-child {
-    width: 45%;
-    text-align: left !important;
-}
-
-.profile-series-table th:nth-child(2),
-.profile-series-table td:nth-child(2),
-.profile-series-table th:nth-child(3),
-.profile-series-table td:nth-child(3) {
-    width: 27.5%;
-    text-align: center !important;
-}
-
-.profile-series-table tbody tr {
-    border-bottom: 1px solid var(--border-color) !important;
-}
-
-.profile-series-table tbody tr:last-child {
-    border-bottom: none !important;
-}
-
-.profile-series-table td strong {
-    overflow-wrap: anywhere;
-}
-
-.profile-table-center {
-    text-align: center !important;
-    vertical-align: middle;
-}
-
-.profile-table-empty {
-    padding: 16px !important;
-    text-align: center !important;
-    color: var(--text-muted);
-}
-
-.profile-not-synced {
-    color: var(--text-muted);
-    font-size: 0.85em;
-    font-style: italic;
-}
-
-.profile-series-table .badge {
-    display: inline-block;
-    white-space: nowrap;
-}
-
-/* Formulaires profil */
-.profile-password-form {
-    margin-top: 15px !important;
-}
-
-.profile-password-form .form-group {
-    margin-bottom: 1.5rem !important;
-}
-
-.profile-password-form .form-actions {
-    margin-top: 2rem !important;
-    border-top: none !important;
-}
-
-.profile-password-form .btn,
-.profile-password-form input {
-    max-width: 100%;
-    box-sizing: border-box;
-}
-
-/* Badges Contributions */
-.profile-pill {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-}
-
-.profile-pill-success {
-    background-color: var(--success-bg);
-    color: var(--success-text);
-}
-
-.profile-pill-warning {
-    background-color: var(--warning-bg);
-    color: var(--warning);
-}
-
-.profile-pill-danger {
-    background-color: var(--danger-bg);
-    color: var(--danger-text);
-}
-
-/* Sélecteur de thèmes & mode (?tab=display) */
-.theme-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-    margin-bottom: var(--space-3);
-}
-
-.theme-header-row h3 {
-    margin: 0 !important;
-}
-
-.theme-mode-switcher {
-    display: inline-flex;
-    padding: 3px;
-    background-color: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-pill);
-    gap: 4px;
-}
-
-.theme-mode-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0.4rem 0.9rem;
-    border: none;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-    transition: var(--transition);
-}
-
-.theme-mode-btn:hover {
-    color: var(--text-main);
-}
-
-.theme-mode-btn.is-active {
-    background-color: var(--primary);
-    color: var(--bg-body);
-}
-
-.theme-picker-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-}
-
-.theme-option-card {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    padding: 0.9rem 1.1rem;
-    background-color: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    text-align: left;
-    transition: var(--transition);
-    font-family: inherit;
-}
-
-.theme-option-card:hover {
-    border-color: var(--border-hover);
-    transform: translateY(-1px);
-}
-
-.theme-option-card.is-active {
-    background-color: var(--primary-light);
-    border-color: var(--primary);
-}
-
-.theme-swatch {
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-color);
-    flex-shrink: 0;
-}
-
-.theme-swatch-gold {
-    background: linear-gradient(135deg, #f3f5f8 45%, #98733d 100%);
-}
-
-.theme-swatch-obsidian {
-    background: linear-gradient(135deg, #09090b 45%, #d4d4d8 100%);
-}
-
-.theme-swatch-midnight {
-    background: linear-gradient(135deg, #0b1120 45%, #60a5fa 100%);
-}
-
-.theme-swatch-emerald {
-    background: linear-gradient(135deg, #0b1411 45%, #34d399 100%);
-}
-
-.theme-swatch-ruby {
-    background: linear-gradient(135deg, #160c0e 45%, #f87171 100%);
-}
-
-.theme-swatch-rose {
-    background: linear-gradient(135deg, #160c12 45%, #f472b6 100%);
-}
-
-.theme-swatch-lime {
-    background: linear-gradient(135deg, #0f150a 45%, #a3e635 100%);
-}
-
-html[data-mode="dark"] .theme-swatch-gold {
-    background: linear-gradient(135deg, #111318 45%, #d6b477 100%);
-}
-
-html[data-mode="light"] .theme-swatch-obsidian {
-    background: linear-gradient(135deg, #f4f4f5 45%, #3f3f46 100%);
-}
-
-html[data-mode="light"] .theme-swatch-midnight {
-    background: linear-gradient(135deg, #f1f5f9 45%, #2563eb 100%);
-}
-
-html[data-mode="light"] .theme-swatch-emerald {
-    background: linear-gradient(135deg, #f0f7f4 45%, #059669 100%);
-}
-
-html[data-mode="light"] .theme-swatch-ruby {
-    background: linear-gradient(135deg, #faf3f3 45%, #dc2626 100%);
-}
-
-html[data-mode="light"] .theme-swatch-rose {
-    background: linear-gradient(135deg, #fcf4f8 45%, #db2777 100%);
-}
-
-html[data-mode="light"] .theme-swatch-lime {
-    background: linear-gradient(135deg, #f5f9f0 45%, #65a30d 100%);
-}
-
-.theme-option-body {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.theme-option-title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-main);
-    font-size: var(--font-size-md);
-}
-
-.theme-option-desc {
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
-
-.theme-active-badge {
-    display: none;
-    padding: 2px 8px;
-    border-radius: var(--radius-sm);
-    background-color: var(--primary);
-    color: var(--bg-body);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-}
-
-.theme-option-card.is-active .theme-active-badge {
-    display: inline-block;
-}
-
-/* Préférences & switch */
-.profile-pref-list {
-    display: flex;
-    flex-direction: column;
-    margin-top: var(--space-2);
-}
-
-.profile-pref-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4) 0;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.profile-pref-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-}
-
-.profile-pref-desc {
-    margin: 4px 0 0;
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-}
-
-.profile-switch {
-    position: relative;
-    display: inline-block;
-    width: 46px;
-    height: 26px;
-    flex-shrink: 0;
-}
-
-.profile-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.profile-switch-slider {
-    position: absolute;
-    inset: 0;
-    cursor: pointer;
-    background-color: var(--border-color);
-    border-radius: var(--radius-pill);
-    transition: var(--transition);
-}
-
-.profile-switch-slider::before {
-    content: "";
-    position: absolute;
-    height: 20px;
-    width: 20px;
-    left: 3px;
-    bottom: 3px;
-    background-color: #ffffff;
-    border-radius: 50%;
-    transition: var(--transition);
-}
-
-.profile-switch input:checked+.profile-switch-slider {
-    background-color: var(--primary);
-}
-
-.profile-switch input:checked+.profile-switch-slider::before {
-    transform: translateX(20px);
-}
-
-.profile-action-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-}
-
-/* =========================================
-   BARRE DE CHARGEMENT DE NAVIGATION
-   ========================================= */
-
-#nav-progress-bar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 3px;
-    background: var(--primary);
-    z-index: 99999;
-    pointer-events: none;
-    opacity: 0;
-}
-
-#nav-progress-bar.active {
-    opacity: 1;
-    animation: navProgressFill 1.8s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
-}
-
-@keyframes navProgressFill {
-    0% {
-        width: 0;
-    }
-
-    35% {
-        width: 65%;
-    }
-
-    100% {
-        width: 92%;
-    }
-}
-
-a.is-navigating {
-    opacity: 0.65;
-    pointer-events: none;
-}
-
-/* =========================================
-   RESPONSIVE (MEDIA QUERIES)
-   ========================================= */
-
-@media (max-width: 1024px) {
-    .container {
-        padding: 0 16px;
-    }
-
-    .form-container {
-        padding: 2.5rem;
-    }
-
-    .profile-series-table th,
-    .profile-series-table td {
-        padding: 11px !important;
-    }
-
-    .profile-series-table th:first-child,
-    .profile-series-table td:first-child {
-        width: 42%;
-    }
-
-    .profile-series-table th:nth-child(2),
-    .profile-series-table td:nth-child(2),
-    .profile-series-table th:nth-child(3),
-    .profile-series-table td:nth-child(3) {
-        width: 29%;
-    }
-}
-
-@media (max-width: 820px) {
-    .profile-settings-layout {
-        grid-template-columns: 1fr;
-        gap: var(--space-5);
-    }
-
-    .profile-sidebar {
-        position: static;
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        padding-bottom: var(--space-3);
-        border-bottom: 1px solid var(--border-color);
-    }
-
-    .profile-nav-group {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-    }
-
-    .profile-nav-group-title {
-        display: none;
-    }
-
-    .profile-nav-item {
-        padding: 0.5rem 0.8rem;
-    }
-
-    .profile-pref-row {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-}
-
-@media (max-width: 768px) {
-    .actions-container {
-        flex-direction: column;
-        align-items: stretch !important;
-        gap: 12px;
-    }
-
-    .actions-container .btn,
-    .actions-container>div,
-    .actions-container a {
-        width: 100%;
-        margin: 0 !important;
-    }
-
-    .btn-suppr {
-        text-align: center;
-        display: block;
-        padding-top: 5px;
-    }
-
-    .form-group.row {
-        flex-direction: column;
-        gap: 0;
-    }
-
-    .form-group.row .col-half {
-        margin-bottom: 1.5rem;
-        width: 100%;
-    }
-
-    .form-group.row .col-half:last-child {
-        margin-bottom: 0;
-    }
-
-    .form-actions {
-        flex-direction: column-reverse;
-        align-items: stretch;
-    }
-
-    .form-actions .btn {
-        width: 100%;
-        margin: 0;
-    }
-
-    .profile-card .card-body {
-        padding: 18px !important;
-    }
-
-    .profile-summary {
-        gap: 8px 14px;
-    }
-
-    .profile-summary p {
-        margin-left: 0 !important;
-    }
-
-    .profile-series-section+.profile-series-section {
-        margin-top: 28px;
-    }
-
-    .profile-series-table {
-        min-width: 560px;
-    }
-
-    .profile-series-table th,
-    .profile-series-table td {
-        padding: 10px !important;
-    }
-
-    .profile-password-form .form-actions {
-        margin-top: 1.5rem !important;
-    }
-
-    .profile-password-form .btn {
-        width: 100%;
-    }
-}
-
-@media (max-width: 768px) and (orientation: landscape) {
-    .profile-summary {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 576px) {
-    .card-filter-bar {
-        align-items: stretch;
-    }
-
-    .card-filter-select {
-        width: 100%;
-    }
-
-    .card-result-count {
-        padding: 4px 2px;
-    }
-
-    .main-header {
-        flex-direction: column;
-        align-items: center;
-        padding: 15px 20px;
-        gap: 15px;
-    }
-
-    .user-nav {
-        width: 100%;
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 15px;
-    }
-
-    .category-nav {
-        padding: 0 5px 5px;
-        margin-bottom: 25px;
-    }
-
-    .division-title {
-        font-size: 1rem;
-        padding: 1rem;
-    }
-
-    .form-container {
-        padding: 1.5rem;
-        margin: 1.5rem auto;
-        border-radius: var(--radius-md);
-    }
-
-    .card-actions-bottom {
-        flex-direction: column;
-        gap: 10px;
-        padding: 1rem;
-        align-items: stretch;
-    }
-
-    .card-actions-bottom .btn-icon {
-        width: 100%;
-        justify-content: center;
-        background: var(--bg-body);
-        padding: 10px;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-color);
-    }
-
-    .toast-container {
-        right: 15px;
-        left: 15px;
-        bottom: 15px;
-    }
-
-    .toast {
-        width: 100%;
-        box-sizing: border-box;
-    }
-}
-
-@media (max-width: 480px) {
-    .profile-card {
-        border-radius: var(--radius-md);
-    }
-
-    .profile-card .card-body {
-        padding: 15px !important;
-    }
-
-    .profile-card p {
-        line-height: 1.5;
-    }
-
-    .profile-series-section h3 {
-        font-size: 1.2rem;
-        margin-bottom: 12px !important;
-    }
-
-    .profile-summary {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 7px;
-        margin-bottom: 14px;
-    }
-
-    .profile-summary p {
-        justify-content: space-between;
-        width: 100%;
-        box-sizing: border-box;
-        padding: 9px 11px;
-        margin: 0 !important;
-        border-radius: var(--radius-md);
-        background: var(--bg-body);
-        border: 1px solid var(--border-color);
-    }
-
-    .profile-series-table {
-        display: block;
-        width: 100% !important;
-        min-width: 0 !important;
-        table-layout: auto;
-    }
-
-    .profile-series-table thead {
-        display: none;
-    }
-
-    .profile-series-table tbody {
-        display: block;
-        width: 100%;
-    }
-
-    .profile-series-table tr {
-        display: block;
-        width: 100%;
-        box-sizing: border-box;
-        margin-bottom: 10px;
-        padding: 12px;
-        border: 1px solid var(--border-color) !important;
-        border-radius: var(--radius-md);
-        background: var(--bg-body);
-    }
-
-    .profile-series-table tr:last-child {
-        margin-bottom: 0;
-    }
-
-    .profile-series-table td {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        width: 100% !important;
-        box-sizing: border-box;
-        padding: 8px 0 !important;
-        border: none !important;
-        text-align: right !important;
-        vertical-align: middle;
-    }
-
-    .profile-series-table td:first-child {
-        display: block;
-        padding: 2px 0 10px !important;
-        margin-bottom: 4px;
-        border-bottom: 1px solid var(--border-color) !important;
-        text-align: left !important;
-        font-size: 1rem;
-    }
-
-    .profile-series-table td:nth-child(2)::before {
-        content: "Épisodes restants";
-    }
-
-    .profile-series-table td:nth-child(3)::before {
-        content: "Saisons restantes";
-    }
-
-    .profile-series-table td:nth-child(2)::before,
-    .profile-series-table td:nth-child(3)::before {
-        flex: 1;
-        min-width: 0;
-        color: var(--text-muted);
-        font-size: 0.85rem;
-        font-weight: 500;
-        text-align: left;
-    }
-
-    .profile-series-table td:nth-child(2),
-    .profile-series-table td:nth-child(3) {
-        min-height: 34px;
-    }
-
-    .profile-series-table td:nth-child(2) .badge,
-    .profile-series-table td:nth-child(3) .badge {
-        flex-shrink: 0;
-    }
-
-    .profile-series-table td.profile-table-empty {
-        display: block;
-        padding: 8px 0 !important;
-        border: none !important;
-        text-align: center !important;
-    }
-
-    .profile-series-table td.profile-table-empty::before {
-        display: none;
-    }
-
-    .profile-password-form {
-        margin-top: 10px !important;
-    }
-
-    .profile-password-form .form-group {
-        margin-bottom: 1.2rem !important;
-    }
-
-    .profile-password-form .form-label {
-        display: block;
-        margin-bottom: 6px;
-    }
-
-    .profile-password-form .form-control {
-        width: 100%;
-        min-height: 44px;
-        font-size: 16px;
-    }
-
-    .profile-password-form .form-actions {
-        margin-top: 1.25rem !important;
-    }
-
-    .profile-password-form .btn {
-        width: 100%;
-        min-height: 44px;
-        padding: 10px 16px;
-    }
-
-    .profile-content .alert {
-        margin-bottom: 12px;
-        padding: 12px;
-        font-size: 0.9rem;
-    }
-}
-
-@media (max-width: 360px) {
-    .profile-card .card-body {
-        padding: 12px !important;
-    }
-
-    .profile-series-table tr {
-        padding: 10px;
-    }
-
-    .profile-series-table td {
-        gap: 8px;
-        font-size: 0.9rem;
-    }
-
-    .profile-series-table td:nth-child(2)::before,
-    .profile-series-table td:nth-child(3)::before {
-        font-size: 0.78rem;
-    }
-
-    .profile-series-table .badge {
-        font-size: 0.8rem;
-    }
-}
-
-@media (hover: none) and (pointer: coarse) {
-
-    .profile-content .btn,
-    .profile-content button,
-    .profile-content input {
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .profile-password-form .password-toggle {
-        min-width: 44px;
-        min-height: 44px;
-    }
-}
-```
-
-## public/index.php
-```php
-<?php
-
-declare(strict_types=1);
-
-use CodeIgniter\Boot;
-use Config\Paths;
-
-/*
- *---------------------------------------------------------------
- * CHECK PHP VERSION
- *---------------------------------------------------------------
- */
-
-$minPhpVersion = '8.1'; // If you update this, don't forget to update `spark`.
-if (version_compare(PHP_VERSION, $minPhpVersion, '<')) {
-    $message = sprintf(
-        'Your PHP version must be %s or higher to run CodeIgniter. Current version: %s',
-        $minPhpVersion,
-        PHP_VERSION,
-    );
-
-    header('HTTP/1.1 503 Service Unavailable.', true, 503);
-    echo $message;
-
-    exit(1);
-}
-
-/*
- *---------------------------------------------------------------
- * SET THE CURRENT DIRECTORY
- *---------------------------------------------------------------
- */
-
-// Path to the front controller (this file)
-define('FCPATH', __DIR__.DIRECTORY_SEPARATOR);
-
-// Ensure the current directory is pointing to the front controller's directory
-if (FCPATH !== getcwd().DIRECTORY_SEPARATOR) {
-    chdir(FCPATH);
-}
-
-/*
- *---------------------------------------------------------------
- * BOOTSTRAP THE APPLICATION
- *---------------------------------------------------------------
- * This process sets up the path constants, loads and registers
- * our autoloader, along with Composer's, loads our constants
- * and fires up an environment-specific bootstrapping.
- */
-
-// LOAD OUR PATHS CONFIG FILE
-// This is the line that might need to be changed, depending on your folder structure.
-require FCPATH.'../app/Config/Paths.php';
-// ^^^ Change this line if you move your application folder
-
-$paths = new Paths();
-
-// LOAD THE FRAMEWORK BOOTSTRAP FILE
-require $paths->systemDirectory.'/Boot.php';
-
-exit(Boot::bootWeb($paths));
 ```

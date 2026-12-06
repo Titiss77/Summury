@@ -10,6 +10,8 @@ use App\Models\ItemRevisionModel;
 class ProfileController extends BaseController
 {
     private const ALLOWED_TABS = ['profile', 'contributions', 'display', 'data', 'security', 'danger'];
+    private const ALLOWED_PALETTES = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
+    private const ALLOWED_MODES = ['light', 'dark'];
 
     /**
      * Affiche le profil de l'utilisateur connecté avec gestion par onglets (?tab=...).
@@ -115,6 +117,65 @@ class ProfileController extends BaseController
         }
 
         return view('profile/index', $data);
+    }
+
+    /**
+     * Sauvegarde le thème (palette + mode) de l'utilisateur connecté en base de données.
+     */
+    public function updateTheme()
+    {
+        $user = auth()->user();
+        $userId = (int) $user->id;
+
+        if (str_contains((string) $this->request->getHeaderLine('Content-Type'), 'application/json')) {
+            $payload = $this->request->getJSON(true);
+            $palette = is_array($payload) ? trim((string) ($payload['palette'] ?? '')) : '';
+            $mode = is_array($payload) ? trim((string) ($payload['mode'] ?? '')) : '';
+        } else {
+            $palette = trim((string) ($this->request->getPost('palette') ?? ''));
+            $mode = trim((string) ($this->request->getPost('mode') ?? ''));
+        }
+
+        if (!in_array($palette, self::ALLOWED_PALETTES, true) || !in_array($mode, self::ALLOWED_MODES, true)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success'    => false,
+                'message'    => 'Thème invalide.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $db = db_connect();
+        try {
+            $updated = $db->table('users')
+                ->where('id', $userId)
+                ->update([
+                    'theme_palette' => $palette,
+                    'theme_mode'    => $mode,
+                ]);
+
+            if (false === $updated) {
+                $dbError = $db->error();
+                throw new \RuntimeException($dbError['message'] ?? 'Échec de la requête UPDATE.');
+            }
+        } catch (\Throwable $e) {
+            log_message('error', '[Theme] Erreur sauvegarde thème utilisateur {id}: {message}', [
+                'id'      => $userId,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->response->setStatusCode(500)->setJSON([
+                'success'    => false,
+                'message'    => 'Impossible d\'enregistrer le thème en base.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success'    => true,
+            'palette'    => $palette,
+            'mode'       => $mode,
+            'csrf_token' => csrf_hash(),
+        ]);
     }
 
     /**

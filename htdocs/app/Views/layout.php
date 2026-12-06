@@ -23,38 +23,67 @@
     <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
     <meta id="meta-theme-color" name="theme-color" content="#111318">
 
-    <!-- Restauration du thème avant le rendu pour éviter les flashs visuels -->
+    <?php
+    $dbPalette = null;
+    $dbMode = null;
+    if (auth()->loggedIn()) {
+        $themeUser = auth()->user();
+        $allowedPalettes = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
+        $allowedModes = ['light', 'dark'];
+        if (isset($themeUser->theme_palette) && in_array((string) $themeUser->theme_palette, $allowedPalettes, true)) {
+            $dbPalette = (string) $themeUser->theme_palette;
+        }
+        if (isset($themeUser->theme_mode) && in_array((string) $themeUser->theme_mode, $allowedModes, true)) {
+            $dbMode = (string) $themeUser->theme_mode;
+        }
+    }
+    ?>
+    <!-- Restauration du thème avant le rendu (priorité BDD si connecté, sinon localStorage) -->
     <script>
     (function() {
         var palettes = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
         var modes = ['light', 'dark'];
+        var dbPalette = <?php echo json_encode($dbPalette); ?>;
+        var dbMode = <?php echo json_encode($dbMode); ?>;
         var palette = 'gold';
         var mode = 'dark';
-        try {
-            var storedPalette = localStorage.getItem('theme_palette');
-            var storedMode = localStorage.getItem('theme_mode');
-            if (palettes.indexOf(storedPalette) !== -1) {
-                palette = storedPalette;
-            }
-            if (modes.indexOf(storedMode) !== -1) {
-                mode = storedMode;
-            } else {
-                var legacy = localStorage.getItem('theme');
-                if (legacy === 'light') {
-                    palette = 'gold';
-                    mode = 'light';
-                } else if (legacy === 'obsidian') {
-                    palette = 'obsidian';
-                    mode = 'dark';
-                } else if (legacy === 'midnight') {
-                    palette = 'midnight';
-                    mode = 'dark';
-                } else if (legacy === 'emerald') {
-                    palette = 'emerald';
-                    mode = 'dark';
+
+        if (dbPalette && palettes.indexOf(dbPalette) !== -1 && dbMode && modes.indexOf(dbMode) !== -1) {
+            palette = dbPalette;
+            mode = dbMode;
+            try {
+                localStorage.setItem('theme_palette', palette);
+                localStorage.setItem('theme_mode', mode);
+                localStorage.setItem('theme', mode);
+            } catch (_) {}
+        } else {
+            try {
+                var storedPalette = localStorage.getItem('theme_palette');
+                var storedMode = localStorage.getItem('theme_mode');
+                if (palettes.indexOf(storedPalette) !== -1) {
+                    palette = storedPalette;
                 }
-            }
-        } catch (_) {}
+                if (modes.indexOf(storedMode) !== -1) {
+                    mode = storedMode;
+                } else {
+                    var legacy = localStorage.getItem('theme');
+                    if (legacy === 'light') {
+                        palette = 'gold';
+                        mode = 'light';
+                    } else if (legacy === 'obsidian') {
+                        palette = 'obsidian';
+                        mode = 'dark';
+                    } else if (legacy === 'midnight') {
+                        palette = 'midnight';
+                        mode = 'dark';
+                    } else if (legacy === 'emerald') {
+                        palette = 'emerald';
+                        mode = 'dark';
+                    }
+                }
+            } catch (_) {}
+        }
+
         document.documentElement.setAttribute('data-theme', palette + '-' + mode);
         document.documentElement.setAttribute('data-mode', mode);
         document.documentElement.setAttribute('data-bs-theme', mode);
@@ -87,6 +116,8 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
         "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
         "updateOrderUrl": "<?php echo base_url('o'); ?>",
         "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
+        "updateThemeUrl": "<?php echo base_url('p/theme'); ?>",
+        "isLoggedIn": <?php echo auth()->loggedIn() ? 'true' : 'false'; ?>,
         "csrfHeader": "<?php echo csrf_header(); ?>",
         "csrfToken": "<?php echo csrf_hash(); ?>"
     };

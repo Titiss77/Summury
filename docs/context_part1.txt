@@ -8,6 +8,241 @@
 </IfModule>
 ```
 
+## app/Commands/SeedAvatars.php
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Commands;
+
+use CodeIgniter\CLI\BaseCommand;
+use CodeIgniter\CLI\CLI;
+use Config\Services;
+
+class SeedAvatars extends BaseCommand
+{
+    protected $group       = 'Avatars';
+    protected $name        = 'avatars:seed';
+    protected $description = 'Importe automatiquement des avatars de personnages depuis AniList (animés) et TVMaze (séries / cartoons).';
+    protected $usage       = 'avatars:seed [--anime "Nom"] [--serie "Nom"] [--limit 8]';
+    protected $options     = [
+        '--anime' => 'Importer uniquement un animé précis via AniList.',
+        '--serie' => 'Importer uniquement une série ou un cartoon précis via TVMaze (vrais personnages).',
+        '--limit' => 'Nombre max de personnages par œuvre (défaut : 8).',
+    ];
+
+    /**
+     * Liste par défaut si aucune option --anime ou --serie n'est passée.
+     */
+    private const DEFAULT_ANIMES = [
+        'Frieren',
+        'One Piece',
+        'Jujutsu Kaisen',
+        'Bleach',
+        'Mushoku Tensei',
+        'Black Clover',
+        'Attack on Titan',
+        'Demon Slayer',
+    ];
+
+    private const DEFAULT_SERIES = [
+        'South Park',
+        'The Vampire Diaries',
+        'The Originals',
+        'Breaking Bad',
+        'Stranger Things',
+        'The Witcher',
+        'Peaky Blinders',
+    ];
+
+    public function run(array $params): void
+    {
+        $singleAnime = CLI::getOption('anime');
+        $singleSerie = CLI::getOption('serie');
+        $limit       = max(1, min(20, (int) (CLI::getOption('limit') ?? 8)));
+
+        $animes = [];
+        $series = [];
+
+        if (is_string($singleAnime) && '' !== trim($singleAnime)) {
+            $animes = [trim($singleAnime)];
+        } elseif (is_string($singleSerie) && '' !== trim($singleSerie)) {
+            $series = [trim($singleSerie)];
+        } else {
+            $animes = self::DEFAULT_ANIMES;
+            $series = self::DEFAULT_SERIES;
+        }
+
+        $client = Services::curlrequest([
+            'timeout'         => 10,
+            'connect_timeout' => 5,
+            'http_errors'     => false,
+            'user_agent'      => 'TitissSpace/1.0 AvatarSeeder',
+        ]);
+
+        $db           = db_connect();
+        $existingUrls = array_flip(
+            array_column(
+                $db->table('avatar')->select('url')->get()->getResultArray(),
+                'url'
+            )
+        );
+
+        $totalInserted = 0;
+
+        foreach ($animes as $animeName) {
+            CLI::write("AniList -> {$animeName}...", 'yellow');
+            $count = $this->importFromAniList($client, $db, $animeName, $limit, $existingUrls);
+            $totalInserted += $count;
+            CLI::write("  + {$count} personnage(s) ajouté(s)", $count > 0 ? 'green' : 'light_gray');
+            usleep(400000);
+        }
+
+        foreach ($series as $serieName) {
+            CLI::write("TVMaze -> {$serieName}...", 'cyan');
+            $count = $this->importFromTvMaze($client, $db, $serieName, $limit, $existingUrls);
+            $totalInserted += $count;
+            CLI::write("  + {$count} personnage(s) ajouté(s)", $count > 0 ? 'green' : 'light_gray');
+            usleep(300000);
+        }
+
+        CLI::newLine();
+        CLI::write("Terminé ! {$totalInserted} nouvel(aux) avatar(s) inséré(s) dans la table `avatar`.", 'green');
+    }
+
+    private function importFromAniList($client, $db, string $query, int $limit, array &$existingUrls): int
+    {
+        $graphql = <<<'GRAPHQL'
+            query ($search: String, $perPage: Int) {
+              Media(search: $search, type: ANIME, sort: POPULARITY_DESC) {
+                title { english romaji }
+                characters(sort: [ROLE, FAVOURITES_DESC], perPage: $perPage) {
+                  nodes {
+                    name { full }
+                    image { large }
+                  }
+                }
+              }
+            }
+            GRAPHQL;
+
+        try {
+            $response = $client->post('https://graphql.anilist.co', [
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'Accept'       => 'application/json',
+                ],
+                'json' => [
+                    'query'     => $graphql,
+                    'variables' => [
+                        'search'  => $query,
+                        'perPage' => $limit,
+                    ],
+                ],
+            ]);
+
+            if (200 !== $response->getStatusCode()) {
+                CLI::error("  Erreur AniList HTTP {$response->getStatusCode()}");
+                return 0;
+            }
+
+            $body  = json_decode((string) $response->getBody(), true);
+            $media = $body['data']['Media'] ?? null;
+            if (!is_array($media)) {
+                return 0;
+            }
+
+            $categorie = trim((string) ($media['title']['english'] ?? $media['title']['romaji'] ?? $query));
+            $nodes     = $media['characters']['nodes'] ?? [];
+            $inserted  = 0;
+
+            foreach ($nodes as $node) {
+                $url = trim((string) ($node['image']['large'] ?? ''));
+                if ('' === $url || str_contains($url, 'default.jpg') || isset($existingUrls[$url])) {
+                    continue;
+                }
+
+                $db->table('avatar')->insert([
+                    'url'       => $url,
+                    'local'     => 0,
+                    'categorie' => mb_substr($categorie, 0, 100),
+                ]);
+
+                $existingUrls[$url] = true;
+                ++$inserted;
+            }
+
+            return $inserted;
+        } catch (\Throwable $e) {
+            CLI::error('  Exception AniList : ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Utilise TVMaze pour récupérer UNIQUEMENT les portraits des personnages (character.image)
+     * et jamais les photos des acteurs/doubleurs (person.image).
+     */
+    private function importFromTvMaze($client, $db, string $query, int $limit, array &$existingUrls): int
+    {
+        try {
+            $response = $client->get('https://api.tvmaze.com/singlesearch/shows', [
+                'query' => [
+                    'q'     => $query,
+                    'embed' => 'cast',
+                ],
+            ]);
+
+            if (200 !== $response->getStatusCode()) {
+                CLI::error("  Série introuvable sur TVMaze (HTTP {$response->getStatusCode()})");
+                return 0;
+            }
+
+            $body = json_decode((string) $response->getBody(), true);
+            if (!is_array($body)) {
+                return 0;
+            }
+
+            $categorie = trim((string) ($body['name'] ?? $query));
+            $cast      = $body['_embedded']['cast'] ?? [];
+            $inserted  = 0;
+
+            foreach ($cast as $entry) {
+                if ($inserted >= $limit) {
+                    break;
+                }
+
+                // On prend uniquement l'image du PERSONNAGE, jamais celle de l'acteur
+                $charImage = $entry['character']['image'] ?? null;
+                if (!is_array($charImage)) {
+                    continue;
+                }
+
+                $url = trim((string) ($charImage['medium'] ?? $charImage['original'] ?? ''));
+                if ('' === $url || isset($existingUrls[$url])) {
+                    continue;
+                }
+
+                $db->table('avatar')->insert([
+                    'url'       => $url,
+                    'local'     => 0,
+                    'categorie' => mb_substr($categorie, 0, 100),
+                ]);
+
+                $existingUrls[$url] = true;
+                ++$inserted;
+            }
+
+            return $inserted;
+        } catch (\Throwable $e) {
+            CLI::error('  Exception TVMaze : ' . $e->getMessage());
+            return 0;
+        }
+    }
+}
+```
+
 ## app/Common.php
 ```php
 <?php
@@ -299,6 +534,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('re', 'ItemController::emptyTrash');
     $routes->get('p', 'ProfileController::index');
     $routes->post('p/avatar', 'ProfileController::updateAvatar');
+    $routes->post('p/theme', 'ProfileController::updateTheme');
     $routes->get('p/export/(:alpha)', 'ProfileController::exportData/$1');
     $routes->post('pw', 'ProfileController::updatePassword');
     $routes->post('delete-account', 'ProfileController::deleteAccount');
@@ -407,6 +643,14 @@ $routes->group('a/sc', ['filter' => 'group:superadmin'], static function ($route
     $routes->post('save', 'Admin\SiteConfigController::save');
     $routes->get('delete/(:num)', 'Admin\SiteConfigController::delete/$1');
 });
+
+// Routes pour la gestion des avatars (Super Admin)
+$routes->group('a/av', ['filter' => 'group:superadmin'], static function ($routes) {
+    $routes->get('/', 'Admin\AvatarController::index');
+    $routes->post('search', 'Admin\AvatarController::search');
+    $routes->post('import', 'Admin\AvatarController::import');
+    $routes->post('delete-category', 'Admin\AvatarController::deleteCategory');
+});
 ```
 
 ## app/Controllers/Admin/AuditController.php
@@ -437,6 +681,390 @@ class AuditController extends BaseController
         ];
 
         return view('admin/audit/index', $data);
+    }
+}
+```
+
+## app/Controllers/Admin/AvatarController.php
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Controllers\BaseController;
+use App\Libraries\AvatarCatalog;
+use App\Libraries\ExternalUrlGuard;
+use App\Models\AuditLogModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\Services;
+
+class AvatarController extends BaseController
+{
+    private function checkSuperAdmin(): void
+    {
+        if (!auth()->loggedIn() || !auth()->user()->inGroup('superadmin')) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+    }
+
+    /**
+     * Affiche la page de gestion des avatars (recherche + catégories existantes).
+     */
+    public function index()
+    {
+        $this->checkSuperAdmin();
+
+        return view('admin/avatars/index', [
+            'categories'    => $this->getExistingCategories(),
+            'searchResults' => null,
+            'query'         => '',
+            'limit'         => 7,
+        ]);
+    }
+
+    /**
+     * Interroge AniList, TVMaze et Jikan (MyAnimeList) pour proposer des packs complets.
+     */
+    public function search()
+    {
+        $this->checkSuperAdmin();
+
+        $query = trim((string) $this->request->getPost('query'));
+        $limit = max(1, min(20, (int) ($this->request->getPost('limit') ?? 7)));
+
+        if ('' === $query) {
+            return redirect()->to('a/av')->with('error', 'Veuillez saisir le nom d\'une œuvre.');
+        }
+
+        $client = Services::curlrequest([
+            'timeout'         => 8,
+            'connect_timeout' => 4,
+            'http_errors'     => false,
+            'user_agent'      => 'TitissSpace/1.0 AdminAvatarSearch',
+        ]);
+
+        $results = [
+            $this->fetchAniListPack($client, $query, $limit),
+            $this->fetchTvMazePack($client, $query, $limit),
+            $this->fetchJikanPack($client, $query, $limit),
+        ];
+
+        return view('admin/avatars/index', [
+            'categories'    => $this->getExistingCategories(),
+            'searchResults' => $results,
+            'query'         => $query,
+            'limit'         => $limit,
+        ]);
+    }
+
+    /**
+     * Importe l'intégralité du pack sélectionné par le SuperAdmin (tout ou rien).
+     */
+    public function import()
+    {
+        $this->checkSuperAdmin();
+
+        $categorie = trim((string) $this->request->getPost('categorie'));
+        $source    = trim((string) $this->request->getPost('source'));
+        $urlsJson  = (string) $this->request->getPost('urls_json');
+
+        $urls = json_decode($urlsJson, true);
+        if ('' === $categorie || !is_array($urls) || [] === $urls) {
+            return redirect()->to('a/av')->with('error', 'Pack d\'avatars invalide ou vide.');
+        }
+
+        $categorie = mb_substr($categorie, 0, 100);
+        $db        = db_connect();
+
+        $existingUrls = array_flip(
+            array_column(
+                $db->table('avatar')->select('url')->get()->getResultArray(),
+                'url'
+            )
+        );
+
+        $inserted = 0;
+        $skipped  = 0;
+
+        foreach ($urls as $rawUrl) {
+            $url = trim((string) $rawUrl);
+            if ('' === $url || !ExternalUrlGuard::isPublicHttpUrl($url)) {
+                continue;
+            }
+            if (isset($existingUrls[$url])) {
+                ++$skipped;
+                continue;
+            }
+
+            $db->table('avatar')->insert([
+                'url'       => $url,
+                'local'     => 0,
+                'categorie' => $categorie,
+            ]);
+
+            $existingUrls[$url] = true;
+            ++$inserted;
+        }
+
+        if ($inserted > 0) {
+            (new AuditLogModel())->logAction(
+                'Import Avatars',
+                "Le SuperAdmin a importé {$inserted} avatar(s) depuis {$source} dans la catégorie '{$categorie}'."
+            );
+
+            $msg = "{$inserted} avatar(s) importé(s) dans la catégorie « {$categorie} ».";
+            if ($skipped > 0) {
+                $msg .= " ({$skipped} doublon(s) ignoré(s)).";
+            }
+
+            return redirect()->to('a/av')->with('message', $msg);
+        }
+
+        return redirect()->to('a/av')->with('error', 'Aucun nouvel avatar importé (tous étaient déjà présents en base).');
+    }
+
+    /**
+     * Supprime une catégorie complète et tous ses avatars associés.
+     */
+    public function deleteCategory()
+    {
+        $this->checkSuperAdmin();
+
+        $categorie = trim((string) $this->request->getPost('categorie'));
+        if ('' === $categorie) {
+            return redirect()->to('a/av')->with('error', 'Catégorie invalide.');
+        }
+
+        $db    = db_connect();
+        $count = $db->table('avatar')->where('categorie', $categorie)->countAllResults();
+
+        if ($count <= 0) {
+            return redirect()->to('a/av')->with('error', "Catégorie « {$categorie} » introuvable.");
+        }
+
+        $db->table('avatar')->where('categorie', $categorie)->delete();
+
+        (new AuditLogModel())->logAction(
+            'Suppression Catégorie Avatars',
+            "Le SuperAdmin a supprimé la catégorie d'avatars '{$categorie}' ({$count} image(s) supprimée(s))."
+        );
+
+        return redirect()->to('a/av')->with('message', "Catégorie « {$categorie} » supprimée ({$count} avatar(s) retiré(s)).");
+    }
+
+    /**
+     * Liste les catégories actuellement en base avec aperçus.
+     */
+    private function getExistingCategories(): array
+    {
+        $grouped = AvatarCatalog::getGroupedCatalog();
+        $list    = [];
+
+        foreach ($grouped as $catName => $items) {
+            $list[] = [
+                'name'     => $catName,
+                'count'    => count($items),
+                'previews' => array_slice($items, 0, 6),
+            ];
+        }
+
+        return $list;
+    }
+
+    private function fetchAniListPack($client, string $query, int $limit): array
+    {
+        $pack = [
+            'source'    => 'AniList',
+            'categorie' => $query,
+            'items'     => [],
+            'error'     => null,
+        ];
+
+        $graphql = <<<'GRAPHQL'
+            query ($search: String, $perPage: Int) {
+              Media(search: $search, type: ANIME, sort: POPULARITY_DESC) {
+                title { english romaji }
+                characters(sort: [ROLE, FAVOURITES_DESC], perPage: $perPage) {
+                  nodes {
+                    name { full }
+                    image { large }
+                  }
+                }
+              }
+            }
+            GRAPHQL;
+
+        try {
+            $response = $client->post('https://graphql.anilist.co', [
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'Accept'       => 'application/json',
+                ],
+                'json' => [
+                    'query'     => $graphql,
+                    'variables' => [
+                        'search'  => $query,
+                        'perPage' => $limit,
+                    ],
+                ],
+            ]);
+
+            if (200 !== $response->getStatusCode()) {
+                $pack['error'] = "Aucun résultat (HTTP {$response->getStatusCode()}).";
+                return $pack;
+            }
+
+            $body  = json_decode((string) $response->getBody(), true);
+            $media = $body['data']['Media'] ?? null;
+            if (!is_array($media)) {
+                return $pack;
+            }
+
+            $pack['categorie'] = trim((string) ($media['title']['english'] ?? $media['title']['romaji'] ?? $query));
+            foreach ($media['characters']['nodes'] ?? [] as $node) {
+                $url = trim((string) ($node['image']['large'] ?? ''));
+                if ('' === $url || str_contains($url, 'default.jpg')) {
+                    continue;
+                }
+                $pack['items'][] = [
+                    'name' => trim((string) ($node['name']['full'] ?? 'Personnage')),
+                    'url'  => $url,
+                ];
+            }
+        } catch (\Throwable $e) {
+            $pack['error'] = 'Source indisponible.';
+        }
+
+        return $pack;
+    }
+
+    private function fetchTvMazePack($client, string $query, int $limit): array
+    {
+        $pack = [
+            'source'    => 'TVMaze (Séries & Cartoons)',
+            'categorie' => $query,
+            'items'     => [],
+            'error'     => null,
+        ];
+
+        try {
+            $response = $client->get('https://api.tvmaze.com/singlesearch/shows', [
+                'query' => [
+                    'q'     => $query,
+                    'embed' => 'cast',
+                ],
+            ]);
+
+            if (200 !== $response->getStatusCode()) {
+                return $pack;
+            }
+
+            $body = json_decode((string) $response->getBody(), true);
+            if (!is_array($body)) {
+                return $pack;
+            }
+
+            $pack['categorie'] = trim((string) ($body['name'] ?? $query));
+            $seen              = [];
+
+            foreach ($body['_embedded']['cast'] ?? [] as $entry) {
+                if (count($pack['items']) >= $limit) {
+                    break;
+                }
+
+                $charImage = $entry['character']['image'] ?? null;
+                if (!is_array($charImage)) {
+                    continue;
+                }
+
+                $url = trim((string) ($charImage['medium'] ?? $charImage['original'] ?? ''));
+                if ('' === $url || isset($seen[$url])) {
+                    continue;
+                }
+
+                $seen[$url]      = true;
+                $pack['items'][] = [
+                    'name' => trim((string) ($entry['character']['name'] ?? 'Personnage')),
+                    'url'  => $url,
+                ];
+            }
+        } catch (\Throwable $e) {
+            $pack['error'] = 'Source indisponible.';
+        }
+
+        return $pack;
+    }
+
+    private function fetchJikanPack($client, string $query, int $limit): array
+    {
+        $pack = [
+            'source'    => 'Jikan (MyAnimeList)',
+            'categorie' => $query,
+            'items'     => [],
+            'error'     => null,
+        ];
+
+        try {
+            $searchResp = $client->get('https://api.jikan.moe/v4/anime', [
+                'query' => [
+                    'q'     => $query,
+                    'limit' => 1,
+                ],
+            ]);
+
+            if (200 !== $searchResp->getStatusCode()) {
+                return $pack;
+            }
+
+            $searchBody = json_decode((string) $searchResp->getBody(), true);
+            $first      = $searchBody['data'][0] ?? null;
+            if (!is_array($first) || empty($first['mal_id'])) {
+                return $pack;
+            }
+
+            $malId             = (int) $first['mal_id'];
+            $pack['categorie'] = trim((string) ($first['title_english'] ?? $first['title'] ?? $query));
+
+            $charsResp = $client->get("https://api.jikan.moe/v4/anime/{$malId}/characters");
+            if (200 !== $charsResp->getStatusCode()) {
+                return $pack;
+            }
+
+            $charsBody = json_decode((string) $charsResp->getBody(), true);
+            $chars     = $charsBody['data'] ?? [];
+
+            usort($chars, static function (array $a, array $b): int {
+                $roleA = ($a['role'] ?? '') === 'Main' ? 1 : 0;
+                $roleB = ($b['role'] ?? '') === 'Main' ? 1 : 0;
+                if ($roleA !== $roleB) {
+                    return $roleB <=> $roleA;
+                }
+
+                return ((int) ($b['favorites'] ?? 0)) <=> ((int) ($a['favorites'] ?? 0));
+            });
+
+            foreach ($chars as $entry) {
+                if (count($pack['items']) >= $limit) {
+                    break;
+                }
+
+                $url = trim((string) ($entry['character']['images']['jpg']['image_url'] ?? ''));
+                if ('' === $url || str_contains($url, 'questionmark_23')) {
+                    continue;
+                }
+
+                $pack['items'][] = [
+                    'name' => trim((string) ($entry['character']['name'] ?? 'Personnage')),
+                    'url'  => $url,
+                ];
+            }
+        } catch (\Throwable $e) {
+            $pack['error'] = 'Source indisponible.';
+        }
+
+        return $pack;
     }
 }
 ```
@@ -3613,6 +4241,8 @@ use App\Models\ItemRevisionModel;
 class ProfileController extends BaseController
 {
     private const ALLOWED_TABS = ['profile', 'contributions', 'display', 'data', 'security', 'danger'];
+    private const ALLOWED_PALETTES = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
+    private const ALLOWED_MODES = ['light', 'dark'];
 
     /**
      * Affiche le profil de l'utilisateur connecté avec gestion par onglets (?tab=...).
@@ -3718,6 +4348,65 @@ class ProfileController extends BaseController
         }
 
         return view('profile/index', $data);
+    }
+
+    /**
+     * Sauvegarde le thème (palette + mode) de l'utilisateur connecté en base de données.
+     */
+    public function updateTheme()
+    {
+        $user = auth()->user();
+        $userId = (int) $user->id;
+
+        if (str_contains((string) $this->request->getHeaderLine('Content-Type'), 'application/json')) {
+            $payload = $this->request->getJSON(true);
+            $palette = is_array($payload) ? trim((string) ($payload['palette'] ?? '')) : '';
+            $mode = is_array($payload) ? trim((string) ($payload['mode'] ?? '')) : '';
+        } else {
+            $palette = trim((string) ($this->request->getPost('palette') ?? ''));
+            $mode = trim((string) ($this->request->getPost('mode') ?? ''));
+        }
+
+        if (!in_array($palette, self::ALLOWED_PALETTES, true) || !in_array($mode, self::ALLOWED_MODES, true)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success'    => false,
+                'message'    => 'Thème invalide.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $db = db_connect();
+        try {
+            $updated = $db->table('users')
+                ->where('id', $userId)
+                ->update([
+                    'theme_palette' => $palette,
+                    'theme_mode'    => $mode,
+                ]);
+
+            if (false === $updated) {
+                $dbError = $db->error();
+                throw new \RuntimeException($dbError['message'] ?? 'Échec de la requête UPDATE.');
+            }
+        } catch (\Throwable $e) {
+            log_message('error', '[Theme] Erreur sauvegarde thème utilisateur {id}: {message}', [
+                'id'      => $userId,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->response->setStatusCode(500)->setJSON([
+                'success'    => false,
+                'message'    => 'Impossible d\'enregistrer le thème en base.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success'    => true,
+            'palette'    => $palette,
+            'mode'       => $mode,
+            'csrf_token' => csrf_hash(),
+        ]);
     }
 
     /**
@@ -4402,14 +5091,14 @@ final class AvatarCatalog
     /**
      * Cache en mémoire pour éviter de requêter la table plusieurs fois par page.
      *
-     * @var array<int, array{id: int, label: string, url: string, raw_url: string}>|null
+     * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>|null
      */
     private static ?array $cache = null;
 
     /**
      * Récupère tous les avatars depuis la table `avatar`, indexés par ID.
      *
-     * @return array<int, array{id: int, label: string, url: string, raw_url: string}>
+     * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>
      */
     public static function getAll(): array
     {
@@ -4421,7 +5110,8 @@ final class AvatarCatalog
 
         try {
             $rows = db_connect()->table('avatar')
-                ->select('id, url')
+                ->select('id, url, local, categorie')
+                ->orderBy('categorie', 'ASC')
                 ->orderBy('id', 'ASC')
                 ->get()
                 ->getResultArray();
@@ -4429,15 +5119,20 @@ final class AvatarCatalog
             foreach ($rows as $row) {
                 $id = (int) ($row['id'] ?? 0);
                 $rawUrl = trim((string) ($row['url'] ?? ''));
+                $isLocal = (int) ($row['local'] ?? 1) === 1;
+                $categorie = trim((string) ($row['categorie'] ?? ''));
+
                 if ($id <= 0 || '' === $rawUrl) {
                     continue;
                 }
 
                 $map[$id] = [
-                    'id'      => $id,
-                    'label'   => self::extractLabel($rawUrl, $id),
-                    'url'     => self::resolveUrl($rawUrl),
-                    'raw_url' => $rawUrl,
+                    'id'        => $id,
+                    'label'     => self::extractLabel($rawUrl, $id),
+                    'url'       => self::resolveUrl($rawUrl, $isLocal),
+                    'raw_url'   => $rawUrl,
+                    'local'     => $isLocal,
+                    'categorie' => '' !== $categorie ? $categorie : 'Autres',
                 ];
             }
         } catch (\Throwable $e) {
@@ -4450,20 +5145,20 @@ final class AvatarCatalog
     }
 
     /**
-     * Retourne le catalogue groupé (compatible avec l'affichage de la modale).
+     * Retourne le catalogue groupé par catégorie pour la modale.
      *
-     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string}>>
+     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>>
      */
     public static function getGroupedCatalog(): array
     {
-        $all = array_values(self::getAll());
-        if ([] === $all) {
-            return [];
+        $grouped = [];
+
+        foreach (self::getAll() as $avatar) {
+            $cat = $avatar['categorie'];
+            $grouped[$cat][] = $avatar;
         }
 
-        return [
-            'Avatars disponibles' => $all,
-        ];
+        return $grouped;
     }
 
     public static function isValid(int|string|null $avatarId): bool
@@ -4541,9 +5236,9 @@ final class AvatarCatalog
         return $intVal > 0 ? $intVal : null;
     }
 
-    private static function resolveUrl(string $rawUrl): string
+    private static function resolveUrl(string $rawUrl, bool $isLocal): string
     {
-        if (preg_match('~^https?://~i', $rawUrl) || str_starts_with($rawUrl, '//')) {
+        if (!$isLocal) {
             return $rawUrl;
         }
 
@@ -4557,7 +5252,8 @@ final class AvatarCatalog
 
     private static function extractLabel(string $rawUrl, int $id): string
     {
-        $filename = pathinfo($rawUrl, PATHINFO_FILENAME);
+        $path = parse_url($rawUrl, PHP_URL_PATH) ?: $rawUrl;
+        $filename = pathinfo($path, PATHINFO_FILENAME);
         if ('' === $filename) {
             return 'Avatar #' . $id;
         }
@@ -5449,6 +6145,181 @@ class WhitelistModel extends Model
 <?php echo $this->endSection(); ?>
 ```
 
+## app/Views/admin/avatars/index.php
+```php
+<?php echo $this->extend('layout'); ?>
+
+<?php echo $this->section('content'); ?>
+<div class="actions-container">
+    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
+        class="btn btn-cancel">Retour aux cartes</a>
+</div>
+
+<div class="container fade-in" style="max-width: 1120px; margin: 0 auto;">
+    <h2 class="header-title" style="margin-bottom: 0.5rem;">Gestion des Avatars</h2>
+    <p style="color: var(--text-muted); margin-top: 0; margin-bottom: 2rem;">
+        Recherchez une œuvre, comparez les packs proposés par chaque source et importez le lot complet en un clic.
+    </p>
+
+    <?php if (session()->has('message')) { ?>
+    <div class="alert alert-success"><?php echo esc(session('message')); ?></div>
+    <?php } ?>
+    <?php if (session()->has('error')) { ?>
+    <div class="alert alert-danger"><?php echo esc(session('error')); ?></div>
+    <?php } ?>
+
+    <!-- FORMULAIRE DE RECHERCHE -->
+    <div class="card shadow-card" style="margin-bottom: 2rem;">
+        <div class="card-body">
+            <h3 style="margin-top: 0; margin-bottom: 1rem;">Rechercher un pack de personnages</h3>
+            <form action="<?php echo base_url('a/av/search'); ?>" method="POST"
+                style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+                <?php echo csrf_field(); ?>
+                <div style="flex: 2; min-width: 240px;">
+                    <label for="query" class="form-label">Nom de l'œuvre (animé, série, cartoon)</label>
+                    <input type="text" id="query" name="query" class="form-control"
+                        placeholder="ex: One Piece, South Park, Frieren..." value="<?php echo esc($query ?? ''); ?>"
+                        required>
+                </div>
+                <div style="width: 130px;">
+                    <label for="limit" class="form-label">Limite (1-20)</label>
+                    <input type="number" id="limit" name="limit" class="form-control" min="1" max="20"
+                        value="<?php echo esc((string) ($limit ?? 7)); ?>" required>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary" style="height: 48px;">Rechercher</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- RÉSULTATS DE LA RECHERCHE PAR SOURCE -->
+    <?php if (is_array($searchResults)) { ?>
+    <div style="margin-bottom: 2.5rem;">
+        <h3 style="margin-bottom: 1rem;">Résultats pour « <?php echo esc($query); ?> » (limite :
+            <?php echo esc((string) $limit); ?>)</h3>
+
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <?php foreach ($searchResults as $pack) {
+                $count = count($pack['items']);
+                $urls  = array_column($pack['items'], 'url');
+                ?>
+            <div class="card shadow-card">
+                <div class="card-body">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 1rem;">
+                        <div>
+                            <strong style="font-size: 1.1rem; color: var(--text-main);">
+                                <?php echo esc($pack['source']); ?>
+                            </strong>
+                            <span class="badge badge-episode" style="margin-left: 8px;">
+                                <?php echo $count; ?> personnage(s)
+                            </span>
+                            <?php if ($count > 0) { ?>
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">
+                                Catégorie détectée : <strong><?php echo esc($pack['categorie']); ?></strong>
+                            </div>
+                            <?php } ?>
+                        </div>
+
+                        <?php if ($count > 0) { ?>
+                        <form action="<?php echo base_url('a/av/import'); ?>" method="POST"
+                            style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="source" value="<?php echo esc($pack['source'], 'attr'); ?>">
+                            <input type="hidden" name="urls_json"
+                                value="<?php echo esc((string) json_encode($urls), 'attr'); ?>">
+                            <input type="text" name="categorie" class="form-control"
+                                value="<?php echo esc($pack['categorie'], 'attr'); ?>"
+                                title="Nom de la catégorie en base"
+                                style="width: 200px; padding: 0.45rem 0.8rem; font-size: 0.9rem;" required>
+                            <button type="submit" class="btn btn-success">
+                                &#10003; Valider les <?php echo $count; ?> avatars
+                            </button>
+                        </form>
+                        <?php } ?>
+                    </div>
+
+                    <?php if ($count > 0) { ?>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <?php foreach ($pack['items'] as $char) { ?>
+                        <div style="width: 72px; text-align: center;" title="<?php echo esc($char['name'], 'attr'); ?>">
+                            <img src="<?php echo esc($char['url'], 'attr'); ?>"
+                                alt="<?php echo esc($char['name'], 'attr'); ?>" loading="lazy" decoding="async"
+                                style="width: 68px; height: 68px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: block; margin: 0 auto;">
+                            <small
+                                style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <?php echo esc($char['name']); ?>
+                            </small>
+                        </div>
+                        <?php } ?>
+                    </div>
+                    <?php } else { ?>
+                    <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">
+                        <?php echo esc($pack['error'] ?? 'Aucun portrait de personnage trouvé sur cette source.'); ?>
+                    </p>
+                    <?php } ?>
+                </div>
+            </div>
+            <?php } ?>
+        </div>
+    </div>
+    <?php } ?>
+
+    <!-- CATÉGORIES EXISTANTES EN BASE -->
+    <h3 style="margin-bottom: 1rem;">Catégories existantes (<?php echo count($categories); ?>)</h3>
+
+    <?php if (empty($categories)) { ?>
+    <div class="empty-state">
+        <p>Aucune catégorie d'avatars enregistrée pour le moment.</p>
+    </div>
+    <?php } else { ?>
+    <div class="admin-table-container">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Catégorie</th>
+                    <th>Aperçu</th>
+                    <th>Images</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($categories as $cat) { ?>
+                <tr>
+                    <td><strong><?php echo esc($cat['name']); ?></strong></td>
+                    <td>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <?php foreach ($cat['previews'] as $av) { ?>
+                            <img src="<?php echo esc($av['url'], 'attr'); ?>" alt="" width="36" height="36"
+                                loading="lazy" decoding="async"
+                                style="width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                            <?php } ?>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge-season"><?php echo esc((string) $cat['count']); ?></span>
+                    </td>
+                    <td>
+                        <form action="<?php echo base_url('a/av/delete-category'); ?>" method="POST"
+                            onsubmit="return confirm('Supprimer la catégorie « <?php echo esc($cat['name'], 'js'); ?> » et ses <?php echo (int) $cat['count']; ?> image(s) ?');">
+                            <?php echo csrf_field(); ?>
+                            <input type="hidden" name="categorie" value="<?php echo esc($cat['name'], 'attr'); ?>">
+                            <button type="submit" class="btn-action btn-ban" style="border: none; cursor: pointer;">
+                                Supprimer la catégorie
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                <?php } ?>
+            </tbody>
+        </table>
+    </div>
+    <?php } ?>
+</div>
+<?php echo $this->endSection(); ?>
+```
+
 ## app/Views/admin/items/dead_links.php
 ```php
 <?php echo $this->extend('layout'); ?>
@@ -5622,7 +6493,6 @@ class WhitelistModel extends Model
             <thead>
                 <tr>
                     <th>Domaine déclaré valide</th>
-                    <th>Cartes associées</th>
                     <th>Validé le</th>
                     <th>Actions</th>
                 </tr>
@@ -5633,17 +6503,6 @@ class WhitelistModel extends Model
                     <td
                         style="padding: 12px; max-width: 300px; word-break: break-all; font-family: monospace; font-size: 0.9em; color: var(--success);">
                         <strong><?php echo esc($validDomain['url']); ?></strong>
-                    </td>
-                    <td style="padding: 12px;">
-                        <?php if (!empty($validDomain['items'])) { ?>
-                        <ul style="margin: 0; padding-left: 20px; font-size: 0.9em; color: var(--text-main);">
-                            <?php foreach ($validDomain['items'] as $card) { ?>
-                            <li><strong><?php echo esc($card->titre); ?></strong></li>
-                            <?php } ?>
-                        </ul>
-                        <?php } else { ?>
-                        <span style="font-size: 0.9em; color: var(--text-muted);">Aucune carte active</span>
-                        <?php } ?>
                     </td>
                     <td style="padding: 12px; font-size: 0.9em;">
                         <div><?php echo esc($validDomain['created_at'] ?? '-'); ?></div>
@@ -6723,34 +7582,10 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <?php } ?>
 
-<!-- Boutons d'actions Admin et Ajout de carte -->
+<!-- Boutons d'actions : uniquement Ajout de carte & Corbeille -->
 <div class="actions-container" style="align-items: flex-start;">
-    <?php if (auth()->user()->inGroup('superadmin')) { ?>
-    <a href="<?php echo base_url('a/u'); ?>" class="btn btn-warning" style="margin-right: 15px;">Gérer les
-        utilisateurs</a>
-    <a href="<?php echo base_url('a/sc'); ?>" class="btn btn-primary" style="margin-right: 15px;">Config Scraping</a>
-    <?php } ?>
-
-    <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
-    <a href="<?php echo base_url('a/i'); ?>" class="btn btn-info" style="margin-right: 15px;">
-        Cartes en attente
-        <?php if (isset($pendingTotal) && $pendingTotal > 0) { ?>
-        <span
-            style="background-color: var(--danger); color: #fff; padding: 2px 6px; border-radius: 50%; font-size: 0.8em; margin-left: 5px; font-weight: bold;"><?php echo $pendingTotal; ?></span>
-        <?php } ?>
-    </a>
-    <a href="<?php echo base_url('g'); ?>" class="btn btn-warning" style="margin-right: 15px;">
-        Autres publiques
-        <?php if (isset($toAdminCount) && $toAdminCount > 0) { ?>
-        <span
-            style="background-color: var(--danger); color: #fff; padding: 2px 6px; border-radius: 50%; font-size: 0.8em; margin-left: 5px; font-weight: bold;"><?php echo $toAdminCount; ?></span>
-        <?php } ?>
-    </a>
-    <?php } ?>
-
     <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-        <a href="<?php echo base_url('m'); ?>" class="btn btn-success" style="margin: 0;">+ Ajouter une
-            carte</a>
+        <a href="<?php echo base_url('m'); ?>" class="btn btn-success" style="margin: 0;">+ Ajouter une carte</a>
         <a href="<?php echo base_url('r'); ?>" class="btn-suppr">Cartes supprimées</a>
     </div>
 </div>
@@ -7119,814 +7954,4 @@ sessionStorage.setItem('last_cards_url', window.location.href);
 </script>
 
 <?php echo $this->endSection(); ?>
-```
-
-## app/Views/items/deleted_items.php
-```php
-<?php echo $this->extend('layout'); ?>
-<?php echo $this->section('content'); ?>
-
-<div class="actions-container">
-    <a href="<?php echo base_url('/'); ?>"
-        onclick="return retourAuxCartes(event, this.href);"
-        class="btn btn-cancel">Retour aux cartes</a>
-</div>
-
-<div class="container">
-    <div
-        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 15px;">
-        <h2 style="margin: 0;">Corbeille</h2>
-
-        <?php if (!empty($deletedItems)) { ?>
-        <div style="display: flex; gap: 10px;">
-            <a href="<?php echo base_url('ra'); ?>" class="btn btn-success"
-                onclick="return confirm('Êtes-vous sûr de vouloir restaurer TOUTES les cartes de la corbeille ?');">
-                Tout restaurer
-            </a>
-            <a href="<?php echo base_url('re'); ?>" class="btn" style="background-color: var(--danger); color: #fff;"
-                onclick="return confirm('ATTENTION ACTION IRRÉVERSIBLE !\nÊtes-vous sûr de vouloir détruire DÉFINITIVEMENT toutes les cartes de cette page ?');">
-                Tout détruire
-            </a>
-        </div>
-        <?php } ?>
-    </div>
-
-    <?php if (empty($deletedItems)) { ?>
-    <div class="empty-state">
-        <h3 style="color: var(--text-main);">Aucune carte dans la corbeille.</h3>
-        <p>Les cartes supprimées apparaîtront ici.</p>
-    </div>
-    <?php } else { ?>
-    <div class="cards-grid">
-        <?php foreach ($deletedItems as $item) { ?>
-        <div class="card fade-in" data-id="<?php echo esc($item->id); ?>" style="opacity: 0.8; filter: grayscale(20%);">
-
-            <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
-                <div class="card-body">
-                    <!-- Indication visuelle de la suppression -->
-                    <div style="margin-bottom: 10px;">
-                        <span
-                            style="background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">
-                            Supprimée le : <?php echo date('d/m/Y', strtotime($item->deleted_at)); ?>
-                        </span>
-                    </div>
-
-                    <h4 class="card-title search-target-title"><?php echo htmlspecialchars($item->titre); ?></h4>
-                    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Auteur :
-                        <?php echo htmlspecialchars($item->author_name ?? 'Inconnu'); ?></p>
-
-                    <?php if (!empty($item->description)) { ?>
-                    <p class="card-desc search-target-desc"><?php echo htmlspecialchars($item->description); ?></p>
-                    <?php } ?>
-
-                    <div class="card-badges">
-                        <?php if (!empty($item->saison)) { ?>
-                        <div style="display: flex; flex-direction: column; align-items: center;">
-                            <span class="badge badge-season">S. <span
-                                    id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                        echo ' / '.htmlspecialchars($item->total_saisons);
-                                    } ?></span>
-                        </div>
-                        <?php } ?>
-
-                        <?php if (!empty($item->episode)) { ?>
-                        <div style="display: flex; flex-direction: column; align-items: center;">
-                            <span class="badge badge-episode">Ép. <span
-                                    id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><?php if (!empty($item->total_episodes)) {
-                                        echo ' / '.htmlspecialchars($item->total_episodes);
-                                    } ?></span>
-                        </div>
-                        <?php } ?>
-                    </div>
-                </div>
-
-                <?php if (!empty($item->image)) { ?>
-                <div class="card-image">
-                    <img src="<?php echo htmlspecialchars($item->image); ?>"
-                        alt="<?php echo htmlspecialchars($item->titre); ?>" class="image-view" loading="lazy"
-                        decoding="async" fetchpriority="low">
-                </div>
-                <?php } ?>
-            </a>
-
-            <div class="card-actions-bottom" style="justify-content: space-between;">
-                <a href="<?php echo base_url('rr/'.$item->id); ?>" class="btn-icon btn-edit-sm"
-                    style="color: var(--success); font-weight: bold;">
-                    Restaurer
-                </a>
-                <a href="<?php echo base_url('rd/'.$item->id); ?>"
-                    onclick="return confirm('Êtes-vous sûr de vouloir détruire définitivement cette carte ?');"
-                    class="btn-icon btn-delete-sm" style="color: var(--danger);">
-                    Détruire
-                </a>
-            </div>
-        </div>
-        <?php } ?>
-    </div>
-    <?php } ?>
-</div>
-
-<?php echo $this->endSection(); ?>
-```
-
-## app/Views/items/global_items.php
-```php
-<?php echo $this->extend('layout'); ?>
-<?php echo $this->section('content'); ?>
-
-<div class="actions-container">
-    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
-        class="btn btn-cancel">Retour aux cartes</a>
-</div>
-
-<div style="margin-bottom: 2.5rem;">
-    <h2>Cartes intéressantes</h2>
-    <p style="color: var(--text-muted);">Voici les cartes publiques créées par la communauté. (Non vérifiées par
-        l'Admin).</p>
-</div>
-
-<?php if (empty($items)) { ?>
-<div class="empty-state">
-    <h3 style="color: var(--text-main);">Aucune carte publique à transférer.</h3>
-    <p>Les cartes partagées par les utilisateurs apparaîtront ici.</p>
-</div>
-<?php } else { ?>
-<div class="cards-grid">
-    <?php foreach ($items as $item) { ?>
-    <div class="card fade-in <?php echo 'Terminé' === $item->status ? 'status-completed' : ''; ?>"
-        id="card-<?php echo esc($item->id); ?>"
-        data-id="<?php echo esc($item->id); ?>"
-        data-status="<?php echo esc($item->status); ?>"
-        data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
-
-        <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
-            <div class="card-body">
-                <?php
-                        $isFuture = false;
-        $dateSortieFormatted = '';
-        $textColor = '';
-
-        if (!empty($item->date_sortie)) {
-            $timezone = new DateTimeZone('Europe/Paris');
-            $dateSortie = new DateTime($item->date_sortie, $timezone);
-            $now = new DateTime('now', $timezone);
-            if ($dateSortie > $now) {
-                $isFuture = true;
-                $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
-                $textColor = 'color: var(--danger);';
-            }
-        }
-        ?>
-
-                <h4 class="card-title search-target-title" style="<?php echo $textColor; ?>">
-                    <?php echo htmlspecialchars($item->titre); ?></h4>
-
-                <?php if ($isFuture) { ?>
-                <p class="card-date" style="<?php echo $textColor; ?>">Suivant le : <?php echo $dateSortieFormatted; ?>
-                </p>
-                <?php } ?>
-
-                <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Status :
-                    <span id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span>
-                </p>
-
-                <?php
-            $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
-        $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
-
-        if ($isPendingNew || $hasPendingRevision) {
-            ?>
-                <div
-                    style="background-color: var(--warning); color: var(--text-main); padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.8rem; display: inline-block; margin-top: 5px; margin-bottom: 5px;">
-                    <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
-                </div>
-                <?php } ?>
-
-                <?php if (!empty($item->description)) { ?>
-                <p class="card-desc search-target-desc"><?php echo htmlspecialchars($item->description); ?></p>
-                <?php } ?>
-
-                <div class="card-badges">
-                    <?php if (!empty($item->saison)) { ?>
-                    <div style="display: flex; flex-direction: column; align-items: center;">
-                        <span class="badge badge-season">
-                            Saison <span
-                                id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                    echo ' / '.htmlspecialchars($item->total_saisons);
-                                } ?>
-                        </span>
-                        <?php if (!empty($item->total_saisons) && !empty($item->saison)) {
-                            $saisons_restantes = max(0, $item->total_saisons - $item->saison);
-                            if ($saisons_restantes > 0) {
-                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$saisons_restantes} restantes)</span>";
-                            } else {
-                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminée</span>";
-                            }
-                        } ?>
-                    </div>
-                    <?php } ?>
-
-                    <?php if (!empty($item->episode)) { ?>
-                    <div style="display: flex; flex-direction: column; align-items: center;">
-                        <span class="badge badge-episode">
-                            Ép. <span
-                                id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><span
-                                id="ep-total-<?php echo $item->id; ?>"><?php if (!empty($item->total_episodes)) {
-                                    echo ' / '.htmlspecialchars($item->total_episodes);
-                                } ?></span>
-
-                            <?php if (auth()->loggedIn() && (int) $item->id_user === (int) auth()->id()) { ?>
-                            <button type="button" class="btn-increment btn-increment-episode"
-                                data-id="<?php echo $item->id; ?>">+1</button>
-                            <?php } ?>
-                        </span>
-
-                        <?php if (!empty($item->total_episodes) && !empty($item->episode)) {
-                            $restants = max(0, $item->total_episodes - $item->episode);
-                            if ($restants > 0) {
-                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$restants} restants)</span>";
-                            } else {
-                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminé</span>";
-                            }
-                        } ?>
-                    </div>
-                    <?php } ?>
-                </div>
-            </div>
-
-            <?php if (!empty($item->image)) { ?>
-            <div class="card-image">
-                <img src="<?php echo htmlspecialchars($item->image); ?>"
-                    alt="<?php echo htmlspecialchars($item->titre); ?>" class="image-view" loading="lazy"
-                    decoding="async" fetchpriority="low">
-            </div>
-            <?php } ?>
-        </a>
-
-        <div class="card-actions-bottom">
-            <a href="<?php echo base_url('u/'.esc($item->id)); ?>" class="btn-icon btn-edit-sm">S'approprier la
-                carte (Admin)</a>
-        </div>
-    </div>
-    <?php } ?>
-</div>
-<?php } ?>
-
-<script>
-window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?>;
-</script>
-
-<?php echo $this->endSection(); ?>
-```
-
-## app/Views/items/item_form.php
-```php
-<?php echo $this->extend('layout'); ?>
-<?php echo $this->section('content'); ?>
-
-<div class="actions-container">
-    <a href="<?php echo esc($redirect_url); ?>" onclick="return retourAuxCartes(event, this.href);"
-        class="btn btn-cancel">Retour aux cartes</a>
-</div>
-
-<div class="form-container card">
-    <h2 class="header-title"><?php echo isset($item) ? '📝 Modifier la carte' : '+ Ajouter une carte'; ?></h2>
-
-    <form action="<?php echo base_url('s'); ?>" method="POST">
-        <!-- Sauvegarde de l'URL précédente pour rediriger l'utilisateur au bon endroit -->
-        <input type="hidden" name="redirect_url" value="<?php echo esc($redirect_url); ?>">
-        <?php echo csrf_field(); ?>
-        <input type="hidden" name="id" value="<?php echo isset($item) ? esc($item->id) : ''; ?>">
-
-        <!-- Bouton API d'auto-remplissage via TMDB / Mangadex -->
-        <div style="text-align: right; margin-bottom: 10px;">
-            <button type="button" id="btn-api-search" class="btn btn-primary btn-sm">🪄 Auto-remplir</button>
-            <small id="api-status" style="display:none; color: var(--success);"></small>
-        </div>
-
-        <div class="form-group" style="position: relative;">
-            <label for="titre" class="form-label">Titre *</label>
-            <input type="text" id="titre" name="titre" class="form-control" autocomplete="off"
-                value="<?php echo isset($item) ? esc($item->titre) : ''; ?>" required>
-            <small class="form-help">Saisis un titre puis choisis une suggestion, ou continue sans
-                auto-remplissage.</small>
-            <button type="button" id="clear-api-search" class="btn btn-cancel btn-sm" hidden>Effacer les
-                résultats</button>
-
-            <!-- Conteneur pour afficher les résultats de l'API -->
-            <div id="api-results-container"
-                style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); max-height: 350px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 5px;">
-            </div>
-        </div>
-
-        <div class="form-group row">
-            <div class="col-half">
-                <label for="id_division" class="form-label">Division *</label>
-                <select id="id_division" name="id_division" class="form-control" required>
-                    <option value="" disabled <?php echo !isset($item) ? 'selected' : ''; ?>>-- Sélectionner --</option>
-                    <?php foreach ($divisions as $div) { ?>
-                    <option value="<?php echo esc($div['id']); ?>"
-                        <?php echo (isset($item) && $item->id_division == $div['id']) ? 'selected' : ''; ?>>
-                        <?php echo esc($div['nom']); ?></option>
-                    <?php } ?>
-                </select>
-            </div>
-
-            <div class="col-half">
-                <label for="sous_categorie_select" class="form-label">Sous-catégorie (Optionnel)</label>
-                <select id="sous_categorie_select" name="sous_categorie_select" class="form-control"
-                    onchange="toggleNewSubCategory()">
-                    <option value="">-- Aucune --</option>
-                    <?php
-                    $itemSub = isset($item) ? $item->sous_categorie : '';
-$found = false;
-
-if (isset($subCategories) && is_array($subCategories)) {
-    foreach ($subCategories as $sub) {
-        $selected = ($itemSub === $sub) ? 'selected' : '';
-        if ($selected) {
-            $found = true;
-        }
-        ?>
-                    <option value="<?php echo esc($sub); ?>" <?php echo $selected; ?>><?php echo esc($sub); ?></option>
-                    <?php
-    }
-}
-?>
-
-                    <?php if ($itemSub && !$found) { ?>
-                    <option value="<?php echo esc($itemSub); ?>" selected><?php echo esc($itemSub); ?></option>
-                    <?php } ?>
-
-                    <option value="__NEW__" style="font-weight: bold; color: var(--primary);">+ Créer une nouvelle...
-                    </option>
-                </select>
-                <!-- Champ masqué qui s'affiche si l'utilisateur veut créer une nouvelle sous-catégorie -->
-                <input type="text" id="sous_categorie_new" name="sous_categorie_new" class="form-control"
-                    style="display: none; margin-top: 10px;" placeholder="Nom de la nouvelle sous-catégorie">
-            </div>
-        </div>
-
-        <div class="form-group row">
-            <div class="col-half">
-                <label for="status" class="form-label">Statut</label>
-                <select id="status" name="status" class="form-control">
-                    <?php $currentStatus = isset($item) ? $item->status : 'Aucun'; ?>
-                    <?php foreach ($statuts as $statut) { ?>
-                    <option value="<?php echo esc($statut['nom']); ?>"
-                        <?php echo ($statut['nom'] == $currentStatus) ? 'selected' : ''; ?>>
-                        <?php echo esc($statut['nom']); ?></option>
-                    <?php } ?>
-                </select>
-            </div>
-
-            <div id="public-option" class="col-half"
-                style="display: <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'none' : 'flex'; ?>; align-items: flex-end; padding-bottom: 5px;"
-                <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'hidden' : ''; ?>>
-                <div>
-                    <input type="checkbox" id="is_public" name="is_public" value="1"
-                        <?php echo (isset($item) && in_array($item->is_public, [1, 2])) ? 'checked' : ''; ?>>
-                    <label for="is_public" class="form-label" style="display:inline; margin-left: 8px;">Rendre ce lien
-                        visible au public</label>
-                    <small style="display: block; margin-top: 5px;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--danger)"
-                            class="bi bi-exclamation-circle-fill" viewBox="0 0 16 16">
-                            <path
-                                d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M8 4a.905.905 0 0 0-.9.995l.35 3.507a.552.552 0 0 0 1.1 0l.35-3.507A.905.905 0 0 0 8 4m.002 6a1 1 0 1 0 0 2 1 1 0 0 0 0-2" />
-                        </svg> Le partage de cette carte peut la rendre visible publiquement.
-                    </small>
-                    <div id="public-preview" class="form-help" hidden>Le titre, l’image, la description et le lien
-                        seront visibles sur la carte publique. La progression peut être partagée avec cette carte.</div>
-                </div>
-            </div>
-        </div>
-
-        <details class="form-group" id="optional-fields"
-            <?php echo (isset($item) && (!empty($item->description) || !empty($item->image) || !empty($item->date_sortie))) ? 'open' : ''; ?>>
-            <summary class="form-label" style="cursor:pointer">Détails complémentaires (description, sortie, image)
-            </summary>
-            <div class="form-group">
-                <label for="description" class="form-label">Description</label>
-                <?php
-                $descLen = isset($item) ? mb_strlen($item->description ?? '') : 0;
-// Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
-$maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
-?>
-                <textarea id="description" name="description" class="form-control" rows="1"
-                    <?php echo $maxLimitAttr; ?>><?php echo isset($item) ? esc($item->description) : ''; ?></textarea>
-                <small id="char-count"
-                    style="display: block; text-align: right; margin-top: 5px; font-weight: bold;"></small>
-            </div>
-            <div class="form-group">
-                <label for="date_sortie" class="form-label">Date et heure de sortie</label>
-                <div style="display: grid; gap: 10px;">
-                    <input type="datetime-local" id="date_sortie" name="date_sortie" class="form-control"
-                        value="<?php echo (isset($item) && $item->date_sortie) ? date('Y-m-d\TH:i', strtotime($item->date_sortie)) : ''; ?>">
-                    <button type="button" class="btn btn-cancel"
-                        onclick="document.getElementById('date_sortie').value = '';">Ne pas définir</button>
-                </div>
-            </div>
-            <div class="form-group">
-                <label for="img" class="form-label">Image (URL) :</label>
-                <small style="display: block; margin-bottom: 10px; color: var(--text-muted);">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
-                        class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
-                        <path
-                            d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
-                    </svg>
-                    <strong>Astuce :</strong> Si l'image automatique ne convient pas, trouvez des affiches de haute
-                    qualité
-                    sur
-                    <a href="https://theposterdb.com/" target="_blank"
-                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">TPDb
-                        (Films/Séries)</a>
-                    ou
-                    <a href="https://myanimelist.net/" target="_blank"
-                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">MyAnimeList</a>.<br>
-                    Format recommandé : <strong>400x600 (Ratio 2:3)</strong>.
-                </small>
-
-                <div style="display: flex; gap: 15px; align-items: flex-start;">
-                    <div style="flex-grow: 1;">
-                        <input type="text" id="img" name="image" class="form-control"
-                            value="<?php echo htmlspecialchars($item->image ?? ''); ?>"
-                            placeholder="https://exemple.com/image.jpg">
-                    </div>
-                    <!-- Box d'aperçu dynamique de l'image -->
-                    <div
-                        style="flex-shrink: 0; width: 80px; height: 120px; border: 2px dashed var(--border-color); border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--bg-body); transition: var(--transition);">
-                        <img id="img-preview" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu"
-                            style="width: 100%; height: 100%; object-fit: cover; display: <?php echo !empty($item->image) ? 'block' : 'none'; ?>;">
-                        <span id="img-placeholder"
-                            style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 5px; display: <?php echo empty($item->image) ? 'block' : 'none'; ?>;">Aperçu</span>
-                    </div>
-                </div>
-            </div>
-        </details>
-
-        <div class="form-group">
-            <label for="lien" class="form-label">Lien (URL) :</label>
-            <small style="user-select: text;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
-                    class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
-                    <path
-                        d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
-                </svg>
-                Astuce : <b>{s}</b> = saison, <b>{ep}</b> = épisode normal (1). <br>
-                Utilise <b>{ep2}</b>, <b>{ep3}</b> ou <b>{ep4}</b> pour forcer les zéros (ex: <b>01</b>, <b>001</b>,
-                <b>0001</b>).
-            </small>
-            <input type="text" id="lien" name="lien" class="form-control"
-                value="<?php echo htmlspecialchars($item->lien ?? ''); ?>">
-        </div>
-
-        <fieldset id="progress-fields" class="form-group" style="border:0;padding:0;margin:0;">
-            <legend class="form-label">Progression <small>(facultatif)</small></legend>
-            <div class="form-group row" style="gap: 15px;">
-                <div style="flex: 1;">
-                    <label for="saison" class="form-label">Saison actuelle</label>
-                    <input type="number" id="saison" name="saison" min="0" class="form-control"
-                        value="<?php echo isset($item) ? esc($item->saison) : ''; ?>">
-                </div>
-                <div style="flex: 1;">
-                    <label for="total_saisons" class="form-label">Total saisons</label>
-                    <input type="number" id="total_saisons" name="total_saisons" min="0" class="form-control"
-                        value="<?php echo isset($item) ? esc($item->total_saisons) : ''; ?>">
-                </div>
-            </div>
-
-            <div class="form-group row" style="gap: 15px;">
-                <div style="flex: 1;">
-                    <label for="episode" class="form-label">Épisode actuel</label>
-                    <input type="number" id="episode" name="episode" min="0" class="form-control"
-                        value="<?php echo isset($item) ? esc($item->episode) : ''; ?>">
-                </div>
-                <div style="flex: 1;">
-                    <label for="total_episodes" class="form-label">Total épisodes (de la saison)</label>
-                    <input type="number" id="total_episodes" name="total_episodes" min="0" class="form-control"
-                        value="<?php echo isset($item) ? esc($item->total_episodes) : ''; ?>">
-                </div>
-            </div>
-
-        </fieldset>
-        <div class="form-actions">
-            <a href="<?php echo esc($redirect_url); ?>" onclick="return retourAuxCartes(event, this.href);"
-                class="btn btn-cancel">Annuler</a>
-            <button type="submit" class="btn btn-success">Enregistrer</button>
-        </div>
-    </form>
-</div>
-
-<?php echo $this->endSection(); ?>
-```
-
-## app/Views/layout.php
-```php
-<!DOCTYPE html>
-<html lang="fr">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo env('SITENAME'); ?></title>
-    <meta name="description"
-        content="Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres préférées.">
-    <meta property="og:title" content="<?php echo env('SITENAME'); ?>">
-    <meta property="og:description" content="Centralisez et suivez votre progression sur vos œuvres préférées.">
-    <meta property="og:image" content="<?php echo base_url('favicon.ico?v=2'); ?>">
-    <meta property="og:url" content="<?php echo base_url(); ?>">
-    <meta property="og:type" content="website">
-
-    <link rel="icon" type="image/x-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
-    <link rel="apple-touch-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
-
-    <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
-    <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
-    <link rel="preconnect" href="https://cdn.myanimelist.net" crossorigin>
-    <link rel="preconnect" href="https://api.dicebear.com" crossorigin>
-    <link rel="dns-prefetch" href="https://image.tmdb.org">
-    <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
-    <link rel="dns-prefetch" href="https://api.dicebear.com">
-    <meta id="meta-theme-color" name="theme-color" content="#111318">
-
-    <!-- Restauration du thème avant le rendu pour éviter les flashs visuels -->
-    <script>
-    (function() {
-        var palettes = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
-        var modes = ['light', 'dark'];
-        var palette = 'gold';
-        var mode = 'dark';
-        try {
-            var storedPalette = localStorage.getItem('theme_palette');
-            var storedMode = localStorage.getItem('theme_mode');
-            if (palettes.indexOf(storedPalette) !== -1) {
-                palette = storedPalette;
-            }
-            if (modes.indexOf(storedMode) !== -1) {
-                mode = storedMode;
-            } else {
-                var legacy = localStorage.getItem('theme');
-                if (legacy === 'light') {
-                    palette = 'gold';
-                    mode = 'light';
-                } else if (legacy === 'obsidian') {
-                    palette = 'obsidian';
-                    mode = 'dark';
-                } else if (legacy === 'midnight') {
-                    palette = 'midnight';
-                    mode = 'dark';
-                } else if (legacy === 'emerald') {
-                    palette = 'emerald';
-                    mode = 'dark';
-                }
-            }
-        } catch (_) {}
-        document.documentElement.setAttribute('data-theme', palette + '-' + mode);
-        document.documentElement.setAttribute('data-mode', mode);
-        document.documentElement.setAttribute('data-bs-theme', mode);
-    })();
-    </script>
-
-    <!-- Gestion du cache des assets -->
-    <?php
-$rootCssVersion = file_exists(FCPATH . 'assets/root.css') ? filemtime(FCPATH . 'assets/root.css') : '1';
-$styleCssVersion = file_exists(FCPATH . 'assets/style.css') ? filemtime(FCPATH . 'assets/style.css') : '1';
-$avatarCssVersion = file_exists(FCPATH . 'assets/avatar.css') ? filemtime(FCPATH . 'assets/avatar.css') : '1';
-$scriptJsVersion = file_exists(FCPATH . 'assets/script.js') ? filemtime(FCPATH . 'assets/script.js') : '1';
-$profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH . 'assets/profile.js') : '1';
-$categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
-$currentPath = trim((string) uri_string(), '/');
-$isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
-?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/avatar.css?v=' . $avatarCssVersion); ?>">
-
-    <!-- Sécurité CSRF pour les requêtes AJAX -->
-    <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
-    <meta name="csrf-header" content="<?php echo csrf_header(); ?>">
-    <meta id="meta-theme-color" name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)">
-
-    <!-- Variables globales exposées pour les scripts JS -->
-    <script>
-    window.siteConfig = {
-        "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
-        "updateOrderUrl": "<?php echo base_url('o'); ?>",
-        "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
-        "csrfHeader": "<?php echo csrf_header(); ?>",
-        "csrfToken": "<?php echo csrf_hash(); ?>"
-    };
-    </script>
-
-    <?php if (auth()->loggedIn()) { ?>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
-    <?php } ?>
-    <script src="<?php echo base_url('assets/script.js?v=' . $scriptJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/profile.js?v=' . $profileJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/categories-nav.js?v=' . $categoriesNavVersion); ?>" defer></script>
-    <?php if ($isFormPage) {
-    $mediaAutofillVersion = file_exists(FCPATH . 'assets/media-autofill.js') ? filemtime(FCPATH . 'assets/media-autofill.js') : '1';
-    ?>
-    <script src="<?php echo base_url('assets/media-autofill.js?v=' . $mediaAutofillVersion); ?>" defer></script>
-    <?php } ?>
-
-    <?php
-    $basePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
-    $currentUri = trim((string) uri_string(), '/');
-    $isOnCategoryPage = ($currentUri === '' || str_starts_with($currentUri, 'c/'));
-    ?>
-    <script type="speculationrules">
-        {
-      "prerender": [
-        {
-          "where": {
-            "and": [
-              { "href_matches": "<?php echo $basePath; ?>/*" },
-              <?php if ($isOnCategoryPage) { ?>
-              { "not": { "href_matches": "<?php echo $basePath; ?>/c/*" } },
-              <?php } ?>
-              { "not": { "href_matches": "<?php echo $basePath; ?>/x" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/d/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/u/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/rr/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/rd/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/ra" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/re" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/p/export/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/i/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/v/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/u/*/x" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/u/*/b" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/sc/delete/*" } },
-              { "not": { "href_matches": "<?php echo $basePath; ?>/a/fnd*" } }
-            ]
-          },
-          "eagerness": "moderate"
-        }
-      ]
-    }
-    </script>
-</head>
-
-<body>
-    <div id="toast-container" class="toast-container"></div>
-
-    <header class="main-header">
-        <h1>
-            <a href="<?php echo base_url('/'); ?>" style="color:inherit;">
-                <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
-                    alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
-            </a>
-        </h1>
-
-        <div class="user-nav">
-            <!-- Navigation conditionnelle selon l'état de connexion -->
-            <?php if (auth()->loggedIn()) { ?>
-            <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
-            <a href="<?php echo base_url('a/l'); ?>" class="logs">logs</a>
-            <?php } ?>
-            <a href="<?php echo base_url('p'); ?>" class="welcome-text header-profile-btn">
-                <span class="header-avatar-slot" data-avatar-slot="header">
-                    <?php echo \App\Libraries\AvatarCatalog::render(auth()->user(), 'header-profile-avatar', 26); ?>
-                </span>
-                <span class="header-profile-name"><?php echo esc(auth()->user()->username); ?></span>
-            </a>
-            <a href="<?php echo base_url('x'); ?>" class="btn-logout">Déconnexion</a>
-            <?php } else { ?>
-            <a href="<?php echo base_url('z'); ?>" class="btn-login">Connexion</a>
-            <a href="<?php echo base_url('y'); ?>" class="btn-register">Créer un compte</a>
-            <?php } ?>
-        </div>
-    </header>
-
-    <!-- Onglets de navigation principaux (Headers) -->
-    <?php if (isset($headersWithNoLogin) && !empty($headersWithNoLogin)) { ?>
-    <?php if (auth()->loggedIn() && isset($headersWithLogin) && !empty($headersWithLogin)) { ?>
-    <nav class="category-nav container">
-        <?php foreach ($headersWithLogin as $h) { ?>
-        <a href="<?php echo base_url('c/' . $h['id']); ?>"
-            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
-            <?php echo esc($h['nom']); ?>
-        </a>
-        <?php } ?>
-    </nav>
-    <?php } else { ?>
-    <nav class="category-nav container">
-        <?php foreach ($headersWithNoLogin as $h) { ?>
-        <a href="<?php echo base_url('c/' . $h['id']); ?>"
-            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
-            <?php echo esc($h['nom']); ?>
-        </a>
-        <?php } ?>
-    </nav>
-    <?php } ?>
-    <?php } else { ?>
-    <nav class="category-nav container"></nav>
-    <?php } ?>
-
-    <!-- Conteneur principal injectant le contenu des vues enfants -->
-    <main class="container">
-        <?php echo $this->renderSection('content'); ?>
-    </main>
-
-    <footer class="main-footer"
-        style="margin-top: 4rem; padding: 3rem 0 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color);">
-        <div class="container"
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
-            <div>
-                <h3
-                    style="color: var(--text-main); font-size: 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;">
-                    <img src="<?php echo base_url('favicon.ico?v=2'); ?>" alt="Logo" class="logo-footer">
-                    <?php echo env('SITENAME'); ?>
-                </h3>
-                <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
-                    Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres
-                    préférées.
-                </p>
-            </div>
-            <div>
-                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Navigation</h4>
-                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
-                    class="footer-links">
-                    <li><a href="<?php echo base_url('/'); ?>">Accueil</a></li>
-                    <?php if (auth()->loggedIn()) { ?>
-                    <li><a href="<?php echo base_url('p'); ?>">Mon Profil</a></li>
-                    <li><a href="<?php echo base_url('m'); ?>">Ajouter une carte</a></li>
-                    <?php } else { ?>
-                    <li><a href="<?php echo base_url('z'); ?>">Connexion</a></li>
-                    <li><a href="<?php echo base_url('y'); ?>">Créer un compte</a></li>
-                    <?php } ?>
-                </ul>
-            </div>
-            <div>
-                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Informations</h4>
-                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
-                    class="footer-links">
-                    <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
-                    <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
-                    <li><a href="<?php echo base_url('v'); ?>">Politique de confidentialité</a></li>
-                    <li><a href="mailto:<?php echo env('EMAILPRO'); ?>">Contactez-nous</a></li>
-                </ul>
-            </div>
-        </div>
-        <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border-color);">
-            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0;">
-                &copy; <?php echo date('Y'); ?> <?php echo env('SITENAME'); ?>. Tous droits réservés.
-            </p>
-        </div>
-    </footer>
-
-    <!-- Bannière de consentement pour les cookies essentiels -->
-    <div id="site-consent-box"
-        style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid var(--border-color); padding: 15px 25px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 9999; flex-direction: row; align-items: center; gap: 20px; width: 90%; max-width: 600px;">
-        <p style="margin: 0; font-size: 0.9rem; color: var(--text-main);">
-            Nous utilisons des cookies techniques strictement nécessaires au fonctionnement du site. En continuant, vous
-            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" style="color: var(--primary);">En
-                savoir plus</a>.
-        </p>
-        <button id="btn-understand-consent" class="btn btn-primary"
-            style="padding: 8px 16px; white-space: nowrap;">Compris</button>
-    </div>
-
-    <!-- Script de gestion du consentement (Local Storage) -->
-    <script>
-    (function() {
-        var banner = document.getElementById('site-consent-box');
-        var btn = document.getElementById('btn-understand-consent');
-        var consentAccepted = false;
-        try {
-            consentAccepted = localStorage.getItem('site_consent_ok') === 'true';
-        } catch (_) {}
-        if (!consentAccepted) {
-            banner.style.display = 'flex';
-        }
-        btn.addEventListener('click', function() {
-            try {
-                localStorage.setItem('site_consent_ok', 'true');
-            } catch (_) {}
-            banner.style.display = 'none';
-        });
-    })();
-    </script>
-
-    <!-- Système de notifications (Toasts) via Flashdata de CodeIgniter -->
-    <script>
-    document.addEventListener("DOMContentLoaded", function() {
-        <?php if (session()->getFlashdata('success')) { ?>
-        if (typeof showToast === 'function') showToast(
-            <?php echo json_encode(session()->getFlashdata('success')); ?>, "success");
-        <?php } ?>
-        <?php if (session()->getFlashdata('error')) { ?>
-        if (typeof showToast === 'function') showToast(
-            <?php echo json_encode(session()->getFlashdata('error')); ?>, "danger");
-        <?php } ?>
-        <?php if (session()->getFlashdata('message')) { ?>
-        if (typeof showToast === 'function') showToast(
-            <?php echo json_encode(session()->getFlashdata('message')); ?>, "info");
-        <?php } ?>
-    });
-    </script>
-</body>
-
-</html>
 ```

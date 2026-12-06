@@ -114,7 +114,40 @@
         return { palette, mode };
     }
 
-    function applyTheme(palette, mode) {
+    async function persistThemeToDb(palette, mode) {
+        if (!window.siteConfig || !window.siteConfig.isLoggedIn || !window.siteConfig.updateThemeUrl) {
+            return;
+        }
+
+        try {
+            const response = await fetch(window.siteConfig.updateThemeUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                },
+                body: JSON.stringify({ palette, mode }),
+            });
+
+            const data = await response.json();
+            if (data && data.csrf_token) {
+                window.siteConfig.csrfToken = data.csrf_token;
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.setAttribute('content', data.csrf_token);
+            }
+
+            if (!response.ok || !data || !data.success) {
+                notify((data && data.message) || 'Impossible de sauvegarder le thème.', 'danger');
+            }
+        } catch (_) {
+            notify('Erreur réseau lors de la sauvegarde du thème.', 'danger');
+        }
+    }
+
+    function applyTheme(palette, mode, shouldPersist = false) {
         const finalPalette = ALLOWED_PALETTES.includes(palette) ? palette : 'gold';
         const finalMode = ALLOWED_MODES.includes(mode) ? mode : 'dark';
         const themeKey = `${finalPalette}-${finalMode}`;
@@ -145,6 +178,10 @@
             card.classList.toggle('is-active', active);
             card.setAttribute('aria-checked', active ? 'true' : 'false');
         });
+
+        if (shouldPersist) {
+            persistThemeToDb(finalPalette, finalMode);
+        }
     }
 
     function notify(message, type = 'success') {
@@ -403,7 +440,7 @@
             btn.addEventListener('click', function () {
                 const chosenMode = this.getAttribute('data-mode-choice');
                 const { palette } = getSavedThemeConfig();
-                applyTheme(palette, chosenMode);
+                applyTheme(palette, chosenMode, true);
             });
         });
 
@@ -415,7 +452,7 @@
             card.addEventListener('click', function () {
                 const chosenPalette = this.getAttribute('data-palette-choice');
                 const { mode } = getSavedThemeConfig();
-                applyTheme(chosenPalette, mode);
+                applyTheme(chosenPalette, mode, true);
             });
         });
 
@@ -571,7 +608,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         const { palette, mode } = getSavedThemeConfig();
-        applyTheme(palette, mode);
+        applyTheme(palette, mode, false);
         enhanceReturnToCardsLinks();
 
         document.addEventListener('click', (e) => {
