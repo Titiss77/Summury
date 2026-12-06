@@ -160,9 +160,47 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
                 $navIsSuperAdmin = $navUser->inGroup('superadmin');
                 $navIsAdmin = $navUser->inGroup('admin', 'superadmin');
                 $navRoleLabel = $navIsSuperAdmin ? 'Super Admin' : ($navIsAdmin ? 'Administrateur' : 'Membre');
-                $navPendingTotal = isset($pendingTotal) ? (int) $pendingTotal : 0;
-                $navToAdminCount = isset($toAdminCount) ? (int) $toAdminCount : 0;
-                $navAlertCount = $navPendingTotal + $navToAdminCount;
+
+                $navPendingTotal = 0;
+                $navToAdminCount = 0;
+                $navDeadLinksCount = 0;
+
+                if ($navIsAdmin) {
+                    $navDb = db_connect();
+
+                    if (isset($pendingTotal)) {
+                        $navPendingTotal = (int) $pendingTotal;
+                    } else {
+                        $pendingItemsCount = $navDb->table('item')
+                            ->where('is_public', 2)
+                            ->where('deleted_at IS NULL', null, false)
+                            ->countAllResults();
+                        $pendingRevsCount = $navDb->table('item_revisions')
+                            ->where('revision_status', 'pending')
+                            ->countAllResults();
+                        $navPendingTotal = $pendingItemsCount + $pendingRevsCount;
+                    }
+
+                    if (isset($toAdminCount)) {
+                        $navToAdminCount = (int) $toAdminCount;
+                    } else {
+                        $navToAdminCount = $navDb->table('item')
+                            ->where('id_division <=', 11)
+                            ->where('is_public', 1)
+                            ->where('id_user !=', 1)
+                            ->where('deleted_at IS NULL', null, false)
+                            ->countAllResults();
+                    }
+
+                    $navDeadLinksCount = $navDb->table('cron_logs')
+                        ->whereIn('task_name', [
+                            \App\Models\CronLogModel::TASK_PENDING_USER_REPORT,
+                            \App\Models\CronLogModel::TASK_CONFIRMED_DEAD,
+                        ])
+                        ->countAllResults();
+                }
+
+                $navAlertCount = $navPendingTotal + $navToAdminCount + $navDeadLinksCount;
                 ?>
             <div class="profile-dropdown" id="header-profile-dropdown">
                 <button type="button" class="welcome-text header-profile-btn" id="header-profile-trigger"
@@ -172,7 +210,8 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
-                    <span class="header-alert-dot" title="<?php echo $navAlertCount; ?> élément(s) en attente"></span>
+                    <span class="header-alert-badge"
+                        title="<?php echo $navAlertCount; ?> élément(s) en attente"><?php echo $navAlertCount; ?></span>
                     <?php } ?>
                     <svg class="header-profile-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12"
                         fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
@@ -270,6 +309,9 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
                                     d="M9 5.5a3 3 0 0 0-2.83 4h1.098A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.535a4 4 0 0 1-.82 1H12a3 3 0 1 0 0-6z" />
                             </svg>
                             <span>Liens morts</span>
+                            <?php if ($navDeadLinksCount > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navDeadLinksCount; ?></span>
+                            <?php } ?>
                         </a>
 
                         <a href="<?php echo base_url('a/l'); ?>" class="profile-dropdown-item" role="menuitem">
