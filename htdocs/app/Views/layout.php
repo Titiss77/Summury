@@ -19,8 +19,10 @@
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
     <link rel="preconnect" href="https://cdn.myanimelist.net" crossorigin>
+    <link rel="preconnect" href="https://api.dicebear.com" crossorigin>
     <link rel="dns-prefetch" href="https://image.tmdb.org">
     <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
+    <link rel="dns-prefetch" href="https://api.dicebear.com">
     <meta id="meta-theme-color" name="theme-color" content="#111318">
 
     <!-- Restauration du thème avant le rendu pour éviter les flashs visuels -->
@@ -65,6 +67,7 @@
     <?php
 $rootCssVersion = file_exists(FCPATH . 'assets/root.css') ? filemtime(FCPATH . 'assets/root.css') : '1';
 $styleCssVersion = file_exists(FCPATH . 'assets/style.css') ? filemtime(FCPATH . 'assets/style.css') : '1';
+$avatarCssVersion = file_exists(FCPATH . 'assets/avatar.css') ? filemtime(FCPATH . 'assets/avatar.css') : '1';
 $scriptJsVersion = file_exists(FCPATH . 'assets/script.js') ? filemtime(FCPATH . 'assets/script.js') : '1';
 $profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH . 'assets/profile.js') : '1';
 $categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
@@ -73,6 +76,7 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
 ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/avatar.css?v=' . $avatarCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
@@ -84,6 +88,7 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
     window.siteConfig = {
         "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
         "updateOrderUrl": "<?php echo base_url('o'); ?>",
+        "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
         "csrfHeader": "<?php echo csrf_header(); ?>",
         "csrfToken": "<?php echo csrf_hash(); ?>"
     };
@@ -156,15 +161,11 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
             <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
             <a href="<?php echo base_url('a/l'); ?>" class="logs">logs</a>
             <?php } ?>
-            <a href="<?php echo base_url('p'); ?>" class="welcome-text"
-                style="text-decoration: none; display: flex; align-items: center; gap: 5px;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor"
-                    class="bi bi-person-circle" viewBox="0 0 16 16">
-                    <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
-                    <path fill-rule="evenodd"
-                        d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
-                </svg>
-                <?php echo esc(auth()->user()->username); ?>
+            <a href="<?php echo base_url('p'); ?>" class="welcome-text header-profile-btn">
+                <span class="header-avatar-slot" data-avatar-slot="header">
+                    <?php echo \App\Libraries\AvatarCatalog::render(auth()->user(), 'header-profile-avatar', 26); ?>
+                </span>
+                <span class="header-profile-name"><?php echo esc(auth()->user()->username); ?></span>
             </a>
             <a href="<?php echo base_url('x'); ?>" class="btn-logout">Déconnexion</a>
             <?php } else { ?>

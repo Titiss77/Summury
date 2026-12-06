@@ -5,7 +5,9 @@
 
 <?php
 $activeTab = $activeTab ?? 'profile';
-$userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1));
+$currentAvatarId = $currentAvatarId ?? (isset($user->avatar) ? (string) $user->avatar : '');
+$avatarCatalog = $avatarCatalog ?? [];
+$avatarTotalCount = $avatarTotalCount ?? 0;
 ?>
 
 <div class="actions-container">
@@ -110,8 +112,8 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
              ========================================= -->
         <div class="profile-section-header">
             <h2 class="profile-section-title">Profil</h2>
-            <p class="profile-section-subtitle">Carte de membre, répartition de votre collection et suivi des séries.
-            </p>
+            <p class="profile-section-subtitle">Carte de membre, avatar, répartition de votre collection et suivi des
+                séries.</p>
         </div>
 
         <!-- CARTE DE MEMBRE -->
@@ -120,7 +122,12 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                 <span class="profile-member-kicker">Carte de membre</span>
                 <div class="profile-member-top">
                     <div class="profile-member-identity">
-                        <div class="profile-avatar" aria-hidden="true"><?php echo esc($userInitial); ?></div>
+                        <button type="button" class="profile-avatar-trigger" data-open-avatar-modal
+                            title="Changer d'avatar" aria-label="Changer d'avatar">
+                            <span data-avatar-slot="member">
+                                <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar', 56); ?>
+                            </span>
+                        </button>
                         <div>
                             <div class="profile-member-name"><?php echo esc($user->username); ?></div>
                             <div class="profile-member-role"><?php echo esc($roleLabel ?? 'Membre'); ?></div>
@@ -137,6 +144,31 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                     <span><?php echo esc($totalItems); ?> carte(s) en collection</span>
                     <span class="profile-member-sep">•</span>
                     <span><?php echo esc($publicItems); ?> publique(s)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PHOTO DE PROFIL (AVATAR) -->
+        <div class="card shadow-card profile-card">
+            <div class="card-body">
+                <h3>Photo de profil</h3>
+                <div class="avatar-section-row">
+                    <div class="avatar-section-preview">
+                        <span data-avatar-slot="section">
+                            <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar-lg', 68); ?>
+                        </span>
+                        <div>
+                            <strong>Votre avatar actuel</strong>
+                            <p class="profile-pref-desc">Choisissez une icône parmi
+                                <?php echo esc($avatarTotalCount); ?>
+                                personnages pour personnaliser votre profil et la barre de navigation.</p>
+                        </div>
+                    </div>
+                    <div class="avatar-section-actions">
+                        <button type="button" class="btn btn-primary" data-open-avatar-modal>Choisir un avatar</button>
+                        <button type="button" class="btn btn-cancel" id="btn-reset-avatar"
+                            <?php echo '' === $currentAvatarId ? 'hidden' : ''; ?>>Réinitialiser</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -261,6 +293,80 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                 </section>
                 <?php }
     } ?>
+            </div>
+        </div>
+
+        <!-- MODALE DE SÉLECTION D'AVATAR -->
+        <div id="avatar-picker-modal" class="avatar-modal-backdrop" hidden role="dialog" aria-modal="true"
+            aria-labelledby="avatar-modal-title" data-current-avatar="<?php echo esc($currentAvatarId, 'attr'); ?>">
+            <div class="avatar-modal">
+                <div class="avatar-modal-header">
+                    <div>
+                        <h3 id="avatar-modal-title">Choisissez votre avatar</h3>
+                        <p class="avatar-modal-subtitle">Une icône parmi <?php echo esc($avatarTotalCount); ?>
+                            personnages.</p>
+                    </div>
+                    <button type="button" class="avatar-modal-close" data-close-avatar-modal
+                        aria-label="Fermer">&times;</button>
+                </div>
+
+                <div class="avatar-modal-toolbar">
+                    <div class="avatar-search-wrap">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                            viewBox="0 0 16 16" aria-hidden="true">
+                            <path
+                                d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                        </svg>
+                        <input type="search" id="avatar-search-input" class="avatar-search-input"
+                            placeholder="Un personnage, une catégorie..." autocomplete="off">
+                    </div>
+                    <button type="button" id="btn-random-avatar" class="avatar-random-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor"
+                            viewBox="0 0 16 16" aria-hidden="true">
+                            <path fill-rule="evenodd"
+                                d="M0 3.5A.5.5 0 0 1 .5 3H1c2.202 0 3.827 1.24 4.874 2.418.49.552.865 1.102 1.126 1.532.26-.43.636-.98 1.126-1.532C9.173 4.24 10.798 3 13 3v1c-1.798 0-3.173 1.01-4.126 2.082A9.6 9.6 0 0 0 7.556 8a9.6 9.6 0 0 0 1.317 1.918C9.828 10.99 11.204 12 13 12v1c-2.202 0-3.827-1.24-4.874-2.418A10.6 10.6 0 0 1 7 9.05c-.26.43-.636.98-1.126 1.532C4.827 11.76 3.202 13 1 13H.5a.5.5 0 0 1 0-1H1c1.798 0 3.173-1.01 4.126-2.082A9.6 9.6 0 0 0 6.444 8a9.6 9.6 0 0 0-1.317-1.918C4.172 5.01 2.796 4 1 4H.5a.5.5 0 0 1-.5-.5" />
+                            <path
+                                d="M13 5.466V1.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384l-2.36 1.966a.25.25 0 0 1-.41-.192m0 9v-3.932a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384l-2.36 1.966a.25.25 0 0 1-.41-.192" />
+                        </svg>
+                        <span>Au hasard</span>
+                    </button>
+                </div>
+
+                <div class="avatar-modal-body" id="avatar-modal-list">
+                    <?php foreach ($avatarCatalog as $categoryName => $items) { ?>
+                    <section class="avatar-category-group"
+                        data-category="<?php echo esc(mb_strtolower($categoryName), 'attr'); ?>">
+                        <div class="avatar-category-head">
+                            <span class="avatar-category-name"><?php echo esc($categoryName); ?></span>
+                            <span class="avatar-category-count"><?php echo count($items); ?></span>
+                        </div>
+                        <div class="avatar-row-track">
+                            <?php foreach ($items as $av) { ?>
+                            <button type="button"
+                                class="avatar-tile <?php echo $currentAvatarId === $av['id'] ? 'is-selected' : ''; ?>"
+                                data-avatar-id="<?php echo esc($av['id'], 'attr'); ?>"
+                                data-avatar-url="<?php echo esc($av['url'], 'attr'); ?>"
+                                data-avatar-search="<?php echo esc(mb_strtolower($av['label'] . ' ' . $categoryName), 'attr'); ?>"
+                                title="<?php echo esc($av['label'] . ' — ' . $categoryName, 'attr'); ?>">
+                                <img src="<?php echo esc($av['url'], 'attr'); ?>"
+                                    alt="<?php echo esc($av['label'], 'attr'); ?>" loading="lazy" decoding="async">
+                            </button>
+                            <?php } ?>
+                        </div>
+                    </section>
+                    <?php } ?>
+                    <p id="avatar-no-results" class="avatar-no-results" hidden>Aucun avatar ne correspond à votre
+                        recherche.</p>
+                </div>
+
+                <div class="avatar-modal-footer">
+                    <span id="avatar-modal-count" class="avatar-modal-count"><?php echo esc($avatarTotalCount); ?>
+                        icônes</span>
+                    <div class="avatar-modal-actions">
+                        <button type="button" class="btn btn-cancel" data-close-avatar-modal>Annuler</button>
+                        <button type="button" id="btn-save-avatar" class="btn btn-primary">&#10003; Valider</button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -987,6 +1093,404 @@ Options -Indexes
 
 
 ServerSignature Off
+```
+
+## public/assets/avatar.css
+```css
+/* =========================================
+   AVATARS GLOBAUX & BOUTON PROFIL HEADER
+   ========================================= */
+
+.header-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    text-decoration: none;
+    transition: var(--transition);
+    box-shadow: var(--shadow-xs);
+}
+
+.header-profile-btn:hover {
+    border-color: var(--primary);
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+.header-avatar-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.header-profile-name {
+    font-weight: 600;
+    font-size: var(--card-desc-font-size);
+    line-height: 1;
+}
+
+.user-avatar-img {
+    display: block;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    flex-shrink: 0;
+    background-color: var(--bg-body);
+}
+
+.header-profile-avatar.user-avatar-img,
+.header-profile-avatar.user-avatar-initial {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 0.75rem;
+}
+
+.user-avatar-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background-color: var(--primary);
+    color: var(--bg-body);
+    font-weight: 800;
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.profile-avatar.user-avatar-img,
+.profile-avatar.user-avatar-initial {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-lg);
+    font-size: 1.45rem;
+}
+
+.profile-avatar-lg.user-avatar-img,
+.profile-avatar-lg.user-avatar-initial {
+    width: 68px;
+    height: 68px;
+    border-radius: var(--radius-lg);
+    font-size: 1.7rem;
+}
+
+.admin-user-avatar.user-avatar-img,
+.admin-user-avatar.user-avatar-initial {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+}
+
+.admin-user-avatar-lg.user-avatar-img,
+.admin-user-avatar-lg.user-avatar-initial {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    font-size: 1.05rem;
+}
+
+/* =========================================
+   SECTION AVATAR DANS LE PROFIL
+   ========================================= */
+
+.profile-avatar-trigger {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: var(--radius-lg);
+    transition: transform var(--transition), box-shadow var(--transition);
+    display: inline-flex;
+}
+
+.profile-avatar-trigger:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.avatar-section-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-top: var(--space-3);
+}
+
+.avatar-section-preview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex: 1;
+    min-width: 240px;
+}
+
+.avatar-section-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+/* =========================================
+   MODALE DE SÉLECTION D'AVATAR (STYLE NAKA)
+   ========================================= */
+
+.avatar-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background-color: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.avatar-modal-backdrop[hidden] {
+    display: none !important;
+}
+
+.avatar-modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 86vh;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.avatar-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding: 1.25rem 1.5rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.avatar-modal-header h3 {
+    margin: 0 !important;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.avatar-modal-subtitle {
+    margin: 4px 0 0;
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+}
+
+.avatar-modal-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+}
+
+.avatar-modal-close:hover {
+    color: var(--text-main);
+    background-color: var(--bg-body);
+}
+
+.avatar-modal-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.avatar-search-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.5rem 0.85rem;
+    background-color: var(--bg-body);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+}
+
+.avatar-search-wrap:focus-within {
+    border-color: var(--primary);
+}
+
+.avatar-search-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: var(--font-size-sm);
+    font-family: inherit;
+    outline: none;
+}
+
+.avatar-random-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0.55rem 1rem;
+    background-color: var(--bg-body);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--transition);
+}
+
+.avatar-random-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.avatar-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.5rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.avatar-category-group[hidden] {
+    display: none !important;
+}
+
+.avatar-category-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.55rem;
+}
+
+.avatar-category-name {
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+}
+
+.avatar-category-count {
+    font-size: var(--font-size-xs);
+    color: var(--text-subtle);
+    font-variant-numeric: tabular-nums;
+}
+
+.avatar-row-track {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+}
+
+.avatar-tile {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    border: 2px solid transparent;
+    background-color: var(--bg-body);
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.avatar-tile[hidden] {
+    display: none !important;
+}
+
+.avatar-tile:hover {
+    transform: translateY(-2px) scale(1.04);
+    border-color: var(--border-hover);
+}
+
+.avatar-tile.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+    transform: scale(1.05);
+}
+
+.avatar-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.avatar-no-results {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    padding: 2rem 0;
+    margin: 0;
+}
+
+.avatar-modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-body);
+}
+
+.avatar-modal-count {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.avatar-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 576px) {
+    .avatar-modal {
+        max-height: 92vh;
+    }
+
+    .avatar-modal-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .avatar-random-btn {
+        justify-content: center;
+    }
+
+    .avatar-tile {
+        width: 56px;
+        height: 56px;
+    }
+}
 ```
 
 ## public/assets/categories-nav.js
@@ -2255,10 +2759,227 @@ a:hover {
         return parsed.toString();
     }
 
+    function updateAvatarSlots(avatarUrl, initial) {
+        const slotConfigs = [
+            { selector: '[data-avatar-slot="header"]', className: 'header-profile-avatar', size: 26 },
+            { selector: '[data-avatar-slot="member"]', className: 'profile-avatar', size: 56 },
+            { selector: '[data-avatar-slot="section"]', className: 'profile-avatar-lg', size: 68 },
+        ];
+
+        slotConfigs.forEach(({ selector, className, size }) => {
+            document.querySelectorAll(selector).forEach((slot) => {
+                if (avatarUrl) {
+                    const img = document.createElement('img');
+                    img.src = avatarUrl;
+                    img.alt = 'Avatar';
+                    img.className = `${className} user-avatar-img`;
+                    img.width = size;
+                    img.height = size;
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    slot.replaceChildren(img);
+                } else {
+                    const span = document.createElement('span');
+                    span.className = `${className} user-avatar-initial`;
+                    span.style.width = `${size}px`;
+                    span.style.height = `${size}px`;
+                    span.setAttribute('aria-hidden', 'true');
+                    span.textContent = initial || 'U';
+                    slot.replaceChildren(span);
+                }
+            });
+        });
+    }
+
+    function initAvatarPicker(container) {
+        const modal = container.querySelector('#avatar-picker-modal');
+        if (!modal || modal.dataset.bound === '1') return;
+        modal.dataset.bound = '1';
+
+        // Supprime une éventuelle ancienne modale déjà déplacée dans <body>
+        document.querySelectorAll('body > #avatar-picker-modal').forEach((oldModal) => {
+            if (oldModal !== modal) oldModal.remove();
+        });
+        // Déplace la modale dans <body> pour éviter que .fade-in (transform) ne casse position: fixed
+        document.body.appendChild(modal);
+
+        const searchInput = modal.querySelector('#avatar-search-input');
+        const randomBtn = modal.querySelector('#btn-random-avatar');
+        const saveBtn = modal.querySelector('#btn-save-avatar');
+        const resetBtn = container.querySelector('#btn-reset-avatar');
+        const countEl = modal.querySelector('#avatar-modal-count');
+        const noResultsEl = modal.querySelector('#avatar-no-results');
+        const tiles = Array.from(modal.querySelectorAll('.avatar-tile'));
+        const groups = Array.from(modal.querySelectorAll('.avatar-category-group'));
+
+        let selectedAvatarId = modal.dataset.currentAvatar || '';
+
+        const setSelectedTile = (id, scrollIntoView = false) => {
+            selectedAvatarId = id || '';
+            tiles.forEach((tile) => {
+                const isMatch = tile.dataset.avatarId === selectedAvatarId;
+                tile.classList.toggle('is-selected', isMatch);
+                if (isMatch && scrollIntoView) {
+                    tile.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+            });
+        };
+
+        const openModal = () => {
+            selectedAvatarId = modal.dataset.currentAvatar || '';
+            setSelectedTile(selectedAvatarId, false);
+            if (searchInput) {
+                searchInput.value = '';
+                applySearch();
+            }
+            modal.hidden = false;
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => searchInput && searchInput.focus(), 50);
+        };
+
+        const closeModal = () => {
+            modal.hidden = true;
+            document.body.style.overflow = '';
+        };
+
+        const applySearch = () => {
+            const query = (searchInput ? searchInput.value : '').trim().toLocaleLowerCase('fr');
+            let visibleTotal = 0;
+
+            groups.forEach((group) => {
+                let visibleInGroup = 0;
+                group.querySelectorAll('.avatar-tile').forEach((tile) => {
+                    const hay = tile.dataset.avatarSearch || '';
+                    const match = !query || hay.includes(query);
+                    tile.hidden = !match;
+                    if (match) {
+                        visibleInGroup++;
+                        visibleTotal++;
+                    }
+                });
+                group.hidden = visibleInGroup === 0;
+                const countBadge = group.querySelector('.avatar-category-count');
+                if (countBadge) countBadge.textContent = String(visibleInGroup);
+            });
+
+            if (countEl) {
+                countEl.textContent = `${visibleTotal} icône${visibleTotal > 1 ? 's' : ''}`;
+            }
+            if (noResultsEl) {
+                noResultsEl.hidden = visibleTotal > 0;
+            }
+        };
+
+        const persistAvatar = async (avatarId) => {
+            const url = (window.siteConfig && window.siteConfig.updateAvatarUrl)
+                ? window.siteConfig.updateAvatarUrl
+                : `${window.siteConfig.baseUrl}p/avatar`;
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                },
+                body: JSON.stringify({ avatar: avatarId }),
+            });
+
+            const data = await response.json();
+            if (data.csrf_token) {
+                window.siteConfig.csrfToken = data.csrf_token;
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.setAttribute('content', data.csrf_token);
+            }
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Impossible de mettre à jour votre avatar.');
+            }
+
+            modal.dataset.currentAvatar = data.avatar || '';
+            updateAvatarSlots(data.avatar_url || null, data.initial || 'U');
+            if (resetBtn) resetBtn.hidden = !data.avatar;
+            clearProfileCache();
+            notify(data.message || 'Avatar mis à jour !', 'success');
+        };
+
+        container.querySelectorAll('[data-open-avatar-modal]').forEach((btn) => {
+            btn.addEventListener('click', openModal);
+        });
+
+        modal.querySelectorAll('[data-close-avatar-modal]').forEach((btn) => {
+            btn.addEventListener('click', closeModal);
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!modal.isConnected) return;
+            if (e.key === 'Escape' && !modal.hidden) closeModal();
+        });
+
+        tiles.forEach((tile) => {
+            tile.addEventListener('click', () => {
+                setSelectedTile(tile.dataset.avatarId || '', false);
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applySearch);
+        }
+
+        if (randomBtn) {
+            randomBtn.addEventListener('click', () => {
+                const visibleTiles = tiles.filter((t) => !t.hidden);
+                const pool = visibleTiles.length > 0 ? visibleTiles : tiles;
+                if (!pool.length) return;
+                const randomTile = pool[Math.floor(Math.random() * pool.length)];
+                setSelectedTile(randomTile.dataset.avatarId || '', true);
+            });
+        }
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+                if (!selectedAvatarId) {
+                    notify('Sélectionnez un avatar avant de valider.', 'info');
+                    return;
+                }
+                saveBtn.disabled = true;
+                try {
+                    await persistAvatar(selectedAvatarId);
+                    closeModal();
+                } catch (err) {
+                    notify(err.message || 'Erreur lors de la sauvegarde.', 'danger');
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', async () => {
+                resetBtn.disabled = true;
+                try {
+                    await persistAvatar('');
+                    setSelectedTile('', false);
+                } catch (err) {
+                    notify(err.message || 'Erreur lors de la réinitialisation.', 'danger');
+                } finally {
+                    resetBtn.disabled = false;
+                }
+            });
+        }
+    }
+
     function bindProfileContentEvents(container) {
         if (!container) return;
 
-        // 1. Mode Clair / Sombre + 4 Palettes (?tab=display)
+        // 0. Sélecteur d'avatar (onglet Profil)
+        initAvatarPicker(container);
+
+        // 1. Mode Clair / Sombre + Palettes (?tab=display)
         const { palette: currentPalette, mode: currentMode } = getSavedThemeConfig();
 
         container.querySelectorAll('.theme-mode-btn').forEach((btn) => {

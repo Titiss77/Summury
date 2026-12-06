@@ -1,0 +1,394 @@
+/* =========================================
+   AVATARS GLOBAUX & BOUTON PROFIL HEADER
+   ========================================= */
+
+.header-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    text-decoration: none;
+    transition: var(--transition);
+    box-shadow: var(--shadow-xs);
+}
+
+.header-profile-btn:hover {
+    border-color: var(--primary);
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+.header-avatar-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.header-profile-name {
+    font-weight: 600;
+    font-size: var(--card-desc-font-size);
+    line-height: 1;
+}
+
+.user-avatar-img {
+    display: block;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    flex-shrink: 0;
+    background-color: var(--bg-body);
+}
+
+.header-profile-avatar.user-avatar-img,
+.header-profile-avatar.user-avatar-initial {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 0.75rem;
+}
+
+.user-avatar-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background-color: var(--primary);
+    color: var(--bg-body);
+    font-weight: 800;
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.profile-avatar.user-avatar-img,
+.profile-avatar.user-avatar-initial {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius-lg);
+    font-size: 1.45rem;
+}
+
+.profile-avatar-lg.user-avatar-img,
+.profile-avatar-lg.user-avatar-initial {
+    width: 68px;
+    height: 68px;
+    border-radius: var(--radius-lg);
+    font-size: 1.7rem;
+}
+
+.admin-user-avatar.user-avatar-img,
+.admin-user-avatar.user-avatar-initial {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+}
+
+.admin-user-avatar-lg.user-avatar-img,
+.admin-user-avatar-lg.user-avatar-initial {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    font-size: 1.05rem;
+}
+
+/* =========================================
+   SECTION AVATAR DANS LE PROFIL
+   ========================================= */
+
+.profile-avatar-trigger {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: var(--radius-lg);
+    transition: transform var(--transition), box-shadow var(--transition);
+    display: inline-flex;
+}
+
+.profile-avatar-trigger:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.avatar-section-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-top: var(--space-3);
+}
+
+.avatar-section-preview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex: 1;
+    min-width: 240px;
+}
+
+.avatar-section-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+/* =========================================
+   MODALE DE SÉLECTION D'AVATAR (STYLE NAKA)
+   ========================================= */
+
+.avatar-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background-color: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.avatar-modal-backdrop[hidden] {
+    display: none !important;
+}
+
+.avatar-modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 86vh;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.avatar-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding: 1.25rem 1.5rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.avatar-modal-header h3 {
+    margin: 0 !important;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.avatar-modal-subtitle {
+    margin: 4px 0 0;
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+}
+
+.avatar-modal-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+}
+
+.avatar-modal-close:hover {
+    color: var(--text-main);
+    background-color: var(--bg-body);
+}
+
+.avatar-modal-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.avatar-search-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.5rem 0.85rem;
+    background-color: var(--bg-body);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+}
+
+.avatar-search-wrap:focus-within {
+    border-color: var(--primary);
+}
+
+.avatar-search-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: var(--font-size-sm);
+    font-family: inherit;
+    outline: none;
+}
+
+.avatar-random-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0.55rem 1rem;
+    background-color: var(--bg-body);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--transition);
+}
+
+.avatar-random-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.avatar-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.5rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.avatar-category-group[hidden] {
+    display: none !important;
+}
+
+.avatar-category-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.55rem;
+}
+
+.avatar-category-name {
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+}
+
+.avatar-category-count {
+    font-size: var(--font-size-xs);
+    color: var(--text-subtle);
+    font-variant-numeric: tabular-nums;
+}
+
+.avatar-row-track {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+}
+
+.avatar-tile {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    border: 2px solid transparent;
+    background-color: var(--bg-body);
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.avatar-tile[hidden] {
+    display: none !important;
+}
+
+.avatar-tile:hover {
+    transform: translateY(-2px) scale(1.04);
+    border-color: var(--border-hover);
+}
+
+.avatar-tile.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+    transform: scale(1.05);
+}
+
+.avatar-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.avatar-no-results {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    padding: 2rem 0;
+    margin: 0;
+}
+
+.avatar-modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-body);
+}
+
+.avatar-modal-count {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.avatar-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 576px) {
+    .avatar-modal {
+        max-height: 92vh;
+    }
+
+    .avatar-modal-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .avatar-random-btn {
+        justify-content: center;
+    }
+
+    .avatar-tile {
+        width: 56px;
+        height: 56px;
+    }
+}

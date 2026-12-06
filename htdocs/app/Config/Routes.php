@@ -38,6 +38,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('ra', 'ItemController::restoreAll');
     $routes->get('re', 'ItemController::emptyTrash');
     $routes->get('p', 'ProfileController::index');
+    $routes->post('p/avatar', 'ProfileController::updateAvatar');
     $routes->get('p/export/(:alpha)', 'ProfileController::exportData/$1');
     $routes->post('pw', 'ProfileController::updatePassword');
     $routes->post('delete-account', 'ProfileController::deleteAccount');

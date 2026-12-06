@@ -161,10 +161,238 @@
         return parsed.toString();
     }
 
+    function updateAvatarSlots(avatarUrl, initial) {
+        const slotConfigs = [
+            { selector: '[data-avatar-slot="header"]', className: 'header-profile-avatar', size: 26 },
+            { selector: '[data-avatar-slot="member"]', className: 'profile-avatar', size: 56 },
+            { selector: '[data-avatar-slot="section"]', className: 'profile-avatar-lg', size: 68 },
+        ];
+
+        slotConfigs.forEach(({ selector, className, size }) => {
+            document.querySelectorAll(selector).forEach((slot) => {
+                if (avatarUrl) {
+                    const img = document.createElement('img');
+                    img.src = avatarUrl;
+                    img.alt = 'Avatar';
+                    img.className = `${className} user-avatar-img`;
+                    img.width = size;
+                    img.height = size;
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    slot.replaceChildren(img);
+                } else {
+                    const span = document.createElement('span');
+                    span.className = `${className} user-avatar-initial`;
+                    span.style.width = `${size}px`;
+                    span.style.height = `${size}px`;
+                    span.setAttribute('aria-hidden', 'true');
+                    span.textContent = initial || 'U';
+                    slot.replaceChildren(span);
+                }
+            });
+        });
+    }
+
+    function initAvatarPicker(container) {
+        const modal = container.querySelector('#avatar-picker-modal');
+        if (!modal || modal.dataset.bound === '1') return;
+        modal.dataset.bound = '1';
+
+        document.querySelectorAll('body > #avatar-picker-modal').forEach((oldModal) => {
+            if (oldModal !== modal) oldModal.remove();
+        });
+        document.body.appendChild(modal);
+
+        const searchInput = modal.querySelector('#avatar-search-input');
+        const randomBtn = modal.querySelector('#btn-random-avatar');
+        const saveBtn = modal.querySelector('#btn-save-avatar');
+        const resetBtn = container.querySelector('#btn-reset-avatar');
+        const countEl = modal.querySelector('#avatar-modal-count');
+        const noResultsEl = modal.querySelector('#avatar-no-results');
+        const tiles = Array.from(modal.querySelectorAll('.avatar-tile'));
+        const groups = Array.from(modal.querySelectorAll('.avatar-category-group'));
+
+        let selectedAvatarId = modal.dataset.currentAvatar || '';
+
+        const setSelectedTile = (id, scrollIntoView = false) => {
+            selectedAvatarId = id || '';
+            tiles.forEach((tile) => {
+                const isMatch = tile.dataset.avatarId === selectedAvatarId;
+                tile.classList.toggle('is-selected', isMatch);
+                if (isMatch && scrollIntoView) {
+                    tile.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+            });
+        };
+
+        const openModal = () => {
+            selectedAvatarId = modal.dataset.currentAvatar || '';
+            setSelectedTile(selectedAvatarId, false);
+            if (searchInput) {
+                searchInput.value = '';
+                applySearch();
+            }
+            modal.hidden = false;
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => searchInput && searchInput.focus(), 50);
+        };
+
+        const closeModal = () => {
+            modal.hidden = true;
+            document.body.style.overflow = '';
+        };
+
+        const applySearch = () => {
+            const query = (searchInput ? searchInput.value : '').trim().toLocaleLowerCase('fr');
+            let visibleTotal = 0;
+
+            groups.forEach((group) => {
+                let visibleInGroup = 0;
+                group.querySelectorAll('.avatar-tile').forEach((tile) => {
+                    const hay = tile.dataset.avatarSearch || '';
+                    const match = !query || hay.includes(query);
+                    tile.hidden = !match;
+                    if (match) {
+                        visibleInGroup++;
+                        visibleTotal++;
+                    }
+                });
+                group.hidden = visibleInGroup === 0;
+                const countBadge = group.querySelector('.avatar-category-count');
+                if (countBadge) countBadge.textContent = String(visibleInGroup);
+            });
+
+            if (countEl) {
+                countEl.textContent = `${visibleTotal} icône${visibleTotal > 1 ? 's' : ''}`;
+            }
+            if (noResultsEl) {
+                noResultsEl.hidden = visibleTotal > 0;
+            }
+        };
+
+        const persistAvatar = async (avatarId) => {
+            const url = (window.siteConfig && window.siteConfig.updateAvatarUrl)
+                ? window.siteConfig.updateAvatarUrl
+                : `${window.siteConfig.baseUrl}p/avatar`;
+
+            const response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                },
+                body: JSON.stringify({ avatar: avatarId }),
+            });
+
+            let data = null;
+            const rawText = await response.text();
+            try {
+                data = JSON.parse(rawText);
+            } catch (_) {
+                console.error('[Avatar] Réponse non-JSON:', response.status, rawText);
+                throw new Error(`Erreur serveur (HTTP ${response.status}).`);
+            }
+
+            if (data && data.csrf_token) {
+                window.siteConfig.csrfToken = data.csrf_token;
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                if (csrfMeta) csrfMeta.setAttribute('content', data.csrf_token);
+            }
+
+            if (!response.ok || !data || !data.success) {
+                console.error('[Avatar] Échec sauvegarde:', response.status, data);
+                const errMsg = (data && (data.message || data.error || data.title))
+                    || `Impossible de mettre à jour votre avatar (HTTP ${response.status}).`;
+                throw new Error(errMsg);
+            }
+
+            modal.dataset.currentAvatar = data.avatar || '';
+            updateAvatarSlots(data.avatar_url || null, data.initial || 'U');
+            if (resetBtn) resetBtn.hidden = !data.avatar;
+            clearProfileCache();
+            notify(data.message || 'Avatar mis à jour !', 'success');
+        };
+
+        container.querySelectorAll('[data-open-avatar-modal]').forEach((btn) => {
+            btn.addEventListener('click', openModal);
+        });
+
+        modal.querySelectorAll('[data-close-avatar-modal]').forEach((btn) => {
+            btn.addEventListener('click', closeModal);
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!modal.isConnected) return;
+            if (e.key === 'Escape' && !modal.hidden) closeModal();
+        });
+
+        tiles.forEach((tile) => {
+            tile.addEventListener('click', () => {
+                setSelectedTile(tile.dataset.avatarId || '', false);
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applySearch);
+        }
+
+        if (randomBtn) {
+            randomBtn.addEventListener('click', () => {
+                const visibleTiles = tiles.filter((t) => !t.hidden);
+                const pool = visibleTiles.length > 0 ? visibleTiles : tiles;
+                if (!pool.length) return;
+                const randomTile = pool[Math.floor(Math.random() * pool.length)];
+                setSelectedTile(randomTile.dataset.avatarId || '', true);
+            });
+        }
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+                if (!selectedAvatarId) {
+                    notify('Sélectionnez un avatar avant de valider.', 'info');
+                    return;
+                }
+                saveBtn.disabled = true;
+                try {
+                    await persistAvatar(selectedAvatarId);
+                    closeModal();
+                } catch (err) {
+                    notify(err.message || 'Erreur lors de la sauvegarde.', 'danger');
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', async () => {
+                resetBtn.disabled = true;
+                try {
+                    await persistAvatar('');
+                    setSelectedTile('', false);
+                } catch (err) {
+                    notify(err.message || 'Erreur lors de la réinitialisation.', 'danger');
+                } finally {
+                    resetBtn.disabled = false;
+                }
+            });
+        }
+    }
+
     function bindProfileContentEvents(container) {
         if (!container) return;
 
-        // 1. Mode Clair / Sombre + 4 Palettes (?tab=display)
+        // 0. Sélecteur d'avatar (onglet Profil)
+        initAvatarPicker(container);
+
+        // 1. Mode Clair / Sombre + Palettes (?tab=display)
         const { palette: currentPalette, mode: currentMode } = getSavedThemeConfig();
 
         container.querySelectorAll('.theme-mode-btn').forEach((btn) => {

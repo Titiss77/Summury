@@ -6,7 +6,9 @@
 </div>
 
 <div class="container mt-5 fade-in">
-    <h2 class="header-title" style="margin-bottom: 2rem;">Profil & Modification : <?php echo esc($user->username); ?>
+    <h2 class="header-title" style="margin-bottom: 2rem; display: flex; align-items: center; gap: 12px;">
+        <?php echo \App\Libraries\AvatarCatalog::render($user, 'admin-user-avatar-lg', 40); ?>
+        <span>Profil &amp; Modification : <?php echo esc($user->username); ?></span>
     </h2>
 
     <?php if (session()->has('errors')) { ?>

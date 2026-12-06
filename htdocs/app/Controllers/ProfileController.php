@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AvatarCatalog;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
 use App\Models\ItemRevisionModel;
@@ -34,6 +35,9 @@ class ProfileController extends BaseController
             'activeTab' => $activeTab,
             'roleLabel' => $roleLabel,
             'memberSince' => $this->formatMemberSince($user->created_at ?? null),
+            'avatarCatalog' => [],
+            'avatarTotalCount' => 0,
+            'currentAvatarId' => !empty($user->avatar) ? (string) $user->avatar : '',
             'totalItems' => 0,
             'publicItems' => 0,
             'statusAVoir' => 0,
@@ -58,6 +62,8 @@ class ProfileController extends BaseController
             $stats = $itemModel->getUserProfileStats($userId);
             $series = $itemModel->getUserProfileSeries($userId);
 
+            $data['avatarCatalog'] = AvatarCatalog::getGroupedCatalog();
+            $data['avatarTotalCount'] = AvatarCatalog::getTotalCount();
             $data['totalItems'] = $stats['total_items'];
             $data['publicItems'] = $stats['public_items'];
             $data['statusAVoir'] = $stats['status_a_voir'];
@@ -109,6 +115,89 @@ class ProfileController extends BaseController
         }
 
         return view('profile/index', $data);
+    }
+
+    /**
+     * Met à jour l'avatar (ID de la table `avatar`) de l'utilisateur connecté.
+     */
+    public function updateAvatar()
+    {
+        $user = auth()->user();
+        $userId = (int) $user->id;
+        $isAjax = $this->request->isAJAX();
+
+        $rawAvatar = null;
+        if (str_contains((string) $this->request->getHeaderLine('Content-Type'), 'application/json')) {
+            $json = $this->request->getJSON(true);
+            $rawAvatar = is_array($json) ? ($json['avatar'] ?? '') : '';
+        } else {
+            $rawAvatar = $this->request->getPost('avatar') ?? '';
+        }
+
+        $avatarStr = trim((string) $rawAvatar);
+
+        if ('' !== $avatarStr && !AvatarCatalog::isValid($avatarStr)) {
+            if ($isAjax) {
+                return $this->response->setStatusCode(400)->setJSON([
+                    'success'    => false,
+                    'message'    => 'Avatar invalide.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+
+            return redirect()->to('p')->with('error', 'Avatar sélectionné invalide.');
+        }
+
+        $db = db_connect();
+        $finalAvatarId = '' === $avatarStr ? null : (int) $avatarStr;
+
+        try {
+            $updated = $db->table('users')
+                ->where('id', $userId)
+                ->update(['avatar' => $finalAvatarId]);
+
+            if (false === $updated) {
+                $dbError = $db->error();
+                throw new \RuntimeException($dbError['message'] ?? 'Échec de la requête UPDATE.');
+            }
+
+            $label = null !== $finalAvatarId ? "avatar #{$finalAvatarId}" : 'initiale par défaut';
+            (new AuditLogModel())->logAction('Modification Avatar', "L'utilisateur ID {$userId} a changé son avatar ({$label}).");
+        } catch (\Throwable $e) {
+            $dbName = $db->getDatabase();
+            log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id} (DB: {db}): {message}', [
+                'id'      => $userId,
+                'db'      => $dbName,
+                'message' => $e->getMessage(),
+            ]);
+
+            if ($isAjax) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'success'    => false,
+                    'message'    => "Erreur SQL (base: {$dbName}) : " . $e->getMessage(),
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+
+            return redirect()->to('p')->with('error', 'Impossible de mettre à jour votre avatar.');
+        }
+
+        $message = null !== $finalAvatarId
+            ? 'Avatar mis à jour avec succès.'
+            : 'Avatar réinitialisé.';
+
+        if ($isAjax) {
+            return $this->response->setJSON([
+                'success'    => true,
+                'avatar'     => null !== $finalAvatarId ? (string) $finalAvatarId : '',
+                'avatar_url' => AvatarCatalog::getUrlById($finalAvatarId),
+                'initial'    => mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1)),
+                'message'    => $message,
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        return redirect()->to('p')->with('message', $message);
     }
 
     /**

@@ -298,6 +298,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('ra', 'ItemController::restoreAll');
     $routes->get('re', 'ItemController::emptyTrash');
     $routes->get('p', 'ProfileController::index');
+    $routes->post('p/avatar', 'ProfileController::updateAvatar');
     $routes->get('p/export/(:alpha)', 'ProfileController::exportData/$1');
     $routes->post('pw', 'ProfileController::updatePassword');
     $routes->post('delete-account', 'ProfileController::deleteAccount');
@@ -3604,6 +3605,7 @@ class PasswordResetController extends BaseController
 
 namespace App\Controllers;
 
+use App\Libraries\AvatarCatalog;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
 use App\Models\ItemRevisionModel;
@@ -3636,6 +3638,9 @@ class ProfileController extends BaseController
             'activeTab' => $activeTab,
             'roleLabel' => $roleLabel,
             'memberSince' => $this->formatMemberSince($user->created_at ?? null),
+            'avatarCatalog' => [],
+            'avatarTotalCount' => 0,
+            'currentAvatarId' => isset($user->avatar) ? (string) $user->avatar : '',
             'totalItems' => 0,
             'publicItems' => 0,
             'statusAVoir' => 0,
@@ -3660,6 +3665,8 @@ class ProfileController extends BaseController
             $stats = $itemModel->getUserProfileStats($userId);
             $series = $itemModel->getUserProfileSeries($userId);
 
+            $data['avatarCatalog'] = AvatarCatalog::getGroupedCatalog();
+            $data['avatarTotalCount'] = AvatarCatalog::getTotalCount();
             $data['totalItems'] = $stats['total_items'];
             $data['publicItems'] = $stats['public_items'];
             $data['statusAVoir'] = $stats['status_a_voir'];
@@ -3711,6 +3718,64 @@ class ProfileController extends BaseController
         }
 
         return view('profile/index', $data);
+    }
+
+    /**
+     * Met à jour l'avatar (photo de profil) de l'utilisateur connecté.
+     */
+    public function updateAvatar()
+    {
+        $user = auth()->user();
+        $userId = (int) $user->id;
+        $isAjax = $this->request->isAJAX();
+
+        $rawAvatar = null;
+        if (str_contains((string) $this->request->getHeaderLine('Content-Type'), 'application/json')) {
+            $json = $this->request->getJSON(true);
+            $rawAvatar = is_array($json) ? ($json['avatar'] ?? '') : '';
+        } else {
+            $rawAvatar = $this->request->getPost('avatar') ?? '';
+        }
+
+        $avatarId = trim((string) $rawAvatar);
+
+        if ('' !== $avatarId && !AvatarCatalog::isValid($avatarId)) {
+            if ($isAjax) {
+                return $this->response->setStatusCode(400)->setJSON([
+                    'success'    => false,
+                    'message'    => 'Avatar invalide.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+
+            return redirect()->to('p')->with('error', 'Avatar sélectionné invalide.');
+        }
+
+        $finalAvatar = '' === $avatarId ? null : $avatarId;
+
+        db_connect()->table('users')
+            ->where('id', $userId)
+            ->update(['avatar' => $finalAvatar]);
+
+        $label = null !== $finalAvatar ? $finalAvatar : 'initiale par défaut';
+        (new AuditLogModel())->logAction('Modification Avatar', "L'utilisateur ID {$userId} a changé son avatar ({$label}).");
+
+        $message = null !== $finalAvatar
+            ? 'Avatar mis à jour avec succès.'
+            : 'Avatar réinitialisé.';
+
+        if ($isAjax) {
+            return $this->response->setJSON([
+                'success'    => true,
+                'avatar'     => $finalAvatar ?? '',
+                'avatar_url' => AvatarCatalog::getUrlById($finalAvatar),
+                'initial'    => mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1)),
+                'message'    => $message,
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        return redirect()->to('p')->with('message', $message);
     }
 
     /**
@@ -4297,6 +4362,255 @@ declare(strict_types=1);
 
 // override core en language system validation or define your own en language validation message
 return [];
+```
+
+## app/Libraries/AvatarCatalog.php
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Libraries;
+
+final class AvatarCatalog
+{
+    /**
+     * Retourne le catalogue complet groupé par catégorie.
+     *
+     * @return array<string, list<array{id: string, label: string, url: string}>>
+     */
+    public static function getGroupedCatalog(): array
+    {
+        $definitions = [
+            'Aventuriers' => [
+                'style' => 'adventurer',
+                'bg'    => ['b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf'],
+                'items' => [
+                    'adv-soren'  => 'Soren',
+                    'adv-lyra'   => 'Lyra',
+                    'adv-kael'   => 'Kael',
+                    'adv-mira'   => 'Mira',
+                    'adv-orion'  => 'Orion',
+                    'adv-nova'   => 'Nova',
+                    'adv-ezra'   => 'Ezra',
+                    'adv-aria'   => 'Aria',
+                    'adv-theo'   => 'Theo',
+                    'adv-zara'   => 'Zara',
+                ],
+            ],
+            'Manga & Illustration' => [
+                'style' => 'lorelei',
+                'bg'    => ['ffd5dc', 'c0aede', 'b6e3f4', 'ffdfbf', 'd1d4f9'],
+                'items' => [
+                    'lor-aki'    => 'Aki',
+                    'lor-ren'    => 'Ren',
+                    'lor-hana'   => 'Hana',
+                    'lor-sora'   => 'Sora',
+                    'lor-yuki'   => 'Yuki',
+                    'lor-kenji'  => 'Kenji',
+                    'lor-mei'    => 'Mei',
+                    'lor-haru'   => 'Haru',
+                    'lor-kuro'   => 'Kuro',
+                    'lor-nana'   => 'Nana',
+                ],
+            ],
+            'Cartoon' => [
+                'style' => 'big-ears',
+                'bg'    => ['ffdfbf', 'b6e3f4', 'ffd5dc', 'd1d4f9', 'c0aede'],
+                'items' => [
+                    'car-max'    => 'Max',
+                    'car-chloe'  => 'Chloé',
+                    'car-leo'    => 'Léo',
+                    'car-jade'   => 'Jade',
+                    'car-nino'   => 'Nino',
+                    'car-lola'   => 'Lola',
+                    'car-hugo'   => 'Hugo',
+                    'car-emma'   => 'Emma',
+                    'car-milo'   => 'Milo',
+                    'car-ines'   => 'Inès',
+                ],
+            ],
+            'Séries & Pop' => [
+                'style' => 'avataaars',
+                'bg'    => ['d1d4f9', 'b6e3f4', 'ffdfbf', 'c0aede', 'ffd5dc'],
+                'items' => [
+                    'pop-alex'   => 'Alex',
+                    'pop-sam'    => 'Sam',
+                    'pop-robin'  => 'Robin',
+                    'pop-elena'  => 'Elena',
+                    'pop-damon'  => 'Damon',
+                    'pop-klaus'  => 'Klaus',
+                    'pop-arthur' => 'Arthur',
+                    'pop-sadie'  => 'Sadie',
+                    'pop-lucas'  => 'Lucas',
+                    'pop-maya'   => 'Maya',
+                ],
+            ],
+            'Robots & Sci-Fi' => [
+                'style' => 'bottts',
+                'bg'    => ['1e293b', '312e81', '0f172a', '1e3a5f', '27272a'],
+                'items' => [
+                    'bot-atlas'  => 'Atlas',
+                    'bot-vega'   => 'Vega',
+                    'bot-echo'   => 'Echo',
+                    'bot-zenith' => 'Zenith',
+                    'bot-pulse'  => 'Pulse',
+                    'bot-nexus'  => 'Nexus',
+                    'bot-pixel'  => 'Pixel',
+                    'bot-spark'  => 'Spark',
+                    'bot-volt'   => 'Volt',
+                    'bot-cyber'  => 'Cyber',
+                ],
+            ],
+            'Pixel Art' => [
+                'style' => 'pixel-art',
+                'bg'    => ['c0aede', 'b6e3f4', 'ffd5dc', 'ffdfbf', 'd1d4f9'],
+                'items' => [
+                    'pix-link'   => 'Hero',
+                    'pix-mage'   => 'Mage',
+                    'pix-rogue'  => 'Rogue',
+                    'pix-knight' => 'Knight',
+                    'pix-bard'   => 'Bard',
+                    'pix-ninja'  => 'Ninja',
+                    'pix-sage'   => 'Sage',
+                    'pix-scout'  => 'Scout',
+                    'pix-paladin'=> 'Paladin',
+                    'pix-alchem' => 'Alchimiste',
+                ],
+            ],
+            'Minimaliste' => [
+                'style' => 'micah',
+                'bg'    => ['ffdfbf', 'd1d4f9', 'b6e3f4', 'ffd5dc', 'c0aede'],
+                'items' => [
+                    'mic-noah'   => 'Noah',
+                    'mic-clara'  => 'Clara',
+                    'mic-liam'   => 'Liam',
+                    'mic-zoe'    => 'Zoé',
+                    'mic-adam'   => 'Adam',
+                    'mic-eva'    => 'Eva',
+                    'mic-jules'  => 'Jules',
+                    'mic-lina'   => 'Lina',
+                    'mic-paul'   => 'Paul',
+                    'mic-nina'   => 'Nina',
+                ],
+            ],
+            'Fun & Émojis' => [
+                'style' => 'fun-emoji',
+                'bg'    => ['ffd5dc', 'ffdfbf', 'b6e3f4', 'c0aede', 'd1d4f9'],
+                'items' => [
+                    'fun-chill'  => 'Chill',
+                    'fun-hype'   => 'Hype',
+                    'fun-wink'   => 'Wink',
+                    'fun-cool'   => 'Cool',
+                    'fun-star'   => 'Star',
+                    'fun-boss'   => 'Boss',
+                    'fun-zen'    => 'Zen',
+                    'fun-joy'    => 'Joy',
+                    'fun-spark'  => 'Spark',
+                    'fun-mood'   => 'Mood',
+                ],
+            ],
+        ];
+
+        $grouped = [];
+        foreach ($definitions as $category => $config) {
+            $grouped[$category] = [];
+            $i = 0;
+            foreach ($config['items'] as $id => $label) {
+                $bg = $config['bg'][$i % count($config['bg'])];
+                $grouped[$category][] = [
+                    'id'    => $id,
+                    'label' => $label,
+                    'url'   => sprintf(
+                        'https://api.dicebear.com/9.x/%s/svg?seed=%s&backgroundColor=%s',
+                        rawurlencode($config['style']),
+                        rawurlencode($id),
+                        rawurlencode($bg)
+                    ),
+                ];
+                ++$i;
+            }
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * Index plat id => ['id', 'label', 'category', 'url'].
+     *
+     * @return array<string, array{id: string, label: string, category: string, url: string}>
+     */
+    public static function getFlatMap(): array
+    {
+        static $map = null;
+        if (null !== $map) {
+            return $map;
+        }
+
+        $map = [];
+        foreach (self::getGroupedCatalog() as $category => $items) {
+            foreach ($items as $item) {
+                $item['category'] = $category;
+                $map[$item['id']] = $item;
+            }
+        }
+
+        return $map;
+    }
+
+    public static function isValid(?string $avatarId): bool
+    {
+        if (null === $avatarId || '' === $avatarId) {
+            return false;
+        }
+
+        return isset(self::getFlatMap()[$avatarId]);
+    }
+
+    public static function getUrlById(?string $avatarId): ?string
+    {
+        if (!self::isValid($avatarId)) {
+            return null;
+        }
+
+        return self::getFlatMap()[$avatarId]['url'];
+    }
+
+    public static function getTotalCount(): int
+    {
+        return count(self::getFlatMap());
+    }
+
+    /**
+     * Génère le HTML de l'avatar (image si choisi, sinon initiale stylisée).
+     */
+    public static function render(object $user, string $class = 'user-avatar', int $size = 32): string
+    {
+        $avatarId = isset($user->avatar) ? (string) $user->avatar : '';
+        $username = (string) ($user->username ?? 'U');
+        $initial  = mb_strtoupper(mb_substr($username, 0, 1));
+        $url      = self::getUrlById($avatarId);
+
+        if (null !== $url) {
+            return sprintf(
+                '<img src="%s" alt="Avatar de %s" class="%s user-avatar-img" width="%d" height="%d" loading="lazy" decoding="async">',
+                esc($url, 'attr'),
+                esc($username, 'attr'),
+                esc($class, 'attr'),
+                $size,
+                $size
+            );
+        }
+
+        return sprintf(
+            '<span class="%s user-avatar-initial" style="width:%dpx;height:%dpx;" aria-hidden="true">%s</span>',
+            esc($class, 'attr'),
+            $size,
+            $size,
+            esc($initial)
+        );
+    }
+}
 ```
 
 ## app/Libraries/ExternalUrlGuard.php
@@ -5738,7 +6052,9 @@ class WhitelistModel extends Model
 </div>
 
 <div class="container mt-5 fade-in">
-    <h2 class="header-title" style="margin-bottom: 2rem;">Profil & Modification : <?php echo esc($user->username); ?>
+    <h2 class="header-title" style="margin-bottom: 2rem; display: flex; align-items: center; gap: 12px;">
+        <?php echo \App\Libraries\AvatarCatalog::render($user, 'admin-user-avatar-lg', 40); ?>
+        <span>Profil &amp; Modification : <?php echo esc($user->username); ?></span>
     </h2>
 
     <?php if (session()->has('errors')) { ?>
@@ -6044,12 +6360,7 @@ class WhitelistModel extends Model
                         <td style="color: var(--text-muted); font-weight: 600;"><?php echo esc($user->id); ?></td>
                         <td>
                             <div style="display: flex; align-items: center; gap: 10px;">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="var(--primary)"
-                                    class="bi bi-person-circle" viewBox="0 0 16 16">
-                                    <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
-                                    <path fill-rule="evenodd"
-                                        d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
-                                </svg>
+                                <?php echo \App\Libraries\AvatarCatalog::render($user, 'admin-user-avatar', 28); ?>
                                 <strong><?php echo esc($user->username); ?></strong>
                             </div>
                         </td>
@@ -7378,8 +7689,10 @@ $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
     <link rel="preconnect" href="https://cdn.myanimelist.net" crossorigin>
+    <link rel="preconnect" href="https://api.dicebear.com" crossorigin>
     <link rel="dns-prefetch" href="https://image.tmdb.org">
     <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
+    <link rel="dns-prefetch" href="https://api.dicebear.com">
     <meta id="meta-theme-color" name="theme-color" content="#111318">
 
     <!-- Restauration du thème avant le rendu pour éviter les flashs visuels -->
@@ -7424,6 +7737,7 @@ $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
     <?php
 $rootCssVersion = file_exists(FCPATH . 'assets/root.css') ? filemtime(FCPATH . 'assets/root.css') : '1';
 $styleCssVersion = file_exists(FCPATH . 'assets/style.css') ? filemtime(FCPATH . 'assets/style.css') : '1';
+$avatarCssVersion = file_exists(FCPATH . 'assets/avatar.css') ? filemtime(FCPATH . 'assets/avatar.css') : '1';
 $scriptJsVersion = file_exists(FCPATH . 'assets/script.js') ? filemtime(FCPATH . 'assets/script.js') : '1';
 $profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH . 'assets/profile.js') : '1';
 $categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
@@ -7432,6 +7746,7 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
 ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/avatar.css?v=' . $avatarCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
@@ -7443,6 +7758,7 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
     window.siteConfig = {
         "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
         "updateOrderUrl": "<?php echo base_url('o'); ?>",
+        "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
         "csrfHeader": "<?php echo csrf_header(); ?>",
         "csrfToken": "<?php echo csrf_hash(); ?>"
     };
@@ -7515,15 +7831,11 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
             <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
             <a href="<?php echo base_url('a/l'); ?>" class="logs">logs</a>
             <?php } ?>
-            <a href="<?php echo base_url('p'); ?>" class="welcome-text"
-                style="text-decoration: none; display: flex; align-items: center; gap: 5px;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor"
-                    class="bi bi-person-circle" viewBox="0 0 16 16">
-                    <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
-                    <path fill-rule="evenodd"
-                        d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
-                </svg>
-                <?php echo esc(auth()->user()->username); ?>
+            <a href="<?php echo base_url('p'); ?>" class="welcome-text header-profile-btn">
+                <span class="header-avatar-slot" data-avatar-slot="header">
+                    <?php echo \App\Libraries\AvatarCatalog::render(auth()->user(), 'header-profile-avatar', 26); ?>
+                </span>
+                <span class="header-profile-name"><?php echo esc(auth()->user()->username); ?></span>
             </a>
             <a href="<?php echo base_url('x'); ?>" class="btn-logout">Déconnexion</a>
             <?php } else { ?>

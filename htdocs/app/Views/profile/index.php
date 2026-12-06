@@ -3,7 +3,9 @@
 
 <?php
 $activeTab = $activeTab ?? 'profile';
-$userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1));
+$currentAvatarId = $currentAvatarId ?? (isset($user->avatar) ? (string) $user->avatar : '');
+$avatarCatalog = $avatarCatalog ?? [];
+$avatarTotalCount = $avatarTotalCount ?? 0;
 ?>
 
 <div class="actions-container">
@@ -108,8 +110,8 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
              ========================================= -->
         <div class="profile-section-header">
             <h2 class="profile-section-title">Profil</h2>
-            <p class="profile-section-subtitle">Carte de membre, répartition de votre collection et suivi des séries.
-            </p>
+            <p class="profile-section-subtitle">Carte de membre, avatar, répartition de votre collection et suivi des
+                séries.</p>
         </div>
 
         <!-- CARTE DE MEMBRE -->
@@ -118,7 +120,12 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                 <span class="profile-member-kicker">Carte de membre</span>
                 <div class="profile-member-top">
                     <div class="profile-member-identity">
-                        <div class="profile-avatar" aria-hidden="true"><?php echo esc($userInitial); ?></div>
+                        <button type="button" class="profile-avatar-trigger" data-open-avatar-modal
+                            title="Changer d'avatar" aria-label="Changer d'avatar">
+                            <span data-avatar-slot="member">
+                                <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar', 56); ?>
+                            </span>
+                        </button>
                         <div>
                             <div class="profile-member-name"><?php echo esc($user->username); ?></div>
                             <div class="profile-member-role"><?php echo esc($roleLabel ?? 'Membre'); ?></div>
@@ -135,6 +142,31 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                     <span><?php echo esc($totalItems); ?> carte(s) en collection</span>
                     <span class="profile-member-sep">•</span>
                     <span><?php echo esc($publicItems); ?> publique(s)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PHOTO DE PROFIL (AVATAR) -->
+        <div class="card shadow-card profile-card">
+            <div class="card-body">
+                <h3>Photo de profil</h3>
+                <div class="avatar-section-row">
+                    <div class="avatar-section-preview">
+                        <span data-avatar-slot="section">
+                            <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar-lg', 68); ?>
+                        </span>
+                        <div>
+                            <strong>Votre avatar actuel</strong>
+                            <p class="profile-pref-desc">Choisissez une icône parmi
+                                <?php echo esc($avatarTotalCount); ?>
+                                personnages pour personnaliser votre profil et la barre de navigation.</p>
+                        </div>
+                    </div>
+                    <div class="avatar-section-actions">
+                        <button type="button" class="btn btn-primary" data-open-avatar-modal>Choisir un avatar</button>
+                        <button type="button" class="btn btn-cancel" id="btn-reset-avatar"
+                            <?php echo '' === $currentAvatarId ? 'hidden' : ''; ?>>Réinitialiser</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -259,6 +291,80 @@ $userInitial = mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1))
                 </section>
                 <?php }
     } ?>
+            </div>
+        </div>
+
+        <!-- MODALE DE SÉLECTION D'AVATAR -->
+        <div id="avatar-picker-modal" class="avatar-modal-backdrop" hidden role="dialog" aria-modal="true"
+            aria-labelledby="avatar-modal-title" data-current-avatar="<?php echo esc($currentAvatarId, 'attr'); ?>">
+            <div class="avatar-modal">
+                <div class="avatar-modal-header">
+                    <div>
+                        <h3 id="avatar-modal-title">Choisissez votre avatar</h3>
+                        <p class="avatar-modal-subtitle">Une icône parmi <?php echo esc($avatarTotalCount); ?>
+                            personnages.</p>
+                    </div>
+                    <button type="button" class="avatar-modal-close" data-close-avatar-modal
+                        aria-label="Fermer">&times;</button>
+                </div>
+
+                <div class="avatar-modal-toolbar">
+                    <div class="avatar-search-wrap">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                            viewBox="0 0 16 16" aria-hidden="true">
+                            <path
+                                d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                        </svg>
+                        <input type="search" id="avatar-search-input" class="avatar-search-input"
+                            placeholder="Un personnage, une catégorie..." autocomplete="off">
+                    </div>
+                    <button type="button" id="btn-random-avatar" class="avatar-random-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor"
+                            viewBox="0 0 16 16" aria-hidden="true">
+                            <path fill-rule="evenodd"
+                                d="M0 3.5A.5.5 0 0 1 .5 3H1c2.202 0 3.827 1.24 4.874 2.418.49.552.865 1.102 1.126 1.532.26-.43.636-.98 1.126-1.532C9.173 4.24 10.798 3 13 3v1c-1.798 0-3.173 1.01-4.126 2.082A9.6 9.6 0 0 0 7.556 8a9.6 9.6 0 0 0 1.317 1.918C9.828 10.99 11.204 12 13 12v1c-2.202 0-3.827-1.24-4.874-2.418A10.6 10.6 0 0 1 7 9.05c-.26.43-.636.98-1.126 1.532C4.827 11.76 3.202 13 1 13H.5a.5.5 0 0 1 0-1H1c1.798 0 3.173-1.01 4.126-2.082A9.6 9.6 0 0 0 6.444 8a9.6 9.6 0 0 0-1.317-1.918C4.172 5.01 2.796 4 1 4H.5a.5.5 0 0 1-.5-.5" />
+                            <path
+                                d="M13 5.466V1.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384l-2.36 1.966a.25.25 0 0 1-.41-.192m0 9v-3.932a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384l-2.36 1.966a.25.25 0 0 1-.41-.192" />
+                        </svg>
+                        <span>Au hasard</span>
+                    </button>
+                </div>
+
+                <div class="avatar-modal-body" id="avatar-modal-list">
+                    <?php foreach ($avatarCatalog as $categoryName => $items) { ?>
+                    <section class="avatar-category-group"
+                        data-category="<?php echo esc(mb_strtolower($categoryName), 'attr'); ?>">
+                        <div class="avatar-category-head">
+                            <span class="avatar-category-name"><?php echo esc($categoryName); ?></span>
+                            <span class="avatar-category-count"><?php echo count($items); ?></span>
+                        </div>
+                        <div class="avatar-row-track">
+                            <?php foreach ($items as $av) { ?>
+                            <button type="button"
+                                class="avatar-tile <?php echo $currentAvatarId === $av['id'] ? 'is-selected' : ''; ?>"
+                                data-avatar-id="<?php echo esc($av['id'], 'attr'); ?>"
+                                data-avatar-url="<?php echo esc($av['url'], 'attr'); ?>"
+                                data-avatar-search="<?php echo esc(mb_strtolower($av['label'] . ' ' . $categoryName), 'attr'); ?>"
+                                title="<?php echo esc($av['label'] . ' — ' . $categoryName, 'attr'); ?>">
+                                <img src="<?php echo esc($av['url'], 'attr'); ?>"
+                                    alt="<?php echo esc($av['label'], 'attr'); ?>" loading="lazy" decoding="async">
+                            </button>
+                            <?php } ?>
+                        </div>
+                    </section>
+                    <?php } ?>
+                    <p id="avatar-no-results" class="avatar-no-results" hidden>Aucun avatar ne correspond à votre
+                        recherche.</p>
+                </div>
+
+                <div class="avatar-modal-footer">
+                    <span id="avatar-modal-count" class="avatar-modal-count"><?php echo esc($avatarTotalCount); ?>
+                        icônes</span>
+                    <div class="avatar-modal-actions">
+                        <button type="button" class="btn btn-cancel" data-close-avatar-modal>Annuler</button>
+                        <button type="button" id="btn-save-avatar" class="btn btn-primary">&#10003; Valider</button>
+                    </div>
+                </div>
             </div>
         </div>
 
