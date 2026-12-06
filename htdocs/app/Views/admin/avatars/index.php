@@ -35,7 +35,7 @@
                 <div style="width: 130px;">
                     <label for="limit" class="form-label">Limite (1-20)</label>
                     <input type="number" id="limit" name="limit" class="form-control" min="1" max="20"
-                        value="<?php echo esc((string) ($limit ?? 8)); ?>" required>
+                        value="<?php echo esc((string) ($limit ?? 7)); ?>" required>
                 </div>
                 <div>
                     <button type="submit" class="btn btn-primary" style="height: 48px;">Rechercher</button>
