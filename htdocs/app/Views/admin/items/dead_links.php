@@ -169,7 +169,6 @@
             <thead>
                 <tr>
                     <th>Domaine déclaré valide</th>
-                    <th>Cartes associées</th>
                     <th>Validé le</th>
                     <th>Actions</th>
                 </tr>
@@ -180,17 +179,6 @@
                     <td
                         style="padding: 12px; max-width: 300px; word-break: break-all; font-family: monospace; font-size: 0.9em; color: var(--success);">
                         <strong><?php echo esc($validDomain['url']); ?></strong>
-                    </td>
-                    <td style="padding: 12px;">
-                        <?php if (!empty($validDomain['items'])) { ?>
-                        <ul style="margin: 0; padding-left: 20px; font-size: 0.9em; color: var(--text-main);">
-                            <?php foreach ($validDomain['items'] as $card) { ?>
-                            <li><strong><?php echo esc($card->titre); ?></strong></li>
-                            <?php } ?>
-                        </ul>
-                        <?php } else { ?>
-                        <span style="font-size: 0.9em; color: var(--text-muted);">Aucune carte active</span>
-                        <?php } ?>
                     </td>
                     <td style="padding: 12px; font-size: 0.9em;">
                         <div><?php echo esc($validDomain['created_at'] ?? '-'); ?></div>
