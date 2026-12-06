@@ -9,14 +9,14 @@ final class AvatarCatalog
     /**
      * Cache en mémoire pour éviter de requêter la table plusieurs fois par page.
      *
-     * @var array<int, array{id: int, label: string, url: string, raw_url: string}>|null
+     * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool}>|null
      */
     private static ?array $cache = null;
 
     /**
      * Récupère tous les avatars depuis la table `avatar`, indexés par ID.
      *
-     * @return array<int, array{id: int, label: string, url: string, raw_url: string}>
+     * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool}>
      */
     public static function getAll(): array
     {
@@ -28,7 +28,7 @@ final class AvatarCatalog
 
         try {
             $rows = db_connect()->table('avatar')
-                ->select('id, url')
+                ->select('id, url, local')
                 ->orderBy('id', 'ASC')
                 ->get()
                 ->getResultArray();
@@ -36,6 +36,8 @@ final class AvatarCatalog
             foreach ($rows as $row) {
                 $id = (int) ($row['id'] ?? 0);
                 $rawUrl = trim((string) ($row['url'] ?? ''));
+                $isLocal = (int) ($row['local'] ?? 1) === 1;
+
                 if ($id <= 0 || '' === $rawUrl) {
                     continue;
                 }
@@ -43,8 +45,9 @@ final class AvatarCatalog
                 $map[$id] = [
                     'id'      => $id,
                     'label'   => self::extractLabel($rawUrl, $id),
-                    'url'     => self::resolveUrl($rawUrl),
+                    'url'     => self::resolveUrl($rawUrl, $isLocal),
                     'raw_url' => $rawUrl,
+                    'local'   => $isLocal,
                 ];
             }
         } catch (\Throwable $e) {
@@ -59,7 +62,7 @@ final class AvatarCatalog
     /**
      * Retourne le catalogue groupé (compatible avec l'affichage de la modale).
      *
-     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string}>>
+     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string, local: bool}>>
      */
     public static function getGroupedCatalog(): array
     {
@@ -148,9 +151,9 @@ final class AvatarCatalog
         return $intVal > 0 ? $intVal : null;
     }
 
-    private static function resolveUrl(string $rawUrl): string
+    private static function resolveUrl(string $rawUrl, bool $isLocal): string
     {
-        if (preg_match('~^https?://~i', $rawUrl) || str_starts_with($rawUrl, '//')) {
+        if (!$isLocal) {
             return $rawUrl;
         }
 
@@ -164,7 +167,8 @@ final class AvatarCatalog
 
     private static function extractLabel(string $rawUrl, int $id): string
     {
-        $filename = pathinfo($rawUrl, PATHINFO_FILENAME);
+        $path = parse_url($rawUrl, PHP_URL_PATH) ?: $rawUrl;
+        $filename = pathinfo($path, PATHINFO_FILENAME);
         if ('' === $filename) {
             return 'Avatar #' . $id;
         }

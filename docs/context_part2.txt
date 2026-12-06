@@ -2796,11 +2796,9 @@ a:hover {
         if (!modal || modal.dataset.bound === '1') return;
         modal.dataset.bound = '1';
 
-        // Supprime une éventuelle ancienne modale déjà déplacée dans <body>
         document.querySelectorAll('body > #avatar-picker-modal').forEach((oldModal) => {
             if (oldModal !== modal) oldModal.remove();
         });
-        // Déplace la modale dans <body> pour éviter que .fade-in (transform) ne casse position: fixed
         document.body.appendChild(modal);
 
         const searchInput = modal.querySelector('#avatar-search-input');
@@ -2877,23 +2875,36 @@ a:hover {
 
             const response = await fetch(url, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                     [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
                 },
                 body: JSON.stringify({ avatar: avatarId }),
             });
 
-            const data = await response.json();
-            if (data.csrf_token) {
+            let data = null;
+            const rawText = await response.text();
+            try {
+                data = JSON.parse(rawText);
+            } catch (_) {
+                console.error('[Avatar] Réponse non-JSON:', response.status, rawText);
+                throw new Error(`Erreur serveur (HTTP ${response.status}).`);
+            }
+
+            if (data && data.csrf_token) {
                 window.siteConfig.csrfToken = data.csrf_token;
                 const csrfMeta = document.querySelector('meta[name="csrf-token"]');
                 if (csrfMeta) csrfMeta.setAttribute('content', data.csrf_token);
             }
 
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || 'Impossible de mettre à jour votre avatar.');
+            if (!response.ok || !data || !data.success) {
+                console.error('[Avatar] Échec sauvegarde:', response.status, data);
+                const errMsg = (data && (data.message || data.error || data.title))
+                    || `Impossible de mettre à jour votre avatar (HTTP ${response.status}).`;
+                throw new Error(errMsg);
             }
 
             modal.dataset.currentAvatar = data.avatar || '';
