@@ -9,14 +9,14 @@ final class AvatarCatalog
     /**
      * Cache en mémoire pour éviter de requêter la table plusieurs fois par page.
      *
-     * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool}>|null
+     * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>|null
      */
     private static ?array $cache = null;
 
     /**
      * Récupère tous les avatars depuis la table `avatar`, indexés par ID.
      *
-     * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool}>
+     * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>
      */
     public static function getAll(): array
     {
@@ -28,7 +28,8 @@ final class AvatarCatalog
 
         try {
             $rows = db_connect()->table('avatar')
-                ->select('id, url, local')
+                ->select('id, url, local, categorie')
+                ->orderBy('categorie', 'ASC')
                 ->orderBy('id', 'ASC')
                 ->get()
                 ->getResultArray();
@@ -37,17 +38,19 @@ final class AvatarCatalog
                 $id = (int) ($row['id'] ?? 0);
                 $rawUrl = trim((string) ($row['url'] ?? ''));
                 $isLocal = (int) ($row['local'] ?? 1) === 1;
+                $categorie = trim((string) ($row['categorie'] ?? ''));
 
                 if ($id <= 0 || '' === $rawUrl) {
                     continue;
                 }
 
                 $map[$id] = [
-                    'id'      => $id,
-                    'label'   => self::extractLabel($rawUrl, $id),
-                    'url'     => self::resolveUrl($rawUrl, $isLocal),
-                    'raw_url' => $rawUrl,
-                    'local'   => $isLocal,
+                    'id'        => $id,
+                    'label'     => self::extractLabel($rawUrl, $id),
+                    'url'       => self::resolveUrl($rawUrl, $isLocal),
+                    'raw_url'   => $rawUrl,
+                    'local'     => $isLocal,
+                    'categorie' => '' !== $categorie ? $categorie : 'Autres',
                 ];
             }
         } catch (\Throwable $e) {
@@ -60,20 +63,20 @@ final class AvatarCatalog
     }
 
     /**
-     * Retourne le catalogue groupé (compatible avec l'affichage de la modale).
+     * Retourne le catalogue groupé par catégorie pour la modale.
      *
-     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string, local: bool}>>
+     * @return array<string, list<array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>>
      */
     public static function getGroupedCatalog(): array
     {
-        $all = array_values(self::getAll());
-        if ([] === $all) {
-            return [];
+        $grouped = [];
+
+        foreach (self::getAll() as $avatar) {
+            $cat = $avatar['categorie'];
+            $grouped[$cat][] = $avatar;
         }
 
-        return [
-            'Avatars disponibles' => $all,
-        ];
+        return $grouped;
     }
 
     public static function isValid(int|string|null $avatarId): bool
