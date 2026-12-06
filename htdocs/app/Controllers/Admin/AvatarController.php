@@ -31,7 +31,7 @@ class AvatarController extends BaseController
             'categories'    => $this->getExistingCategories(),
             'searchResults' => null,
             'query'         => '',
-            'limit'         => 8,
+            'limit'         => 7,
         ]);
     }
 
@@ -43,7 +43,7 @@ class AvatarController extends BaseController
         $this->checkSuperAdmin();
 
         $query = trim((string) $this->request->getPost('query'));
-        $limit = max(1, min(20, (int) ($this->request->getPost('limit') ?? 8)));
+        $limit = max(1, min(20, (int) ($this->request->getPost('limit') ?? 7)));
 
         if ('' === $query) {
             return redirect()->to('a/av')->with('error', 'Veuillez saisir le nom d\'une œuvre.');
