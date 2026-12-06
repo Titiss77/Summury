@@ -72,35 +72,10 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <?php } ?>
 
-<!-- Boutons d'actions Admin et Ajout de carte -->
+<!-- Boutons d'actions : uniquement Ajout de carte & Corbeille -->
 <div class="actions-container" style="align-items: flex-start;">
-    <?php if (auth()->user()->inGroup('superadmin')) { ?>
-    <a href="<?php echo base_url('a/u'); ?>" class="btn btn-warning" style="margin-right: 15px;">Gérer les
-        utilisateurs</a>
-    <a href="<?php echo base_url('a/sc'); ?>" class="btn btn-primary" style="margin-right: 15px;">Config Scraping</a>
-    <a href="<?php echo base_url('a/av'); ?>" class="btn btn-primary" style="margin-right: 15px;">Gérer les avatars</a>
-    <?php } ?>
-
-    <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
-    <a href="<?php echo base_url('a/i'); ?>" class="btn btn-info" style="margin-right: 15px;">
-        Cartes en attente
-        <?php if (isset($pendingTotal) && $pendingTotal > 0) { ?>
-        <span
-            style="background-color: var(--danger); color: #fff; padding: 2px 6px; border-radius: 50%; font-size: 0.8em; margin-left: 5px; font-weight: bold;"><?php echo $pendingTotal; ?></span>
-        <?php } ?>
-    </a>
-    <a href="<?php echo base_url('g'); ?>" class="btn btn-warning" style="margin-right: 15px;">
-        Autres publiques
-        <?php if (isset($toAdminCount) && $toAdminCount > 0) { ?>
-        <span
-            style="background-color: var(--danger); color: #fff; padding: 2px 6px; border-radius: 50%; font-size: 0.8em; margin-left: 5px; font-weight: bold;"><?php echo $toAdminCount; ?></span>
-        <?php } ?>
-    </a>
-    <?php } ?>
-
     <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-        <a href="<?php echo base_url('m'); ?>" class="btn btn-success" style="margin: 0;">+ Ajouter une
-            carte</a>
+        <a href="<?php echo base_url('m'); ?>" class="btn btn-success" style="margin: 0;">+ Ajouter une carte</a>
         <a href="<?php echo base_url('r'); ?>" class="btn-suppr">Cartes supprimées</a>
     </div>
 </div>

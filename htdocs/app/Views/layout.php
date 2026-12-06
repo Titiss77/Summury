@@ -19,10 +19,8 @@
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
     <link rel="preconnect" href="https://cdn.myanimelist.net" crossorigin>
-    <link rel="preconnect" href="https://api.dicebear.com" crossorigin>
     <link rel="dns-prefetch" href="https://image.tmdb.org">
     <link rel="dns-prefetch" href="https://cdn.myanimelist.net">
-    <link rel="dns-prefetch" href="https://api.dicebear.com">
     <meta id="meta-theme-color" name="theme-color" content="#111318">
 
     <!-- Restauration du thème avant le rendu pour éviter les flashs visuels -->
@@ -157,17 +155,184 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
 
         <div class="user-nav">
             <!-- Navigation conditionnelle selon l'état de connexion -->
-            <?php if (auth()->loggedIn()) { ?>
-            <?php if (auth()->user()->inGroup('admin', 'superadmin')) { ?>
-            <a href="<?php echo base_url('a/l'); ?>" class="logs">logs</a>
-            <?php } ?>
-            <a href="<?php echo base_url('p'); ?>" class="welcome-text header-profile-btn">
-                <span class="header-avatar-slot" data-avatar-slot="header">
-                    <?php echo \App\Libraries\AvatarCatalog::render(auth()->user(), 'header-profile-avatar', 26); ?>
-                </span>
-                <span class="header-profile-name"><?php echo esc(auth()->user()->username); ?></span>
-            </a>
-            <a href="<?php echo base_url('x'); ?>" class="btn-logout">Déconnexion</a>
+            <?php if (auth()->loggedIn()) {
+                $navUser = auth()->user();
+                $navIsSuperAdmin = $navUser->inGroup('superadmin');
+                $navIsAdmin = $navUser->inGroup('admin', 'superadmin');
+                $navRoleLabel = $navIsSuperAdmin ? 'Super Admin' : ($navIsAdmin ? 'Administrateur' : 'Membre');
+                $navPendingTotal = isset($pendingTotal) ? (int) $pendingTotal : 0;
+                $navToAdminCount = isset($toAdminCount) ? (int) $toAdminCount : 0;
+                $navAlertCount = $navPendingTotal + $navToAdminCount;
+                ?>
+            <div class="profile-dropdown" id="header-profile-dropdown">
+                <button type="button" class="welcome-text header-profile-btn" id="header-profile-trigger"
+                    aria-haspopup="true" aria-expanded="false">
+                    <span class="header-avatar-slot" data-avatar-slot="header">
+                        <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
+                    </span>
+                    <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
+                    <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
+                    <span class="header-alert-dot" title="<?php echo $navAlertCount; ?> élément(s) en attente"></span>
+                    <?php } ?>
+                    <svg class="header-profile-chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12"
+                        fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                        <path fill-rule="evenodd"
+                            d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708" />
+                    </svg>
+                </button>
+
+                <div class="profile-dropdown-menu" id="header-profile-menu" role="menu" hidden>
+                    <!-- En-tête du menu -->
+                    <div class="profile-dropdown-header">
+                        <span data-avatar-slot="header">
+                            <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'dropdown-user-avatar', 38); ?>
+                        </span>
+                        <div class="profile-dropdown-identity">
+                            <strong><?php echo esc($navUser->username); ?></strong>
+                            <span><?php echo esc($navRoleLabel); ?></span>
+                        </div>
+                        <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-quicklink">Profil</a>
+                    </div>
+
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Section Compte & Paramètres -->
+                    <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+                                <path fill-rule="evenodd"
+                                    d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
+                            </svg>
+                            <span>Mon profil</span>
+                        </a>
+                        <a href="<?php echo base_url('p?tab=display'); ?>" class="profile-dropdown-item"
+                            role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0" />
+                                <path
+                                    d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52z" />
+                            </svg>
+                            <span>Paramètres</span>
+                        </a>
+                        <a href="<?php echo base_url('p?tab=security'); ?>" class="profile-dropdown-item"
+                            role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2" />
+                            </svg>
+                            <span>Sécurité</span>
+                        </a>
+                    </div>
+
+                    <?php if ($navIsAdmin) { ?>
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Section Modération & Administration -->
+                    <div class="profile-dropdown-group">
+                        <span class="profile-dropdown-label">Administration</span>
+
+                        <a href="<?php echo base_url('a/i'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z" />
+                                <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0" />
+                            </svg>
+                            <span>Cartes en attente</span>
+                            <?php if ($navPendingTotal > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navPendingTotal; ?></span>
+                            <?php } ?>
+                        </a>
+
+                        <a href="<?php echo base_url('g'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m7.5-6.923c-.67.204-1.335.82-1.887 1.855A8 8 0 0 0 5.145 4H7.5zM4.09 4a9.3 9.3 0 0 1 .64-1.539 7 7 0 0 1 .597-.933A7.03 7.03 0 0 0 2.255 4zm-.582 3.5c.03-.877.138-1.718.312-2.5H1.674a7 7 0 0 0-.656 2.5zM4.847 5a12.5 12.5 0 0 0-.338 2.5H7.5V5zM8.5 5v2.5h2.99a12.5 12.5 0 0 0-.337-2.5zM4.51 8.5a12.5 12.5 0 0 0 .337 2.5H7.5V8.5zm3.99 0V11h2.653c.187-.765.306-1.608.338-2.5zM5.145 12q.208.58.468 1.068c.552 1.035 1.218 1.65 1.887 1.855V12zm.182 2.472a7 7 0 0 1-.597-.933A9.3 9.3 0 0 1 4.09 12H2.255a7 7 0 0 0 3.072 2.472M3.82 11a13.7 13.7 0 0 1-.312-2.5h-2.49c.062.89.291 1.733.656 2.5zm6.853 3.472A7 7 0 0 0 13.745 12H11.91a9.3 9.3 0 0 1-.64 1.539 7 7 0 0 1-.597.933M8.5 12v2.923c.67-.204 1.335-.82 1.887-1.855q.26-.487.468-1.068zm3.68-1h2.146c.365-.767.594-1.61.656-2.5h-2.49a13.7 13.7 0 0 1-.312 2.5m2.802-3.5a7 7 0 0 0-.656-2.5H12.18c.174.782.282 1.623.312 2.5zM11.27 2.461c.247.464.462.98.64 1.539h1.835a7 7 0 0 0-3.072-2.472c.218.284.418.598.597.933M10.855 4a8 8 0 0 0-.468-1.068C9.835 1.897 9.17 1.282 8.5 1.077V4z" />
+                            </svg>
+                            <span>Autres publiques</span>
+                            <?php if ($navToAdminCount > 0) { ?>
+                            <span class="profile-dropdown-badge"><?php echo $navToAdminCount; ?></span>
+                            <?php } ?>
+                        </a>
+
+                        <a href="<?php echo base_url('a/d'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9q-.13 0-.25.031A2 2 0 0 1 7 10.5H4a2 2 0 1 1 0-4h1.535c.218-.376.495-.714.82-1z" />
+                                <path
+                                    d="M9 5.5a3 3 0 0 0-2.83 4h1.098A2 2 0 0 1 9 6.5h3a2 2 0 1 1 0 4h-1.535a4 4 0 0 1-.82 1H12a3 3 0 1 0 0-6z" />
+                            </svg>
+                            <span>Liens morts</span>
+                        </a>
+
+                        <a href="<?php echo base_url('a/l'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M5 10.5a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5" />
+                                <path
+                                    d="M3 0h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1h1v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v1H1V2a2 2 0 0 1 2-2" />
+                            </svg>
+                            <span>Logs &amp; Audit</span>
+                        </a>
+
+                        <?php if ($navIsSuperAdmin) { ?>
+                        <a href="<?php echo base_url('a/u'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6m-5.784 6A2.24 2.24 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.3 6.3 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1zM4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5" />
+                            </svg>
+                            <span>Gérer les utilisateurs</span>
+                        </a>
+
+                        <a href="<?php echo base_url('a/sc'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path
+                                    d="M10.478 1.647a.5.5 0 1 0-.956-.294l-4 13a.5.5 0 0 0 .956.294zM4.854 4.146a.5.5 0 0 1 0 .708L1.707 8l3.147 3.146a.5.5 0 0 1-.708.708l-3.5-3.5a.5.5 0 0 1 0-.708l3.5-3.5a.5.5 0 0 1 .708 0m6.292 0a.5.5 0 0 0 0 .708L14.293 8l-3.147 3.146a.5.5 0 0 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 0 0-.708 0" />
+                            </svg>
+                            <span>Config Scraping</span>
+                        </a>
+
+                        <a href="<?php echo base_url('a/av'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
+                                <path
+                                    d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1z" />
+                            </svg>
+                            <span>Gérer les avatars</span>
+                        </a>
+                        <?php } ?>
+                    </div>
+                    <?php } ?>
+
+                    <div class="profile-dropdown-divider"></div>
+
+                    <!-- Déconnexion -->
+                    <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('x'); ?>"
+                            class="profile-dropdown-item profile-dropdown-danger btn-logout" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16">
+                                <path fill-rule="evenodd"
+                                    d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0z" />
+                                <path fill-rule="evenodd"
+                                    d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708z" />
+                            </svg>
+                            <span>Déconnexion</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
             <?php } else { ?>
             <a href="<?php echo base_url('z'); ?>" class="btn-login">Connexion</a>
             <a href="<?php echo base_url('y'); ?>" class="btn-register">Créer un compte</a>
@@ -263,6 +428,39 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
         <button id="btn-understand-consent" class="btn btn-primary"
             style="padding: 8px 16px; white-space: nowrap;">Compris</button>
     </div>
+
+    <!-- Script du menu déroulant de profil -->
+    <script>
+    (function() {
+        var dropdown = document.getElementById('header-profile-dropdown');
+        var trigger = document.getElementById('header-profile-trigger');
+        var menu = document.getElementById('header-profile-menu');
+        if (!dropdown || !trigger || !menu) return;
+
+        function setOpen(open) {
+            menu.hidden = !open;
+            dropdown.classList.toggle('is-open', open);
+            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        trigger.addEventListener('click', function(e) {
+            e.stopPropagation();
+            setOpen(menu.hidden);
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!menu.hidden && !dropdown.contains(e.target)) {
+                setOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !menu.hidden) {
+                setOpen(false);
+            }
+        });
+    })();
+    </script>
 
     <!-- Script de gestion du consentement (Local Storage) -->
     <script>

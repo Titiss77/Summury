@@ -2,6 +2,10 @@
    AVATARS GLOBAUX & BOUTON PROFIL HEADER
    ========================================= */
 
+.profile-dropdown {
+    position: relative;
+}
+
 .header-profile-btn {
     display: inline-flex;
     align-items: center;
@@ -12,11 +16,14 @@
     border: 1px solid var(--border-color);
     color: var(--text-main);
     text-decoration: none;
+    cursor: pointer;
+    font-family: inherit;
     transition: var(--transition);
     box-shadow: var(--shadow-xs);
 }
 
-.header-profile-btn:hover {
+.header-profile-btn:hover,
+.profile-dropdown.is-open .header-profile-btn {
     border-color: var(--primary);
     background-color: var(--primary-light);
     color: var(--primary);
@@ -35,6 +42,182 @@
     line-height: 1;
 }
 
+.header-profile-chevron {
+    color: var(--text-muted);
+    transition: transform var(--transition);
+    flex-shrink: 0;
+}
+
+.profile-dropdown.is-open .header-profile-chevron {
+    transform: rotate(180deg);
+    color: var(--primary);
+}
+
+.header-alert-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--danger);
+    flex-shrink: 0;
+}
+
+/* =========================================
+   MENU DÉROULANT SOUS LE PROFIL
+   ========================================= */
+
+.profile-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 265px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 8px;
+    z-index: 1000;
+    animation: dropdownFadeIn 140ms ease;
+}
+
+.profile-dropdown-menu[hidden] {
+    display: none !important;
+}
+
+@keyframes dropdownFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.profile-dropdown-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+}
+
+.profile-dropdown-identity {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.profile-dropdown-identity strong {
+    font-size: 0.92rem;
+    color: var(--text-main);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-dropdown-identity span {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.profile-dropdown-quicklink {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--primary);
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+}
+
+.profile-dropdown-quicklink:hover {
+    background-color: var(--primary-light);
+}
+
+.profile-dropdown-divider {
+    height: 1px;
+    background-color: var(--border-color);
+    margin: 6px 4px;
+}
+
+.profile-dropdown-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.profile-dropdown-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-subtle);
+    padding: 4px 10px 2px;
+}
+
+.profile-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.profile-dropdown-item svg {
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: color var(--transition);
+}
+
+.profile-dropdown-item:hover {
+    background-color: var(--bg-body);
+    color: var(--primary);
+}
+
+.profile-dropdown-item:hover svg {
+    color: var(--primary);
+}
+
+.profile-dropdown-badge {
+    margin-left: auto;
+    background-color: var(--danger);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    line-height: 1.4;
+}
+
+.profile-dropdown-danger {
+    color: var(--danger-text);
+    padding: 8px 10px;
+}
+
+.profile-dropdown-danger svg {
+    color: var(--danger-text);
+}
+
+.profile-dropdown-danger:hover {
+    background-color: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.profile-dropdown-danger:hover svg {
+    color: var(--danger-text);
+}
+
+/* =========================================
+   TAILLES D'AVATARS
+   ========================================= */
+
 .user-avatar-img {
     display: block;
     border-radius: var(--radius-sm);
@@ -49,6 +232,14 @@
     height: 26px;
     border-radius: 50%;
     font-size: 0.75rem;
+}
+
+.dropdown-user-avatar.user-avatar-img,
+.dropdown-user-avatar.user-avatar-initial {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-md);
+    font-size: 1rem;
 }
 
 .user-avatar-initial {
@@ -374,6 +565,12 @@
 }
 
 @media (max-width: 576px) {
+    .profile-dropdown-menu {
+        right: auto;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
     .avatar-modal {
         max-height: 92vh;
     }
