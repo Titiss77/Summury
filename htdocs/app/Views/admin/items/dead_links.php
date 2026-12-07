@@ -16,11 +16,11 @@
     </div>
 
     <?php if (session()->has('message')) { ?>
-    <div class="alert alert-success" style="margin-bottom: 20px;"><?php echo session('message'); ?></div>
+    <div class="alert alert-success" style="margin-bottom: 20px;"><?php echo esc(session('message')); ?></div>
     <?php } ?>
 
     <?php if (session()->has('error')) { ?>
-    <div class="alert alert-danger" style="margin-bottom: 20px;"><?php echo session('error'); ?></div>
+    <div class="alert alert-danger" style="margin-bottom: 20px;"><?php echo esc(session('error')); ?></div>
     <?php } ?>
 
     <div
@@ -45,7 +45,7 @@
             <input type="text" name="new_domain" placeholder="Nouveau domaine (ex: https://site.fr)" required
                 style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-main);">
             <button type="submit" class="btn"
-                style="background: var(--success); color: #fff; border: none; padding: 10px 15px; border-radius: var(--radius-md); cursor: pointer; font-weight: bold;"
+                style="background: var(--primary); color: #fff; border: none; padding: 10px 15px; border-radius: var(--radius-md); cursor: pointer; font-weight: bold;"
                 onclick="return confirm('⚠️ Attention : Cette action va chercher TOUTES les cartes contenant l\'ancien domaine et les modifier. Êtes-vous sûr ?')">
                 Mettre à jour les liens
             </button>
@@ -73,16 +73,18 @@
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/approve'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action"
-                                    style="background: var(--danger); color: #fff;">Confirmer mort</button>
+                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;">Confirmer
+                                    mort</button>
                             </form>
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/reject'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action"
-                                    style="background: var(--success); color: #fff;">Rejeter / fonctionnel</button>
+                                    style="background: var(--success); color: #fff; border: none; cursor: pointer; font-family: inherit;">Rejeter
+                                    / fonctionnel</button>
                             </form>
                             <a href="<?php echo esc($report['url_testee'], 'attr'); ?>" target="_blank"
                                 rel="noopener noreferrer" class="btn-action"
@@ -106,7 +108,6 @@
     </div>
     <?php
 } else {
-    // REGROUPEMENT PAR DOMAINE POUR ÉLIMINER LES DOUBLONS
     $grouped = [];
     foreach ($deadItems as $item) {
         $url = $item['url_testee'];
@@ -141,10 +142,15 @@
                     </td>
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <a href="<?php echo base_url('a/fnd?url=' . urlencode($url)); ?>" class="btn-action"
-                                style="background-color: var(--warning); color: #fff;"
-                                onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
-                                Négatif</a>
+                            <form action="<?php echo base_url('a/fnd'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="url" value="<?php echo esc($url, 'attr'); ?>">
+                                <button type="submit" class="btn-action"
+                                    style="background-color: var(--warning); color: #fff; border: none; cursor: pointer; font-family: inherit;"
+                                    onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
+                                    Négatif</button>
+                            </form>
                             <a href="<?php echo esc($url, 'attr'); ?>" target="_blank" rel="noopener noreferrer"
                                 class="btn-action" style="background: var(--text-muted); color: #fff;">Tester le
                                 lien</a>
@@ -194,9 +200,10 @@
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <form action="<?php echo base_url('a/d/valid/' . $validDomain['id'] . '/dead'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action" style="background: var(--danger); color: #fff;"
+                                <button type="submit" class="btn-action"
+                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;"
                                     onclick="return confirm('Retirer ce domaine des liens valides et déclarer toutes ses cartes actives comme mortes ?');">
                                     Déclarer mort
                                 </button>

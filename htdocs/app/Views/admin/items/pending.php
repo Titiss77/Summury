@@ -2,8 +2,7 @@
 <?php echo $this->section('content'); ?>
 
 <div class="actions-container">
-    <a href="<?php echo base_url('/'); ?>"
-        onclick="return retourAuxCartes(event, this.href);"
+    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
@@ -12,10 +11,10 @@
     <p>Gérez les nouvelles publications et les propositions de modifications en attente.</p>
 
     <?php if (session()->has('message')) { ?>
-    <div class="alert alert-success"><?php echo session('message'); ?></div>
+    <div class="alert alert-success"><?php echo esc(session('message')); ?></div>
     <?php } ?>
     <?php if (session()->has('error')) { ?>
-    <div class="alert alert-danger"><?php echo session('error'); ?></div>
+    <div class="alert alert-danger"><?php echo esc(session('error')); ?></div>
     <?php } ?>
 
     <?php if (empty($pendingItems) && empty($pendingRevisions)) { ?>
@@ -43,11 +42,20 @@
                     <td><?php echo esc($item->description); ?></td>
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('m/'.$item->id); ?>" class="btn-action btn-edit">Examiner</a>
-                            <a href="<?php echo base_url('a/i/'.$item->id); ?>" class="btn-action"
-                                style="background:var(--success); color:#fff;">Valider</a>
-                            <a href="<?php echo base_url('a/i/'.$item->id.'/x'); ?>" class="btn-action btn-ban"
-                                onclick="return confirm('Refuser cette carte ? Elle redeviendra privée.')">Refuser</a>
+                            <a href="<?php echo base_url('m/' . $item->id); ?>" class="btn-action btn-edit">Examiner</a>
+                            <form action="<?php echo base_url('a/i/' . $item->id); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action"
+                                    style="background:var(--success); color:#fff; border:none; cursor:pointer; font-family:inherit;">Valider</button>
+                            </form>
+                            <form action="<?php echo base_url('a/i/' . $item->id . '/x'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action btn-ban"
+                                    style="border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Refuser cette carte ? Elle redeviendra privée.')">Refuser</button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -79,7 +87,6 @@
                             <?php echo esc($revision['original_item_id']); ?></small>
                     </td>
 
-                    <!-- Affichage comparatif (Diff) des modifications -->
                     <td>
                         <?php if (!empty($revision['changes'])) { ?>
                         <ul style="list-style: none; padding: 0; margin: 0;">
@@ -146,11 +153,20 @@
 
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('a/v/'.$revision['id']); ?>" class="btn-action"
-                                style="background:var(--success); color:#fff;"
-                                onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</a>
-                            <a href="<?php echo base_url('a/v/'.$revision['id'].'/x'); ?>" class="btn-action btn-ban"
-                                onclick="return confirm('Refuser cette modification ? Elle sera rejetée sans impacter la carte publique.')">Refuser</a>
+                            <form action="<?php echo base_url('a/v/' . $revision['id']); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action"
+                                    style="background:var(--success); color:#fff; border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</button>
+                            </form>
+                            <form action="<?php echo base_url('a/v/' . $revision['id'] . '/x'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action btn-ban"
+                                    style="border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Refuser cette modification ? Elle sera rejetée sans impacter la carte publique.')">Refuser</button>
+                            </form>
                         </div>
                     </td>
                 </tr>

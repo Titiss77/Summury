@@ -2,8 +2,7 @@
 <?php echo $this->section('content'); ?>
 
 <div class="actions-container">
-    <a href="<?php echo base_url('/'); ?>"
-        onclick="return retourAuxCartes(event, this.href);"
+    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
@@ -14,14 +13,20 @@
 
         <?php if (!empty($deletedItems)) { ?>
         <div style="display: flex; gap: 10px;">
-            <a href="<?php echo base_url('ra'); ?>" class="btn btn-success"
-                onclick="return confirm('Êtes-vous sûr de vouloir restaurer TOUTES les cartes de la corbeille ?');">
-                Tout restaurer
-            </a>
-            <a href="<?php echo base_url('re'); ?>" class="btn" style="background-color: var(--danger); color: #fff;"
-                onclick="return confirm('ATTENTION ACTION IRRÉVERSIBLE !\nÊtes-vous sûr de vouloir détruire DÉFINITIVEMENT toutes les cartes de cette page ?');">
-                Tout détruire
-            </a>
+            <form action="<?php echo base_url('ra'); ?>" method="post" style="display: inline; margin: 0;">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn btn-success"
+                    onclick="return confirm('Êtes-vous sûr de vouloir restaurer TOUTES les cartes de la corbeille ?');">
+                    Tout restaurer
+                </button>
+            </form>
+            <form action="<?php echo base_url('re'); ?>" method="post" style="display: inline; margin: 0;">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn" style="background-color: var(--danger); color: #fff;"
+                    onclick="return confirm('ATTENTION ACTION IRRÉVERSIBLE !\nÊtes-vous sûr de vouloir détruire DÉFINITIVEMENT toutes les cartes de cette page ?');">
+                    Tout détruire
+                </button>
+            </form>
         </div>
         <?php } ?>
     </div>
@@ -38,7 +43,6 @@
 
             <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
                 <div class="card-body">
-                    <!-- Indication visuelle de la suppression -->
                     <div style="margin-bottom: 10px;">
                         <span
                             style="background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">
@@ -59,7 +63,7 @@
                         <div style="display: flex; flex-direction: column; align-items: center;">
                             <span class="badge badge-season">S. <span
                                     id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                        echo ' / '.htmlspecialchars($item->total_saisons);
+                                        echo ' / ' . htmlspecialchars($item->total_saisons);
                                     } ?></span>
                         </div>
                         <?php } ?>
@@ -67,8 +71,8 @@
                         <?php if (!empty($item->episode)) { ?>
                         <div style="display: flex; flex-direction: column; align-items: center;">
                             <span class="badge badge-episode">Ép. <span
-                                    id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><?php if (!empty($item->total_episodes)) {
-                                        echo ' / '.htmlspecialchars($item->total_episodes);
+                                    id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->episode); ?></span><?php if (!empty($item->total_episodes)) {
+                                        echo ' / ' . htmlspecialchars((string) $item->total_episodes);
                                     } ?></span>
                         </div>
                         <?php } ?>
@@ -85,15 +89,24 @@
             </a>
 
             <div class="card-actions-bottom" style="justify-content: space-between;">
-                <a href="<?php echo base_url('rr/'.$item->id); ?>" class="btn-icon btn-edit-sm"
-                    style="color: var(--success); font-weight: bold;">
-                    Restaurer
-                </a>
-                <a href="<?php echo base_url('rd/'.$item->id); ?>"
-                    onclick="return confirm('Êtes-vous sûr de vouloir détruire définitivement cette carte ?');"
-                    class="btn-icon btn-delete-sm" style="color: var(--danger);">
-                    Détruire
-                </a>
+                <form action="<?php echo base_url('rr/' . $item->id); ?>" method="post"
+                    style="display: inline; margin: 0;">
+                    <?php echo csrf_field(); ?>
+                    <button type="submit" class="btn-icon btn-edit-sm"
+                        style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--success); font-weight: bold;">
+                        Restaurer
+                    </button>
+                </form>
+                <form action="<?php echo base_url('rd/' . $item->id); ?>" method="post"
+                    style="display: inline; margin: 0;">
+                    <?php echo csrf_field(); ?>
+                    <button type="submit"
+                        onclick="return confirm('Êtes-vous sûr de vouloir détruire définitivement cette carte ?');"
+                        class="btn-icon btn-delete-sm"
+                        style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--danger);">
+                        Détruire
+                    </button>
+                </form>
             </div>
         </div>
         <?php } ?>

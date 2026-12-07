@@ -1,12 +1,14 @@
-<?php echo $this->extend('layout'); ?>
-<?php echo $this->section('content'); ?>
-
 <?php
 $activeTab = $activeTab ?? 'profile';
 $currentAvatarId = $currentAvatarId ?? (isset($user->avatar) ? (string) $user->avatar : '');
 $avatarCatalog = $avatarCatalog ?? [];
 $avatarTotalCount = $avatarTotalCount ?? 0;
 ?>
+
+<?php if (empty($isAjax)) { ?>
+<?php echo $this->extend('layout'); ?>
+<?php echo $this->section('content'); ?>
+
 
 <div class="actions-container">
     <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
@@ -82,6 +84,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
 
     <!-- CONTENU PRINCIPAL -->
     <div class="profile-content">
+        <?php } ?>
         <?php if (session()->has('message')) { ?>
         <div class="alert alert-success">
             <?php echo esc(session('message')); ?>
@@ -110,7 +113,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
              ========================================= -->
         <div class="profile-section-header">
             <h2 class="profile-section-title">Profil</h2>
-            <p class="profile-section-subtitle">Carte de membre, avatar, répartition de votre collection et suivi des
+            <p class="profile-section-subtitle">Carte de membre, avatar, répartition de votre collection et
+                suivi des
                 séries.</p>
         </div>
 
@@ -163,7 +167,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         </div>
                     </div>
                     <div class="avatar-section-actions">
-                        <button type="button" class="btn btn-primary" data-open-avatar-modal>Choisir un avatar</button>
+                        <button type="button" class="btn btn-primary" data-open-avatar-modal>Choisir un
+                            avatar</button>
                         <button type="button" class="btn btn-cancel" id="btn-reset-avatar"
                             <?php echo '' === $currentAvatarId ? 'hidden' : ''; ?>>Réinitialiser</button>
                     </div>
@@ -233,7 +238,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
         <div class="card shadow-card profile-card">
             <div class="card-body">
                 <?php if (!$hasSeries) { ?>
-                <p class="profile-empty">Aucune série ou animé en cours de visionnage avec un total d'épisodes défini.
+                <p class="profile-empty">Aucune série ou animé en cours de visionnage avec un total d'épisodes
+                    défini.
                 </p>
                 <?php } else { ?>
                 <?php
@@ -263,7 +269,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                             <tbody>
                                 <?php if (empty($section['series'])) { ?>
                                 <tr>
-                                    <td colspan="3" class="profile-table-empty"><?php echo esc($section['empty']); ?>
+                                    <td colspan="3" class="profile-table-empty">
+                                        <?php echo esc($section['empty']); ?>
                                     </td>
                                 </tr>
                                 <?php } else { ?>
@@ -353,7 +360,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         </div>
                     </section>
                     <?php } ?>
-                    <p id="avatar-no-results" class="avatar-no-results" hidden>Aucun avatar ne correspond à votre
+                    <p id="avatar-no-results" class="avatar-no-results" hidden>Aucun avatar ne correspond à
+                        votre
                         recherche.</p>
                 </div>
 
@@ -362,7 +370,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         icônes</span>
                     <div class="avatar-modal-actions">
                         <button type="button" class="btn btn-cancel" data-close-avatar-modal>Annuler</button>
-                        <button type="button" id="btn-save-avatar" class="btn btn-primary">&#10003; Valider</button>
+                        <button type="button" id="btn-save-avatar" class="btn btn-primary">&#10003;
+                            Valider</button>
                     </div>
                 </div>
             </div>
@@ -374,7 +383,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
              ========================================= -->
         <div class="profile-section-header">
             <h2 class="profile-section-title">Contributions</h2>
-            <p class="profile-section-subtitle">Vos cartes partagées, propositions de modifications et signalements.</p>
+            <p class="profile-section-subtitle">Vos cartes partagées, propositions de modifications et
+                signalements.</p>
         </div>
 
         <!-- MES CARTES PUBLIQUES / EN ATTENTE -->
@@ -612,7 +622,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                     <div class="profile-pref-row">
                         <div>
                             <strong>Ouvrir les catégories par défaut</strong>
-                            <p class="profile-pref-desc">Déplie automatiquement toutes les sections sur la page des
+                            <p class="profile-pref-desc">Déplie automatiquement toutes les sections sur la page
+                                des
                                 cartes.</p>
                         </div>
                         <label class="profile-switch">
@@ -624,7 +635,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                     <div class="profile-pref-row">
                         <div>
                             <strong>Filtres de recherche mémorisés</strong>
-                            <p class="profile-pref-desc">Efface la recherche, le statut et la catégorie enregistrés dans
+                            <p class="profile-pref-desc">Efface la recherche, le statut et la catégorie
+                                enregistrés dans
                                 ce navigateur.</p>
                         </div>
                         <button type="button" id="btn-reset-filters" class="btn btn-cancel">Réinitialiser</button>
@@ -633,7 +645,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                     <div class="profile-pref-row">
                         <div>
                             <strong>Notifications de sorties masquées</strong>
-                            <p class="profile-pref-desc">Réaffiche les badges de sorties récentes que vous avez fermés.
+                            <p class="profile-pref-desc">Réaffiche les badges de sorties récentes que vous avez
+                                fermés.
                             </p>
                         </div>
                         <button type="button" id="btn-reset-releases" class="btn btn-cancel">Réafficher</button>
@@ -655,11 +668,13 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
             <div class="card-body">
                 <h3>Exporter ma collection</h3>
                 <p class="profile-current-meta">
-                    Téléchargez l'ensemble de vos <strong><?php echo esc($totalItems); ?></strong> carte(s) active(s)
+                    Téléchargez l'ensemble de vos <strong><?php echo esc($totalItems); ?></strong> carte(s)
+                    active(s)
                     pour les sauvegarder ou les consulter hors-ligne.
                 </p>
                 <div class="profile-action-row">
-                    <a href="<?php echo base_url('p/export/json'); ?>" class="btn btn-primary">Télécharger en JSON</a>
+                    <a href="<?php echo base_url('p/export/json'); ?>" class="btn btn-primary">Télécharger en
+                        JSON</a>
                     <a href="<?php echo base_url('p/export/csv'); ?>" class="btn btn-cancel">Télécharger en CSV
                         (Excel)</a>
                 </div>
@@ -672,19 +687,25 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                 <h3>Corbeille</h3>
                 <p class="profile-current-meta">
                     Vous avez actuellement <span
-                        class="badge badge-episode"><?php echo esc($deletedItemsCount); ?></span> carte(s) dans la
+                        class="badge badge-episode"><?php echo esc($deletedItemsCount); ?></span> carte(s) dans
+                    la
                     corbeille.
                 </p>
                 <div class="profile-action-row">
                     <a href="<?php echo base_url('r'); ?>" class="btn btn-cancel">Ouvrir la corbeille</a>
                     <?php if ($deletedItemsCount > 0) { ?>
-                    <a href="<?php echo base_url('ra'); ?>" class="btn btn-success"
-                        onclick="return confirm('Restaurer toutes les cartes présentes dans votre corbeille ?');">Tout
-                        restaurer</a>
-                    <a href="<?php echo base_url('re'); ?>" class="btn"
-                        style="background-color: var(--danger); color: #fff;"
-                        onclick="return confirm('ACTION IRRÉVERSIBLE : vider définitivement toute la corbeille ?');">Vider
-                        la corbeille</a>
+                    <form action="<?php echo base_url('ra'); ?>" method="post" style="display: inline; margin: 0;">
+                        <?php echo csrf_field(); ?>
+                        <button type="submit" class="btn btn-success"
+                            onclick="return confirm('Restaurer toutes les cartes présentes dans votre corbeille ?');">Tout
+                            restaurer</button>
+                    </form>
+                    <form action="<?php echo base_url('re'); ?>" method="post" style="display: inline; margin: 0;">
+                        <?php echo csrf_field(); ?>
+                        <button type="submit" class="btn" style="background-color: var(--danger); color: #fff;"
+                            onclick="return confirm('ACTION IRRÉVERSIBLE : vider définitivement toute la corbeille ?');">Vider
+                            la corbeille</button>
+                    </form>
                     <?php } ?>
                 </div>
             </div>
@@ -704,7 +725,9 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
         <div class="card shadow-card profile-card">
             <div class="card-body">
                 <h3>Changer mon adresse e-mail</h3>
-                <p class="profile-current-meta">Adresse actuelle : <strong><?php echo esc($user->email); ?></strong></p>
+                <p class="profile-current-meta">Adresse actuelle :
+                    <strong><?php echo esc($user->email); ?></strong>
+                </p>
                 <form action="<?php echo base_url('update-email'); ?>" method="POST" class="profile-password-form"
                     autocomplete="off">
                     <?php echo csrf_field(); ?>
@@ -714,7 +737,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                             placeholder="nom@exemple.com" required>
                     </div>
                     <div class="form-group password-wrapper">
-                        <label for="password_for_email" class="form-label">Mot de passe actuel (pour sécurité)</label>
+                        <label for="password_for_email" class="form-label">Mot de passe actuel (pour
+                            sécurité)</label>
                         <input type="password" id="password_for_email" name="password_for_email" class="form-control"
                             placeholder="Votre mot de passe actuel" autocomplete="new-password" data-bwignore="true"
                             data-lpignore="true" data-1p-ignore="true" required>
@@ -748,7 +772,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <button type="button" class="password-toggle" aria-label="Afficher le mot de passe"></button>
                     </div>
                     <div class="form-group password-wrapper">
-                        <label for="confirm_password" class="form-label">Confirmer le nouveau mot de passe</label>
+                        <label for="confirm_password" class="form-label">Confirmer le nouveau mot de
+                            passe</label>
                         <input type="password" id="confirm_password" name="confirm_password" class="form-control"
                             minlength="12" placeholder="12 caractères minimum" autocomplete="new-password"
                             data-bwignore="true" data-lpignore="true" data-1p-ignore="true" required>
@@ -801,7 +826,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
              ========================================= -->
         <div class="profile-section-header">
             <h2 class="profile-section-title profile-section-title-danger">Zone de danger</h2>
-            <p class="profile-section-subtitle">Suppression définitive de votre compte et de vos données personnelles.
+            <p class="profile-section-subtitle">Suppression définitive de votre compte et de vos données
+                personnelles.
             </p>
         </div>
 
@@ -809,8 +835,10 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
             <div class="card-body">
                 <h3 style="color: var(--danger);">Supprimer mon compte</h3>
                 <p style="color: var(--text-muted); font-size: 0.9rem;">
-                    Conformément au RGPD, vous disposez d'un droit d'effacement. La suppression de votre compte effacera
-                    définitivement toutes vos cartes privées, brouillons et données personnelles de nos serveurs.
+                    Conformément au RGPD, vous disposez d'un droit d'effacement. La suppression de votre compte
+                    effacera
+                    définitivement toutes vos cartes privées, brouillons et données personnelles de nos
+                    serveurs.
                     <strong>Cette action est irréversible.</strong>
                 </p>
                 <form action="<?php echo base_url('delete-account'); ?>" method="POST" class="profile-password-form"
@@ -834,6 +862,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
             </div>
         </div>
         <?php } ?>
+        <?php if (empty($isAjax)) { ?>
     </div>
 </div>
 <?php echo $this->endSection(); ?>
+<?php } ?>

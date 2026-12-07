@@ -108,7 +108,6 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
     <meta name="csrf-header" content="<?php echo csrf_header(); ?>">
-    <meta id="meta-theme-color" name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)">
 
     <!-- Variables globales exposées pour les scripts JS -->
     <script>

@@ -1,5 +1,7 @@
+<?php if (empty($isAjax)) { ?>
 <?php echo $this->extend('layout'); ?>
 <?php echo $this->section('content'); ?>
+<?php } ?>
 
 <?php if (!auth()->loggedIn()) { ?>
 <!-- VUE VISITEURS : Présentation et invitation à créer un compte -->
@@ -412,9 +414,14 @@ document.addEventListener("DOMContentLoaded", function() {
 
                                         <a href="<?php echo base_url('m/' . $item->id); ?>"
                                             class="btn-icon btn-edit-sm">Modifier</a>
-                                        <a href="<?php echo base_url('d/' . $item->id); ?>"
-                                            onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
-                                            class="btn-icon btn-delete-sm">Supprimer</a>
+                                        <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
+                                            style="display: inline; margin: 0;">
+                                            <?php echo csrf_field(); ?>
+                                            <button type="submit"
+                                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
+                                                class="btn-icon btn-delete-sm"
+                                                style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Supprimer</button>
+                                        </form>
                                     </div>
                                     <?php } else { ?>
                                     <div style="padding-bottom: 1.5rem;"></div>
@@ -443,4 +450,6 @@ window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?
 sessionStorage.setItem('last_cards_url', window.location.href);
 </script>
 
+<?php if (empty($isAjax)) { ?>
 <?php echo $this->endSection(); ?>
+<?php } ?>

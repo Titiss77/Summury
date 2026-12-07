@@ -508,103 +508,90 @@ $routes->get('v', 'HomeController::privacy');
 $routes->get('t', 'HomeController::cgu');
 $routes->get('q', 'ItemController::checkDispo');
 
-// Compatibilité avec les anciennes URL publiques.
-$routes->get('categorie/(:num)', static fn(string $id) => redirect()->to('c/' . $id));
-$routes->get('p/(:num)', static fn(string $id) => redirect()->to('c/' . $id));
-$routes->get('legal', static fn() => redirect()->to('l'));
-$routes->get('privacy', static fn() => redirect()->to('v'));
-$routes->get('cgu', static fn() => redirect()->to('t'));
-$routes->get('item/check-dispo', static fn() => redirect()->to('q'));
+// Compatibilité avec les anciennes URL publiques (lecture seule).
+$routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
+$routes->get('p/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
+$routes->get('legal', static fn () => redirect()->to('l'));
+$routes->get('privacy', static fn () => redirect()->to('v'));
+$routes->get('cgu', static fn () => redirect()->to('t'));
+$routes->get('item/check-dispo', static fn () => redirect()->to('q'));
 
 // Routes protégées par session.
 $routes->group('', ['filter' => 'session'], static function (RouteCollection $routes): void {
     $routes->get('m', 'ItemController::form');
     $routes->get('m/(:num)', 'ItemController::form/$1');
     $routes->post('s', 'ItemController::save');
-    $routes->get('d/(:num)', 'ItemController::delete/$1');
+    $routes->post('d/(:num)', 'ItemController::delete/$1');
     $routes->post('e/(:num)', 'ItemController::incrementEpisode/$1');
     $routes->post('o', 'ItemController::updateOrder');
     $routes->get('g', 'ItemController::checkToGlobal');
-    $routes->get('u/(:num)', 'ItemController::turnToAdmin/$1');
+    $routes->post('u/(:num)', 'ItemController::turnToAdmin/$1');
     $routes->get('f', 'MediaSearchController::search');
     $routes->get('r', 'ItemController::viewDeleted');
-    $routes->get('rr/(:num)', 'ItemController::restore/$1');
-    $routes->get('rd/(:num)', 'ItemController::permanentDelete/$1');
-    $routes->get('ra', 'ItemController::restoreAll');
-    $routes->get('re', 'ItemController::emptyTrash');
+    $routes->post('rr/(:num)', 'ItemController::restore/$1');
+    $routes->post('rd/(:num)', 'ItemController::permanentDelete/$1');
+    $routes->post('ra', 'ItemController::restoreAll');
+    $routes->post('re', 'ItemController::emptyTrash');
     $routes->get('p', 'ProfileController::index');
     $routes->post('p/avatar', 'ProfileController::updateAvatar');
     $routes->post('p/theme', 'ProfileController::updateTheme');
     $routes->get('p/export/(:alpha)', 'ProfileController::exportData/$1');
     $routes->post('pw', 'ProfileController::updatePassword');
     $routes->post('delete-account', 'ProfileController::deleteAccount');
+    $routes->post('update-email', 'ProfileController::updateEmail');
 
     // Signalement de lien mort
     $routes->post('report-link', 'ItemController::reportLink');
 
-    // Anciennes URL : elles restent utilisables sans redirection des formulaires POST.
-    $routes->get('item/form', static fn() => redirect()->to('m'));
-    $routes->get('item/form/(:num)', static fn(string $id) => redirect()->to('m/' . $id));
+    // Compatibilité anciennes URL (lecture et POST uniquement).
+    $routes->get('item/form', static fn () => redirect()->to('m'));
+    $routes->get('item/form/(:num)', static fn (string $id) => redirect()->to('m/' . $id));
     $routes->post('item/save', 'ItemController::save');
-    $routes->get('item/delete/(:num)', static fn(string $id) => redirect()->to('d/' . $id));
     $routes->post('item/increment-episode/(:num)', 'ItemController::incrementEpisode/$1');
     $routes->post('items/update-order', 'ItemController::updateOrder');
-    $routes->get('items/check-to-global', static fn() => redirect()->to('g'));
-    $routes->get('item/turn/(:num)', static fn(string $id) => redirect()->to('u/' . $id));
+    $routes->get('items/check-to-global', static fn () => redirect()->to('g'));
     $routes->get('item/search', 'MediaSearchController::search');
-    $routes->get('items/deleted', static fn() => redirect()->to('r'));
-    $routes->get('item/restore/(:num)', static fn(string $id) => redirect()->to('rr/' . $id));
-    $routes->get('item/permanent-delete/(:num)', static fn(string $id) => redirect()->to('rd/' . $id));
-    $routes->get('items/restore-all', static fn() => redirect()->to('ra'));
-    $routes->get('items/empty-trash', static fn() => redirect()->to('re'));
-    $routes->get('profile', static fn() => redirect()->to('p'));
+    $routes->get('items/deleted', static fn () => redirect()->to('r'));
+    $routes->get('profile', static fn () => redirect()->to('p'));
     $routes->post('profile/update-password', 'ProfileController::updatePassword');
-    $routes->post('update-email', 'ProfileController::updateEmail');
 });
 
-// Administration : filtres de rôle inchangés.
+// Administration : filtres de rôle inchangés, actions modificatrices en POST.
 $routes->group('a', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
     $routes->get('u', 'UserController::index');
     $routes->get('u/(:num)', 'UserController::edit/$1');
     $routes->post('u/(:num)', 'UserController::update/$1');
-    $routes->get('u/(:num)/x', 'UserController::delete/$1');
-    $routes->get('u/(:num)/b', 'UserController::unban/$1');
+    $routes->post('u/(:num)/x', 'UserController::delete/$1');
+    $routes->post('u/(:num)/b', 'UserController::unban/$1');
     $routes->get('i', 'ItemController::pending');
-    $routes->get('i/(:num)', 'ItemController::approve/$1');
-    $routes->get('i/(:num)/x', 'ItemController::reject/$1');
-    $routes->get('v/(:num)', 'ItemController::approveRevision/$1');
-    $routes->get('v/(:num)/x', 'ItemController::rejectRevision/$1');
+    $routes->post('i/(:num)', 'ItemController::approve/$1');
+    $routes->post('i/(:num)/x', 'ItemController::reject/$1');
+    $routes->post('v/(:num)', 'ItemController::approveRevision/$1');
+    $routes->post('v/(:num)/x', 'ItemController::rejectRevision/$1');
     $routes->get('d', 'ItemController::deadLinks');
     $routes->post('d/report/(:num)/approve', 'ItemController::approveUserLinkReport/$1');
     $routes->post('d/report/(:num)/reject', 'ItemController::rejectUserLinkReport/$1');
     $routes->post('d/valid/(:num)/dead', 'ItemController::declareValidDomainDead/$1');
-    $routes->get('d/(:num)', 'ItemController::delete/$1');
+    $routes->post('d/(:num)', 'ItemController::delete/$1');
     $routes->post('b', 'ItemController::bulkUpdateDomain');
     $routes->get('l', 'AuditController::index');
-    $routes->get('fnd', 'ItemController::falseNegativeDomain');
+    $routes->post('fnd', 'ItemController::falseNegativeDomain');
 });
 
-// Anciennes URL d'administration.
+// Compatibilité anciennes URL d'administration (lecture et POST uniquement).
 $routes->group('users', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
-    $routes->get('/', static fn() => redirect()->to('a/u'));
-    $routes->get('edit/(:num)', static fn(string $id) => redirect()->to('a/u/' . $id));
+    $routes->get('/', static fn () => redirect()->to('a/u'));
+    $routes->get('edit/(:num)', static fn (string $id) => redirect()->to('a/u/' . $id));
     $routes->post('update/(:num)', 'UserController::update/$1');
-    $routes->get('delete/(:num)', static fn(string $id) => redirect()->to('a/u/' . $id . '/x'));
-    $routes->get('unban/(:num)', static fn(string $id) => redirect()->to('a/u/' . $id . '/b'));
 });
 $routes->group('items', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
-    $routes->get('pending', static fn() => redirect()->to('a/i'));
-    $routes->get('approve/(:num)', static fn(string $id) => redirect()->to('a/i/' . $id));
-    $routes->get('reject/(:num)', static fn(string $id) => redirect()->to('a/i/' . $id . '/x'));
-    $routes->get('approve-revision/(:num)', static fn(string $id) => redirect()->to('a/v/' . $id));
-    $routes->get('reject-revision/(:num)', static fn(string $id) => redirect()->to('a/v/' . $id . '/x'));
-    $routes->get('dead-links', static fn() => redirect()->to('a/d'));
-    $routes->get('delete/(:num)', static fn(string $id) => redirect()->to('a/d/' . $id));
+    $routes->get('pending', static fn () => redirect()->to('a/i'));
+    $routes->get('dead-links', static fn () => redirect()->to('a/d'));
     $routes->post('bulk-update-domain', 'ItemController::bulkUpdateDomain');
     $routes->post('valid-domain/(:num)/dead', 'ItemController::declareValidDomainDead/$1');
 });
 $routes->group('audit', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
-    $routes->get('/', static fn() => redirect()->to('a/l'));
+    $routes->get('/', static fn () => redirect()->to('a/l'));
 });
 
 // Routes Shield raccourcies
@@ -612,12 +599,12 @@ if (class_exists(Auth::class)) {
     service('auth')->routes($routes);
 }
 $routes->group('/', ['namespace' => 'CodeIgniter\Shield\Controllers'], static function (RouteCollection $routes): void {
-    $routes->get('register', static fn() => redirect()->to('y'));
+    $routes->get('register', static fn () => redirect()->to('y'));
     $routes->post('register', 'RegisterController::registerAction');
-    $routes->get('login', static fn() => redirect()->to('z'));
+    $routes->get('login', static fn () => redirect()->to('z'));
     $routes->post('login', 'LoginController::loginAction');
-    $routes->get('logout', static fn() => redirect()->to('x'));
-    $routes->get('login/magic-link', static fn() => redirect()->to('z/m'));
+    $routes->get('logout', static fn () => redirect()->to('x'));
+    $routes->get('login/magic-link', static fn () => redirect()->to('z/m'));
     $routes->post('login/magic-link', 'MagicLinkController::loginAction');
     $routes->get('login/verify-magic-link', 'MagicLinkController::verify');
     $routes->get('auth/a/show', 'ActionController::show');
@@ -626,7 +613,7 @@ $routes->group('/', ['namespace' => 'CodeIgniter\Shield\Controllers'], static fu
 });
 
 // Système de récupération de mot de passe
-$routes->group('forgot-password', ['namespace' => 'App\Controllers'], static function ($routes) {
+$routes->group('forgot-password', ['namespace' => 'App\Controllers'], static function ($routes): void {
     $routes->get('/', 'PasswordResetController::forgotPasswordView', ['as' => 'forgot-password']);
     $routes->post('/', 'PasswordResetController::sendCode');
     $routes->get('verify', 'PasswordResetController::verifyCodeView', ['as' => 'verify-reset-code']);
@@ -636,16 +623,16 @@ $routes->group('forgot-password', ['namespace' => 'App\Controllers'], static fun
 });
 
 // Routes pour la gestion des configurations de scraping (Super Admin)
-$routes->group('a/sc', ['filter' => 'group:superadmin'], static function ($routes) {
+$routes->group('a/sc', ['filter' => 'group:superadmin'], static function ($routes): void {
     $routes->get('/', 'Admin\SiteConfigController::index');
     $routes->get('new', 'Admin\SiteConfigController::form');
     $routes->get('(:num)', 'Admin\SiteConfigController::form/$1');
     $routes->post('save', 'Admin\SiteConfigController::save');
-    $routes->get('delete/(:num)', 'Admin\SiteConfigController::delete/$1');
+    $routes->post('delete/(:num)', 'Admin\SiteConfigController::delete/$1');
 });
 
 // Routes pour la gestion des avatars (Super Admin)
-$routes->group('a/av', ['filter' => 'group:superadmin'], static function ($routes) {
+$routes->group('a/av', ['filter' => 'group:superadmin'], static function ($routes): void {
     $routes->get('/', 'Admin\AvatarController::index');
     $routes->post('search', 'Admin\AvatarController::search');
     $routes->post('import', 'Admin\AvatarController::import');
@@ -663,24 +650,19 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Models\AuditLogModel;
-use App\Models\ReportModel;
 
 class AuditController extends BaseController
 {
     /**
-     * Affiche le journal complet de sécurité et le récapitulatif des signalements.
+     * Affiche le journal complet de sécurité.
      */
     public function index()
     {
         $auditModel = new AuditLogModel();
-        $reportModel = new ReportModel();
 
-        $data = [
+        return view('admin/audit/index', [
             'logs' => $auditModel->getRecentLogs(200),
-            'pendingReportsCount' => $reportModel->where('status', 'pending')->countAllResults(),
-        ];
-
-        return view('admin/audit/index', $data);
+        ]);
     }
 }
 ```
@@ -709,9 +691,6 @@ class AvatarController extends BaseController
         }
     }
 
-    /**
-     * Affiche la page de gestion des avatars (recherche + catégories existantes).
-     */
     public function index()
     {
         $this->checkSuperAdmin();
@@ -724,9 +703,6 @@ class AvatarController extends BaseController
         ]);
     }
 
-    /**
-     * Interroge AniList, TVMaze et Jikan (MyAnimeList) pour proposer des packs complets.
-     */
     public function search()
     {
         $this->checkSuperAdmin();
@@ -759,9 +735,6 @@ class AvatarController extends BaseController
         ]);
     }
 
-    /**
-     * Importe l'intégralité du pack sélectionné par le SuperAdmin (tout ou rien).
-     */
     public function import()
     {
         $this->checkSuperAdmin();
@@ -785,7 +758,7 @@ class AvatarController extends BaseController
             )
         );
 
-        $inserted = 0;
+        $toInsert = [];
         $skipped  = 0;
 
         foreach ($urls as $rawUrl) {
@@ -798,17 +771,19 @@ class AvatarController extends BaseController
                 continue;
             }
 
-            $db->table('avatar')->insert([
+            $toInsert[] = [
                 'url'       => $url,
                 'local'     => 0,
                 'categorie' => $categorie,
-            ]);
-
+            ];
             $existingUrls[$url] = true;
-            ++$inserted;
         }
 
+        $inserted = count($toInsert);
         if ($inserted > 0) {
+            $db->table('avatar')->insertBatch($toInsert);
+            AvatarCatalog::clearCache();
+
             (new AuditLogModel())->logAction(
                 'Import Avatars',
                 "Le SuperAdmin a importé {$inserted} avatar(s) depuis {$source} dans la catégorie '{$categorie}'."
@@ -825,9 +800,6 @@ class AvatarController extends BaseController
         return redirect()->to('a/av')->with('error', 'Aucun nouvel avatar importé (tous étaient déjà présents en base).');
     }
 
-    /**
-     * Supprime une catégorie complète et tous ses avatars associés.
-     */
     public function deleteCategory()
     {
         $this->checkSuperAdmin();
@@ -845,6 +817,7 @@ class AvatarController extends BaseController
         }
 
         $db->table('avatar')->where('categorie', $categorie)->delete();
+        AvatarCatalog::clearCache();
 
         (new AuditLogModel())->logAction(
             'Suppression Catégorie Avatars',
@@ -854,9 +827,6 @@ class AvatarController extends BaseController
         return redirect()->to('a/av')->with('message', "Catégorie « {$categorie} » supprimée ({$count} avatar(s) retiré(s)).");
     }
 
-    /**
-     * Liste les catégories actuellement en base avec aperçus.
-     */
     private function getExistingCategories(): array
     {
         $grouped = AvatarCatalog::getGroupedCatalog();
@@ -1085,9 +1055,6 @@ use App\Models\WhitelistModel;
 
 class ItemController extends BaseController
 {
-    /**
-     * Affiche le tableau de bord de modération (Nouvelles cartes & propositions de modif).
-     */
     public function pending()
     {
         helper('text');
@@ -1132,17 +1099,14 @@ class ItemController extends BaseController
 
             $revision['changes'] = $changes;
         }
+        unset($revision);
 
-        $data = ['pendingItems' => $itemModel->where('is_public', 2)->findAll(), 'pendingRevisions' => $revisions];
-
-        return view('admin/items/pending', $data);
+        return view('admin/items/pending', [
+            'pendingItems' => $itemModel->where('is_public', 2)->findAll(),
+            'pendingRevisions' => $revisions,
+        ]);
     }
 
-    /**
-     * Valide et passe en 'public' une carte proposée.
-     *
-     * @param mixed $id
-     */
     public function approve($id)
     {
         $itemModel = new ItemModel();
@@ -1168,11 +1132,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Nouvelle carte validée ! Elle est désormais visible de tous avec le statut Public.');
     }
 
-    /**
-     * Refuse la publication d'une carte (elle redevient privée).
-     *
-     * @param mixed $id
-     */
     public function reject($id)
     {
         $itemModel = new ItemModel();
@@ -1189,11 +1148,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Nouvelle carte refusée. Elle est repassée en privée pour l'utilisateur.");
     }
 
-    /**
-     * Approuve un brouillon et écrase les données de la carte publique.
-     *
-     * @param mixed $revisionId
-     */
     public function approveRevision($revisionId)
     {
         $revisionModel = new ItemRevisionModel();
@@ -1223,11 +1177,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'Révision introuvable ou déjà traitée.');
     }
 
-    /**
-     * Rejette la demande de modification (Brouillon supprimé, original conservé).
-     *
-     * @param mixed $revisionId
-     */
     public function rejectRevision($revisionId)
     {
         $revisionModel = new ItemRevisionModel();
@@ -1241,11 +1190,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'La modification a été refusée.');
     }
 
-    /**
-     * Suppression autoritaire d'une carte par un modérateur.
-     *
-     * @param mixed $id
-     */
     public function delete($id)
     {
         $itemModel = new ItemModel();
@@ -1281,10 +1225,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'Carte introuvable.');
     }
 
-    /**
-     * Affiche la liste complète des liens morts, des signalements en attente
-     * et des domaines déclarés comme valides (whitelist).
-     */
     public function deadLinks()
     {
         $deadItems = db_connect()->table('item')
@@ -1327,7 +1267,6 @@ class ItemController extends BaseController
                 'created_at'   => $entry['created_at'] ?? null,
                 'is_protected' => $whitelistModel->isProtectionActive($entry['created_at'] ?? null),
                 'expires_at'   => $whitelistModel->getProtectionExpiresAt($entry['created_at'] ?? null),
-                'items'        => $this->activeCardsForReportHost($host),
             ];
         }
 
@@ -1363,7 +1302,6 @@ class ItemController extends BaseController
         ));
     }
 
-    /** Admin confirmation promotes every card on the host to confirmed dead. */
     public function approveUserLinkReport(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -1387,12 +1325,11 @@ class ItemController extends BaseController
             if ($cards === []) {
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
-            $itemModel = new ItemModel();
-            foreach ($cards as $card) {
-                if (! $itemModel->update($card->id, ['link_status' => 'dead'])) {
-                    throw new \RuntimeException('Impossible de confirmer toutes les cartes du domaine.');
-                }
-            }
+            $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
+            $db->table('item')
+                ->whereIn('id', $cardIds)
+                ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
+
             $cronLogs->update($id, [
                 'task_name' => CronLogModel::TASK_CONFIRMED_DEAD,
                 'url_testee' => 'https://' . $host . '/',
@@ -1411,7 +1348,6 @@ class ItemController extends BaseController
         }
     }
 
-    /** Reject a report, restore its cards, and place the host in the 7-day whitelist. */
     public function rejectUserLinkReport(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -1431,14 +1367,19 @@ class ItemController extends BaseController
         $db = db_connect();
         $db->transBegin();
         try {
-            $itemModel = new ItemModel();
+            $reportedIds = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
-                if ($card->link_status === 'reported' && ! $itemModel->update($card->id, ['link_status' => 'ok'])) {
-                    throw new \RuntimeException('Impossible de restaurer les cartes du domaine.');
+                if ($card->link_status === 'reported') {
+                    $reportedIds[] = (int) $card->id;
                 }
             }
-            $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
+            if ($reportedIds !== []) {
+                $db->table('item')
+                    ->whereIn('id', $reportedIds)
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
+            }
 
+            $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
             (new WhitelistModel())->upsertDomain($host);
 
             (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de 7 jours appliqué.");
@@ -1454,9 +1395,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Retire un domaine déclaré comme valide (whitelist) et déclare toutes ses cartes actives comme mortes.
-     */
     public function declareValidDomainDead(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -1480,13 +1418,13 @@ class ItemController extends BaseController
         $db->transBegin();
         try {
             $cards = $this->activeCardsForReportHost($host);
-            $itemModel = new ItemModel();
             $cronLogs = new CronLogModel();
 
-            foreach ($cards as $card) {
-                if (! $itemModel->update($card->id, ['link_status' => 'dead'])) {
-                    throw new \RuntimeException('Impossible de passer toutes les cartes du domaine en lien mort.');
-                }
+            if ($cards !== []) {
+                $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
+                $db->table('item')
+                    ->whereIn('id', $cardIds)
+                    ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
             }
 
             $whitelistModel->delete($id);
@@ -1496,10 +1434,14 @@ class ItemController extends BaseController
                 CronLogModel::TASK_CONFIRMED_DEAD,
             ])->findAll();
 
+            $logIdsToDelete = [];
             foreach ($existingLogs as $log) {
                 if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
-                    $cronLogs->delete($log['id']);
+                    $logIdsToDelete[] = (int) $log['id'];
                 }
+            }
+            if ($logIdsToDelete !== []) {
+                $cronLogs->whereIn('id', $logIdsToDelete)->delete();
             }
 
             if ($cards !== []) {
@@ -1540,9 +1482,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Migration en masse : Remplace un ancien domaine par un nouveau dans tous les liens de la base.
-     */
     public function bulkUpdateDomain()
     {
         if ($this->request->is('post')) {
@@ -1555,17 +1494,27 @@ class ItemController extends BaseController
 
             $itemModel = new ItemModel();
             $itemsToUpdate = $itemModel->like('lien', $oldDomain)->findAll();
-            $count = 0;
-
-            foreach ($itemsToUpdate as $item) {
-                $newLien = str_replace($oldDomain, $newDomain, $item->lien);
-                $itemModel->update($item->id, ['lien' => $newLien, 'link_status' => 'ok']);
-                (new CronLogModel())->where('item_id', $item->id)->delete();
-                $count++;
-            }
+            $count = count($itemsToUpdate);
 
             if ($count > 0) {
+                $now = date('Y-m-d H:i:s');
+                $batchData = [];
+                $itemIds = [];
+
+                foreach ($itemsToUpdate as $item) {
+                    $itemIds[] = (int) $item->id;
+                    $batchData[] = [
+                        'id'          => (int) $item->id,
+                        'lien'        => str_replace($oldDomain, $newDomain, (string) $item->lien),
+                        'link_status' => 'ok',
+                        'updated_at'  => $now,
+                    ];
+                }
+
+                $itemModel->builder()->updateBatch($batchData, 'id');
+                (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
                 (new AuditLogModel())->logAction('Maintenance', "Migration de '{$oldDomain}' vers '{$newDomain}' sur {$count} carte(s).");
+
                 return redirect()->back()->with('message', "Le domaine a été remplacé sur {$count} carte(s).");
             }
 
@@ -1574,40 +1523,46 @@ class ItemController extends BaseController
         return redirect()->back();
     }
 
-    /**
-     * Marque un domaine comme faux positif, le met temporairement en whitelist et retire ses alertes.
-     */
     public function falseNegativeDomain()
     {
-        $url = $this->request->getGet('url');
+        $url = (string) ($this->request->getPost('url') ?? $this->request->getGet('url') ?? '');
 
-        if (empty($url)) {
+        if ('' === $url) {
             return redirect()->back();
         }
 
         $cronLogModel = new CronLogModel();
-        $itemModel = new ItemModel();
         $whitelistModel = new WhitelistModel();
+        $db = db_connect();
 
-        $host = $this->normalizeReportHost((string) $url) ?? '';
+        $host = $this->normalizeReportHost($url) ?? '';
         $count = 0;
+
         if ($host !== '') {
+            $idsToRestore = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
                 if (in_array($card->link_status, ['dead', 'reported'], true)) {
-                    $itemModel->update($card->id, ['link_status' => 'ok']);
-                    ++$count;
+                    $idsToRestore[] = (int) $card->id;
                 }
             }
-        }
+            $count = count($idsToRestore);
+            if ($count > 0) {
+                $db->table('item')
+                    ->whereIn('id', $idsToRestore)
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
+            }
 
-        if (!empty($host)) {
             $whitelistModel->upsertDomain($host);
-        }
 
-        $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
-        foreach ($logs as $log) {
-            if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
-                $cronLogModel->delete($log['id']);
+            $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
+            $logIdsToDelete = [];
+            foreach ($logs as $log) {
+                if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
+                    $logIdsToDelete[] = (int) $log['id'];
+                }
+            }
+            if ($logIdsToDelete !== []) {
+                $cronLogModel->whereIn('id', $logIdsToDelete)->delete();
             }
         }
 
@@ -2060,6 +2015,7 @@ class HomeController extends BaseController
         $groupedItems = $headerId ? $model->getItemsGroupedByHeaderAndDivision($userId, $headerId) : [];
 
         return view('home', [
+            'isAjax' => false,
             'headersWithNoLogin' => $headersWithNoLogin,
             'headersWithLogin' => $headersWithLogin,
             'groupedItems' => $groupedItems,
@@ -2082,7 +2038,6 @@ class HomeController extends BaseController
         $isAjax = $this->request->isAJAX();
         $this->response->noCache();
 
-        // Inutile de charger les onglets de navigation lors d'un swap AJAX
         $headersWithLogin = [];
         $headersWithNoLogin = [];
         if (!$isAjax) {
@@ -2116,7 +2071,8 @@ class HomeController extends BaseController
                 ->where('item.date_sortie >=', date('Y-m-d H:i:s', strtotime('-7 days')))
                 ->findAll();
 
-            if (auth()->user()->inGroup('admin', 'superadmin')) {
+            // Les compteurs d'administration ne servent que dans le header (layout.php)
+            if (!$isAjax && auth()->user()->inGroup('admin', 'superadmin')) {
                 $pendingItemsCount = $model->where('is_public', 2)->countAllResults();
                 $pendingRevisionsCount = $revModel->where('revision_status', 'pending')->countAllResults();
                 $pendingTotal = $pendingItemsCount + $pendingRevisionsCount;
@@ -2128,9 +2084,10 @@ class HomeController extends BaseController
             }
         }
 
-        $supportedDomains = (new SiteConfigModel())->where('is_active', 1)->findColumn('domain') ?? [];
+        $supportedDomains = (new SiteConfigModel())->getActiveDomainsCached();
 
         return view('home', [
+            'isAjax' => $isAjax,
             'headersWithNoLogin' => $headersWithNoLogin,
             'headersWithLogin' => $headersWithLogin,
             'groupedItems' => $groupedItems,
@@ -2186,8 +2143,8 @@ class ItemController extends BaseController
     private const IP_REPORT_LIMIT_PER_HOUR = 7;
     private const IP_REPORT_LIMIT_PER_DAY = 49;
 
-    private $model;
-    private $statutModel;
+    private ItemModel $model;
+    private StatutModel $statutModel;
 
     public function __construct()
     {
@@ -2199,8 +2156,6 @@ class ItemController extends BaseController
      * Affiche le formulaire d'ajout ou de modification d'une carte.
      *
      * @param null|mixed $id
-     *
-     * @var null|Item
      */
     public function form($id = null)
     {
@@ -2280,7 +2235,6 @@ class ItemController extends BaseController
                 $data['is_public'] = 0;
             }
 
-            // Formatage des données optionnelles
             $releaseDate = $this->request->getPost('date_sortie');
             $data['date_sortie'] = empty($releaseDate) ? null : str_replace('T', ' ', (string) $releaseDate) . ':00';
 
@@ -2298,7 +2252,6 @@ class ItemController extends BaseController
                 $data['sous_categorie'] = empty($sousCatSelect) ? null : trim((string) $sousCatSelect);
             }
 
-            // FORCER LE STATUT SELON LA VISIBILITÉ
             if ($data['is_public'] == 1) {
                 $data['status'] = 'Public';
             } elseif ($data['is_public'] == 0) {
@@ -2320,7 +2273,6 @@ class ItemController extends BaseController
             $backUrl = $this->request->getPost('redirect_url') ?: site_url('/');
             $separator = (str_contains($backUrl, '?')) ? '&' : '?';
 
-            // MISE À JOUR D'UNE CARTE EXISTANTE
             if ($id) {
                 $canEdit = $existing && ((int) $existing->id_user === (int) auth()->id() || $isAdmin);
 
@@ -2329,7 +2281,6 @@ class ItemController extends BaseController
                     return redirect()->back()->with('error', "Vous n'avez pas les droits pour modifier cette carte.");
                 }
 
-                // Gère la proposition de brouillon si un utilisateur standard modifie une carte déjà publique
                 if (1 == $existing->is_public && 0 != $data['is_public'] && !$isSuperAdmin) {
                     $revisionModel = new ItemRevisionModel();
                     $existingRevision = $revisionModel->where('original_item_id', $id)->where('revision_status', 'pending')->first();
@@ -2391,7 +2342,6 @@ class ItemController extends BaseController
                     $audit->logAction('Nettoyage Draft', "Passage en privée de la carte ID {$id} : Suppression automatique des drafts en attente.");
                 }
             } else {
-                // CRÉATION D'UNE NOUVELLE CARTE
                 $maxPosition = $this->model->where('id_division', $data['id_division'])->where('id_user', $data['id_user'])->selectMax('position')->get()->getRow()->position;
                 $data['position'] = (null !== $maxPosition) ? ((int) $maxPosition + 1) : 0;
 
@@ -2449,8 +2399,7 @@ class ItemController extends BaseController
     }
 
     /**
-     * Incrémente rapidement l'épisode depuis le dashboard et récupère le total d'épisodes
-     * de la nouvelle saison via TMDB (avec fallback Jikan pour les animes).
+     * Incrémente rapidement l'épisode depuis le dashboard.
      *
      * @param mixed $id
      */
@@ -2477,7 +2426,6 @@ class ItemController extends BaseController
             $newTotalEpisodes = $totalEpisodes > 0 ? $totalEpisodes : null;
             $updateData = [];
 
-            // Détection automatique du passage à la saison suivante ou de la fin
             if ($totalEpisodes > 0 && $newEpisode > $totalEpisodes) {
                 if ($totalSaisons > 0 && $newSaison >= $totalSaisons) {
                     $updateData['status'] = 'Terminé';
@@ -2499,7 +2447,6 @@ class ItemController extends BaseController
                 $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode}";
             }
 
-            // Passage automatique de "À voir" à "En cours" dès le premier +1 (sauf si déjà passé en Terminé)
             if ('À voir' === $item->status && empty($updateData['status'])) {
                 $updateData['status'] = 'En cours';
             }
@@ -2565,7 +2512,6 @@ class ItemController extends BaseController
     public function checkToGlobal()
     {
         $revisionModel = new ItemRevisionModel();
-        $siteConfigModel = new SiteConfigModel();
         $pendingRevisionIds = [];
 
         if (auth()->loggedIn()) {
@@ -2575,9 +2521,7 @@ class ItemController extends BaseController
             );
         }
 
-        $supportedDomains = $siteConfigModel
-            ->where('is_active', 1)
-            ->findColumn('domain') ?? [];
+        $supportedDomains = (new SiteConfigModel())->getActiveDomainsCached();
 
         return view('items/global_items', [
             'items' => $this->model->checkToGlobal(),
@@ -2606,7 +2550,7 @@ class ItemController extends BaseController
     }
 
     /**
-     * Met à jour l'ordre d'affichage des cartes via un appel AJAX.
+     * Met à jour l'ordre d'affichage des cartes via un appel AJAX (en 2 requêtes SQL max).
      */
     public function updateOrder()
     {
@@ -2617,19 +2561,42 @@ class ItemController extends BaseController
                     return $this->response->setJSON(['success' => false, 'error' => 'Session expirée.']);
                 }
 
-                $userId = auth()->id();
+                $userId = (int) auth()->id();
                 $isSuperAdmin = auth()->user()->inGroup('superadmin');
 
-                $count = 0;
-                foreach ($json->order as $index => $itemId) {
-                    $item = $this->model->find($itemId);
-                    if ($item && ((int) $item->id_user === (int) $userId || $isSuperAdmin)) {
-                        $this->model->update($itemId, ['position' => $index]);
-                        ++$count;
+                $orderedIds = array_values(array_unique(array_filter(
+                    array_map('intval', $json->order),
+                    static fn (int $id): bool => $id > 0
+                )));
+
+                if ($orderedIds === []) {
+                    return $this->response->setJSON(['success' => true, 'message' => 'Aucun changement.', 'csrf_token' => csrf_hash()]);
+                }
+
+                $builder = $this->model->builder()
+                    ->select('id')
+                    ->whereIn('id', $orderedIds)
+                    ->where('deleted_at', null);
+
+                if (!$isSuperAdmin) {
+                    $builder->where('id_user', $userId);
+                }
+
+                $allowedIds = array_flip(array_map('intval', array_column($builder->get()->getResultArray(), 'id')));
+
+                $batchData = [];
+                foreach ($orderedIds as $index => $itemId) {
+                    if (isset($allowedIds[$itemId])) {
+                        $batchData[] = [
+                            'id' => $itemId,
+                            'position' => $index,
+                        ];
                     }
                 }
 
+                $count = count($batchData);
                 if ($count > 0) {
+                    $this->model->builder()->updateBatch($batchData, 'id');
                     (new AuditLogModel())->logAction('Reorganisation', "Ordre d'affichage de {$count} carte(s) modifié.");
                 }
 
@@ -2649,33 +2616,26 @@ class ItemController extends BaseController
             return $this->response->setJSON(['success' => false, 'error' => 'URL invalide.']);
         }
 
-        $urlParts = parse_url((string) $urlCible);
+        $urlParts = parse_url($urlCible);
         $host = strtolower(rtrim((string) ($urlParts['host'] ?? ''), '.'));
 
-        $cacheKey = 'parsing_sites_config';
-        if (!$sites = cache($cacheKey)) {
-            $sites = (new SiteConfigModel())->where('is_active', 1)->findAll();
-            foreach ($sites as &$site) {
-                $site['ind_page'] = json_decode($site['indicateurs_page_invalide'], true) ?? [];
-                $site['ind_lect'] = json_decode($site['indicateurs_lecteur'], true) ?? [];
-            }
-            cache()->save($cacheKey, $sites, 43200);
-        }
+        $sites = (new SiteConfigModel())->getActiveConfigsCached();
 
         $currentConfig = null;
         foreach ($sites as $config) {
-            $configuredHost = strtolower(parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://' . $config['domain'], PHP_URL_HOST));
+            $configuredHost = strtolower((string) parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://' . $config['domain'], PHP_URL_HOST));
             if ($host === $configuredHost || str_ends_with($host, '.' . $configuredHost)) {
                 $currentConfig = $config;
                 break;
             }
         }
 
-        if (!$currentConfig)
+        if (!$currentConfig) {
             return $this->response->setJSON(['success' => false, 'error' => 'Domaine non supporté.']);
+        }
 
         $matches = [];
-        @preg_match($currentConfig['regex_episode'], (string) $urlCible, $matches);
+        @preg_match($currentConfig['regex_episode'], $urlCible, $matches);
         $episodeExtrait = $matches[1] ?? null;
 
         try {
@@ -2684,7 +2644,7 @@ class ItemController extends BaseController
                 'connect_timeout' => 2,
                 'http_errors' => false,
                 'allow_redirects' => false,
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker'
+                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
             ]);
 
             $response = $client->get($urlCible);
@@ -2725,9 +2685,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Affiche la vue de la corbeille.
-     */
     public function viewDeleted()
     {
         $userId = auth()->id();
@@ -2737,11 +2694,6 @@ class ItemController extends BaseController
         return view('items/deleted_items', ['deletedItems' => $deletedItems]);
     }
 
-    /**
-     * Restaure une carte spécifique.
-     *
-     * @param mixed $id
-     */
     public function restore($id)
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -2756,11 +2708,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de restaurer cette carte.");
     }
 
-    /**
-     * Supprime définitivement une carte.
-     *
-     * @param mixed $id
-     */
     public function permanentDelete($id)
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -2777,9 +2724,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de supprimer définitivement cette carte.");
     }
 
-    /**
-     * Restaure l'intégralité des cartes de la corbeille.
-     */
     public function restoreAll()
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -2796,9 +2740,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Vos cartes ont été restaurées avec succès.');
     }
 
-    /**
-     * Vide intégralement la corbeille.
-     */
     public function emptyTrash()
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -2811,7 +2752,7 @@ class ItemController extends BaseController
 
         $itemsToDelete = $query->findAll();
         if (!empty($itemsToDelete)) {
-            $itemIds = array_map(static fn(Item $item): int => (int) $item->id, $itemsToDelete);
+            $itemIds = array_map(static fn (Item $item): int => (int) $item->id, $itemsToDelete);
             (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
             $this->model->builder()->whereIn('id', $itemIds)->delete();
 
@@ -2821,29 +2762,32 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Vos cartes supprimées ont été vidées définitivement.');
     }
 
-    /**
-     * Interroge TMDB pour calculer les compteurs globaux (épisodes vus au total et total de la série)
-     * et, si demandé, récupérer le nombre d'épisodes de la saison en cours.
-     */
     private function syncGlobalEpisodesWithTMDB(Item $item, bool $updateSeasonTotal = false): array
     {
-        $apiKey = env('TMDB_API_KEY') ?? 'ba55da0439797150ed58c4e524584823';
-        $client = Services::curlrequest([
-            'timeout' => 5,
-            'http_errors' => false,
-        ]);
-
+        $apiKey = trim((string) env('TMDB_API_KEY', ''));
         $episodeGlobal = (int) $item->episode;
         $totalEpisodesGlobal = null;
         $seasonTotalEpisodes = null;
         $currentSaison = (int) $item->saison;
+
+        if ('' === $apiKey) {
+            return [
+                'episode_global' => $episodeGlobal,
+                'total_episodes_global' => null,
+            ];
+        }
+
+        $client = Services::curlrequest([
+            'timeout' => 5,
+            'http_errors' => false,
+        ]);
 
         try {
             $url = 'https://api.themoviedb.org/3/search/multi?query=' . urlencode($item->titre) . "&api_key={$apiKey}&language=fr-FR";
             $response = $client->get($url);
 
             if (200 === $response->getStatusCode()) {
-                $body = json_decode($response->getBody(), true);
+                $body = json_decode((string) $response->getBody(), true);
 
                 if (!empty($body['results'])) {
                     foreach ($body['results'] as $result) {
@@ -2852,11 +2796,10 @@ class ItemController extends BaseController
                             $tvResponse = $client->get($tvUrl);
 
                             if (200 === $tvResponse->getStatusCode()) {
-                                $tvBody = json_decode($tvResponse->getBody(), true);
+                                $tvBody = json_decode((string) $tvResponse->getBody(), true);
                                 $totalEpisodesGlobal = $tvBody['number_of_episodes'] ?? null;
                                 $tmdbTotalSaisons = $tvBody['number_of_seasons'] ?? 1;
 
-                                // Si l'utilisateur est sur une saison supérieure à celle connue par TMDB (Cas des animes fusionnés comme Frieren)
                                 if ($currentSaison > 1 && $currentSaison > $tmdbTotalSaisons && $totalEpisodesGlobal > 0) {
                                     $currentTotalEpisodes = (int) $item->total_episodes;
 
@@ -2899,7 +2842,7 @@ class ItemController extends BaseController
                     }
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Silence
         }
 
@@ -2915,9 +2858,6 @@ class ItemController extends BaseController
         return $result;
     }
 
-    /**
-     * Fallback via Jikan (MyAnimeList) pour récupérer le nombre d'épisodes d'une saison d'anime.
-     */
     private function fetchSeasonEpisodesFromJikan(string $titre, int $saison): ?int
     {
         $client = Services::curlrequest([
@@ -2930,13 +2870,13 @@ class ItemController extends BaseController
             $response = $client->get($jikanUrl);
 
             if (200 === $response->getStatusCode()) {
-                $body = json_decode($response->getBody(), true);
+                $body = json_decode((string) $response->getBody(), true);
                 if (!empty($body['data']) && !empty($body['data'][0]['episodes'])) {
                     return (int) $body['data'][0]['episodes'];
                 }
             }
-        } catch (\Exception $e) {
-            // Silence l'erreur API
+        } catch (\Throwable $e) {
+            // Silence
         }
 
         return null;
@@ -2953,29 +2893,26 @@ class ItemController extends BaseController
             $user->inGroup('admin', 'superadmin');
     }
 
-    /**
-     * Normalize any card URL to its lowercase hostname.
-     */
     private function reportedLinkHost(string $url): ?string
     {
         $url = trim($url);
-        if ($url === '')
+        if ($url === '') {
             return null;
-        if (str_starts_with($url, '//'))
+        }
+        if (str_starts_with($url, '//')) {
             $url = 'https:' . $url;
-        elseif (!preg_match('~^https?://~i', $url))
+        } elseif (!preg_match('~^https?://~i', $url)) {
             $url = 'https://' . $url;
+        }
 
         $host = parse_url($url, PHP_URL_HOST);
-        if (!is_string($host) || $host === '')
+        if (!is_string($host) || $host === '') {
             return null;
+        }
         $host = strtolower(rtrim($host, '.'));
         return (string) preg_replace('/^www\./i', '', $host);
     }
 
-    /**
-     * Check both historical reports and cards already marked dead for this host.
-     */
     private function domainAlreadyReported(string $host): bool
     {
         $db = db_connect();
@@ -2987,8 +2924,9 @@ class ItemController extends BaseController
             ->get()
             ->getResultArray();
         foreach ($logs as $log) {
-            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $host)
+            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $host) {
                 return true;
+            }
         }
 
         $deadItems = $db
@@ -3000,40 +2938,31 @@ class ItemController extends BaseController
             ->get()
             ->getResultArray();
         foreach ($deadItems as $deadItem) {
-            if ($this->reportedLinkHost((string) ($deadItem['lien'] ?? '')) === $host)
+            if ($this->reportedLinkHost((string) ($deadItem['lien'] ?? '')) === $host) {
                 return true;
+            }
         }
 
         return false;
     }
 
-    /**
-     * Whitelisted hosts, with or without the conventional www prefix, cannot be reported.
-     */
     private function isWhitelistedReportHost(string $host): bool
     {
-        $normalize = function (string $domain): ?string {
-            $domain = $this->reportedLinkHost($domain);
-            return $domain === null ? null : (string) preg_replace('/^www\./i', '', $domain);
-        };
-        $normalizedHost = $normalize($host);
-        if ($normalizedHost === null)
+        $normalizedHost = $this->reportedLinkHost($host);
+        if ($normalizedHost === null) {
             return false;
+        }
 
-        $cutoff = time() - (WhitelistModel::PROTECTION_DAYS * 86400);
-        foreach ((new WhitelistModel())->findAll() as $entry) {
-            if ($normalize((string) ($entry['domain'] ?? '')) !== $normalizedHost)
-                continue;
-            $addedAt = strtotime((string) ($entry['created_at'] ?? ''));
-            if ($addedAt !== false && $addedAt >= $cutoff)
+        $cutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
+        $entries = (new WhitelistModel())->where('created_at >=', $cutoff)->findAll();
+        foreach ($entries as $entry) {
+            if ($this->reportedLinkHost((string) ($entry['domain'] ?? '')) === $normalizedHost) {
                 return true;
+            }
         }
         return false;
     }
 
-    /**
-     * Enforce rolling quotas per authenticated account and source IP.
-     */
     private function reportRateLimitMessage(): ?string
     {
         $db = db_connect();
@@ -3055,32 +2984,19 @@ class ItemController extends BaseController
         return null;
     }
 
-    /**
-     * Find active cards whose parsed hostname exactly matches the reported domain.
-     */
     private function activeItemsForReportHost(string $host): array
     {
-        $candidates = db_connect()
-            ->table('item')
-            ->select('id, titre, lien, link_status')
-            ->where('deleted_at', null)
-            ->where('id_division !=', ItemModel::PERSONAL_DIVISION_ID)
-            ->where('lien IS NOT NULL', null, false)
-            ->like('lien', $host)
-            ->get()
-            ->getResult();
+        $candidates = $this->model->getActiveNonPersonalCandidatesByHost($host);
 
         $matches = [];
         foreach ($candidates as $candidate) {
-            if ($this->reportedLinkHost((string) $candidate->lien) === $host)
+            if ($this->reportedLinkHost((string) $candidate->lien) === $host) {
                 $matches[] = $candidate;
+            }
         }
         return $matches;
     }
 
-    /**
-     * Record user reports without making unreliable network checks.
-     */
     public function reportLink()
     {
         if (!auth()->loggedIn()) {
@@ -3201,11 +3117,11 @@ class ItemController extends BaseController
             if ($domainItems === []) {
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
-            foreach ($domainItems as $domainItem) {
-                if (!$this->model->update($domainItem->id, ['link_status' => 'reported'])) {
-                    throw new \RuntimeException('Impossible de mettre à jour le statut des cartes du domaine.');
-                }
-            }
+
+            $domainItemIds = array_map(static fn ($d): int => (int) $d->id, $domainItems);
+            $db->table('item')
+                ->whereIn('id', $domainItemIds)
+                ->update(['link_status' => 'reported', 'updated_at' => date('Y-m-d H:i:s')]);
 
             $now = date('Y-m-d H:i:s');
             $cronLogId = (new CronLogModel())->insert([
@@ -3287,9 +3203,7 @@ class MediaSearchController extends BaseController
             'user_agent' => 'Summury/1.0 CodeIgniter4 Media Search',
         ]);
 
-        // On conserve la clé actuellement utilisée par Summury pour éviter
-        // de casser le fonctionnement si le .env ne contient pas encore TMDB_API_KEY.
-        $this->tmdbApiKey = trim((string) (env('TMDB_API_KEY') ?: 'ba55da0439797150ed58c4e524584823'));
+        $this->tmdbApiKey = trim((string) env('TMDB_API_KEY', ''));
     }
 
     public function search()
@@ -4244,14 +4158,12 @@ class ProfileController extends BaseController
     private const ALLOWED_PALETTES = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
     private const ALLOWED_MODES = ['light', 'dark'];
 
-    /**
-     * Affiche le profil de l'utilisateur connecté avec gestion par onglets (?tab=...).
-     */
     public function index()
     {
         $user = auth()->user();
         $userId = (int) $user->id;
         $itemModel = new ItemModel();
+        $isAjax = $this->request->isAJAX();
 
         $requestedTab = (string) ($this->request->getGet('tab') ?? 'profile');
         $activeTab = in_array($requestedTab, self::ALLOWED_TABS, true) ? $requestedTab : 'profile';
@@ -4264,6 +4176,7 @@ class ProfileController extends BaseController
         }
 
         $data = [
+            'isAjax' => $isAjax,
             'user' => $user,
             'activeTab' => $activeTab,
             'roleLabel' => $roleLabel,
@@ -4350,9 +4263,6 @@ class ProfileController extends BaseController
         return view('profile/index', $data);
     }
 
-    /**
-     * Sauvegarde le thème (palette + mode) de l'utilisateur connecté en base de données.
-     */
     public function updateTheme()
     {
         $user = auth()->user();
@@ -4409,9 +4319,6 @@ class ProfileController extends BaseController
         ]);
     }
 
-    /**
-     * Met à jour l'avatar (ID de la table `avatar`) de l'utilisateur connecté.
-     */
     public function updateAvatar()
     {
         $user = auth()->user();
@@ -4456,17 +4363,15 @@ class ProfileController extends BaseController
             $label = null !== $finalAvatarId ? "avatar #{$finalAvatarId}" : 'initiale par défaut';
             (new AuditLogModel())->logAction('Modification Avatar', "L'utilisateur ID {$userId} a changé son avatar ({$label}).");
         } catch (\Throwable $e) {
-            $dbName = $db->getDatabase();
-            log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id} (DB: {db}): {message}', [
+            log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id}: {message}', [
                 'id'      => $userId,
-                'db'      => $dbName,
                 'message' => $e->getMessage(),
             ]);
 
             if ($isAjax) {
                 return $this->response->setStatusCode(500)->setJSON([
                     'success'    => false,
-                    'message'    => "Erreur SQL (base: {$dbName}) : " . $e->getMessage(),
+                    'message'    => 'Impossible de mettre à jour votre avatar.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
@@ -4492,9 +4397,6 @@ class ProfileController extends BaseController
         return redirect()->to('p')->with('message', $message);
     }
 
-    /**
-     * Exporte la collection de l'utilisateur connecté au format JSON ou CSV.
-     */
     public function exportData(string $format)
     {
         $format = strtolower(trim($format));
@@ -4532,7 +4434,6 @@ class ProfileController extends BaseController
         }
 
         $stream = fopen('php://temp', 'r+');
-        // BOM UTF-8 pour une ouverture propre sous Excel
         fwrite($stream, "\xEF\xBB\xBF");
 
         $headers = [
@@ -4592,9 +4493,6 @@ class ProfileController extends BaseController
             ->setBody((string) $csvContent);
     }
 
-    /**
-     * Traite la mise à jour du mot de passe de l'utilisateur.
-     */
     public function updatePassword()
     {
         $rules = [
@@ -4630,9 +4528,6 @@ class ProfileController extends BaseController
         return redirect()->to('p?tab=security')->with('message', 'Votre mot de passe a été mis à jour avec succès.');
     }
 
-    /**
-     * Traite la mise à jour de l'adresse e-mail de l'utilisateur.
-     */
     public function updateEmail()
     {
         $user = auth()->user();
@@ -4673,10 +4568,6 @@ class ProfileController extends BaseController
         return redirect()->to('p?tab=security')->with('message', 'Votre adresse e-mail a été mise à jour avec succès.');
     }
 
-    /**
-     * Traite la suppression définitive du compte utilisateur (Conformité RGPD)
-     * et conserve les contributions publiques.
-     */
     public function deleteAccount()
     {
         $user = auth()->user();
@@ -4703,37 +4594,29 @@ class ProfileController extends BaseController
 
         $itemModel = new ItemModel();
 
-        // 1. Sauvegarde des contributions : Transfert des cartes publiques (is_public = 1) au Super Admin (ID = 1)
         $itemModel->builder()
             ->where('id_user', $userId)
             ->where('is_public', 1)
             ->update(['id_user' => 1]);
 
-        // 2. Suppression forte des cartes restantes (privées ou en attente d'approbation)
         $itemModel->builder()
             ->where('id_user', $userId)
             ->delete();
 
-        // 3. Suppression des propositions de modifications (brouillons) en attente
         $revisionModel = new ItemRevisionModel();
         $revisionModel->where('id_user', $userId)->delete();
 
         $audit = new AuditLogModel();
         $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
 
-        // 4. Suppression de l'utilisateur
         $users = auth()->getProvider();
         $users->delete($userId, true);
 
-        // 5. Déconnexion
         auth()->logout();
 
         return redirect()->to('/')->with('message', 'Votre compte a été définitivement supprimé. Vos cartes publiques ont été conservées et anonymisées.');
     }
 
-    /**
-     * Formate la date d'inscription en français (ex: "septembre 2026").
-     */
     private function formatMemberSince(mixed $createdAt): string
     {
         if (empty($createdAt)) {
@@ -5088,21 +4971,31 @@ namespace App\Libraries;
 
 final class AvatarCatalog
 {
+    private const CACHE_KEY = 'avatar_catalog_all';
+    private const CACHE_TTL = 43200; // 12 heures
+
     /**
-     * Cache en mémoire pour éviter de requêter la table plusieurs fois par page.
+     * Cache en mémoire pour la durée de la requête HTTP courante.
      *
      * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>|null
      */
     private static ?array $cache = null;
 
     /**
-     * Récupère tous les avatars depuis la table `avatar`, indexés par ID.
+     * Récupère tous les avatars depuis le cache ou la table `avatar`, indexés par ID.
      *
      * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>
      */
     public static function getAll(): array
     {
         if (null !== self::$cache) {
+            return self::$cache;
+        }
+
+        $cached = cache(self::CACHE_KEY);
+        if (is_array($cached)) {
+            self::$cache = $cached;
+
             return self::$cache;
         }
 
@@ -5135,6 +5028,8 @@ final class AvatarCatalog
                     'categorie' => '' !== $categorie ? $categorie : 'Autres',
                 ];
             }
+
+            cache()->save(self::CACHE_KEY, $map, self::CACHE_TTL);
         } catch (\Throwable $e) {
             log_message('error', '[AvatarCatalog] Erreur lecture table avatar : ' . $e->getMessage());
         }
@@ -5142,6 +5037,15 @@ final class AvatarCatalog
         self::$cache = $map;
 
         return self::$cache;
+    }
+
+    /**
+     * Invalide le cache mémoire et le cache persistant (après import ou suppression).
+     */
+    public static function clearCache(): void
+    {
+        self::$cache = null;
+        cache()->delete(self::CACHE_KEY);
     }
 
     /**
@@ -5419,6 +5323,7 @@ use CodeIgniter\Model;
 class ItemModel extends Model
 {
     public const PERSONAL_DIVISION_ID = 12;
+    private const CACHE_TTL = 43200; // 12 heures
 
     protected $table = 'item';
     protected $primaryKey = 'id';
@@ -5447,7 +5352,6 @@ class ItemModel extends Model
         'total_episodes_global',
     ];
 
-    // Active la corbeille au lieu de la suppression définitive.
     protected $useSoftDeletes = true;
 
     protected $useTimestamps = true;
@@ -5475,8 +5379,6 @@ class ItemModel extends Model
             ->where('i.deleted_at IS NULL')
         ;
 
-        // Cartes publiques pour les visiteurs,
-        // cartes personnelles + publiques pour le propriétaire.
         if (null === $userId) {
             $builder->where('i.is_public', 1)
                 ->where('i.id_division !=', self::PERSONAL_DIVISION_ID);
@@ -5559,29 +5461,47 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les divisions.
+     * Récupère toutes les divisions (avec cache).
      */
-    public function getDivisions()
+    public function getDivisions(): array
     {
-        return $this->db
+        $cached = cache('item_divisions_all');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $rows = $this->db
             ->table('division')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray()
         ;
+
+        cache()->save('item_divisions_all', $rows, self::CACHE_TTL);
+
+        return $rows;
     }
 
     /**
-     * Récupère tous les onglets.
+     * Récupère tous les onglets (avec cache).
      */
-    public function getHeaders()
+    public function getHeaders(): array
     {
-        return $this->db
+        $cached = cache('item_headers_all');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $rows = $this->db
             ->table('header')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray()
         ;
+
+        cache()->save('item_headers_all', $rows, self::CACHE_TTL);
+
+        return $rows;
     }
 
     /**
@@ -5624,8 +5544,7 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les statistiques nécessaires au profil
-     * avec UNE SEULE requête SQL.
+     * Récupère toutes les statistiques nécessaires au profil avec UNE SEULE requête SQL.
      */
     public function getUserProfileStats(int $userId): array
     {
@@ -5648,38 +5567,12 @@ class ItemModel extends Model
         $row = $this->db
             ->table($this->table)
             ->select('COUNT(*) AS total_items', false)
-
-            ->select(
-                'SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END) AS public_items',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "À voir" THEN 1 ELSE 0 END) AS status_a_voir',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "En cours" THEN 1 ELSE 0 END) AS status_en_cours',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "En pause" THEN 1 ELSE 0 END) AS status_en_pause',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "Terminé" THEN 1 ELSE 0 END) AS status_termine',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "Aucun" THEN 1 ELSE 0 END) AS status_aucun',
-                false
-            )
-
-            // Épisodes restants : EN COURS
+            ->select('SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END) AS public_items', false)
+            ->select('SUM(CASE WHEN status = "À voir" THEN 1 ELSE 0 END) AS status_a_voir', false)
+            ->select('SUM(CASE WHEN status = "En cours" THEN 1 ELSE 0 END) AS status_en_cours', false)
+            ->select('SUM(CASE WHEN status = "En pause" THEN 1 ELSE 0 END) AS status_en_pause', false)
+            ->select('SUM(CASE WHEN status = "Terminé" THEN 1 ELSE 0 END) AS status_termine', false)
+            ->select('SUM(CASE WHEN status = "Aucun" THEN 1 ELSE 0 END) AS status_aucun', false)
             ->select(
                 "SUM(
                     CASE
@@ -5695,8 +5588,6 @@ class ItemModel extends Model
                 ) AS total_episodes_en_cours",
                 false
             )
-
-            // Saisons restantes : EN COURS
             ->select(
                 "SUM(
                     CASE
@@ -5707,8 +5598,6 @@ class ItemModel extends Model
                 ) AS total_series_en_cours",
                 false
             )
-
-            // Épisodes restants : EN PAUSE
             ->select(
                 "SUM(
                     CASE
@@ -5724,8 +5613,6 @@ class ItemModel extends Model
                 ) AS total_episodes_en_pause",
                 false
             )
-
-            // Saisons restantes : EN PAUSE
             ->select(
                 "SUM(
                     CASE
@@ -5736,7 +5623,6 @@ class ItemModel extends Model
                 ) AS total_series_en_pause",
                 false
             )
-
             ->where('id_user', $userId)
             ->where('deleted_at IS NULL', null, false)
             ->get()
@@ -5763,11 +5649,7 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les séries en cours et en pause
-     * avec UNE SEULE requête SQL.
-     *
-     * Le découpage En cours / En pause est ensuite effectué
-     * en PHP afin d'éviter deux requêtes identiques.
+     * Récupère toutes les séries en cours et en pause avec UNE SEULE requête SQL.
      */
     public function getUserProfileSeries(int $userId): array
     {
@@ -5798,21 +5680,13 @@ class ItemModel extends Model
         ];
 
         foreach ($rows as $row) {
-            // Calcul identique à l'ancien fonctionnement.
             $row->vu_global = null !== $row->episode_global
                 ? max(0, (int) $row->episode_global - 1)
                 : null;
 
-            if (
-                null !== $row->total_episodes_global
-                || null !== $row->total_episodes
-            ) {
-                $totalEpisodes = $row->total_episodes_global
-                    ?? $row->total_episodes;
-
-                $episodeActuel = $row->episode_global
-                    ?? $row->episode
-                    ?? 1;
+            if (null !== $row->total_episodes_global || null !== $row->total_episodes) {
+                $totalEpisodes = $row->total_episodes_global ?? $row->total_episodes;
+                $episodeActuel = $row->episode_global ?? $row->episode ?? 1;
 
                 $row->reste_global = max(
                     0,
@@ -5822,10 +5696,7 @@ class ItemModel extends Model
                 $row->reste_global = null;
             }
 
-            if (
-                null !== $row->total_saisons
-                && null !== $row->saison
-            ) {
+            if (null !== $row->total_saisons && null !== $row->saison) {
                 $row->reste_s = max(
                     0,
                     (int) $row->total_saisons - (int) $row->saison + 1
@@ -5948,6 +5819,9 @@ use CodeIgniter\Model;
  */
 class SiteConfigModel extends Model
 {
+    public const CACHE_KEY = 'parsing_sites_config';
+    private const CACHE_TTL = 43200; // 12 heures
+
     protected $table = 'sites_config';
     protected $primaryKey = 'id';
     protected $returnType = 'array';
@@ -5959,6 +5833,43 @@ class SiteConfigModel extends Model
         'is_active',
     ];
     protected $useTimestamps = false;
+
+    /**
+     * Retourne les configurations actives avec leurs indicateurs JSON décodés (mis en cache).
+     */
+    public function getActiveConfigsCached(): array
+    {
+        $sites = cache(self::CACHE_KEY);
+        if (is_array($sites)) {
+            return $sites;
+        }
+
+        $sites = $this->where('is_active', 1)->findAll();
+        foreach ($sites as &$site) {
+            $site['ind_page'] = json_decode((string) $site['indicateurs_page_invalide'], true) ?? [];
+            $site['ind_lect'] = json_decode((string) $site['indicateurs_lecteur'], true) ?? [];
+        }
+        unset($site);
+
+        cache()->save(self::CACHE_KEY, $sites, self::CACHE_TTL);
+
+        return $sites;
+    }
+
+    /**
+     * Retourne uniquement la liste des domaines actifs depuis le cache.
+     *
+     * @return list<string>
+     */
+    public function getActiveDomainsCached(): array
+    {
+        return array_values(array_column($this->getActiveConfigsCached(), 'domain'));
+    }
+
+    public function clearCache(): void
+    {
+        cache()->delete(self::CACHE_KEY);
+    }
 }
 ```
 
@@ -6340,11 +6251,11 @@ class WhitelistModel extends Model
     </div>
 
     <?php if (session()->has('message')) { ?>
-    <div class="alert alert-success" style="margin-bottom: 20px;"><?php echo session('message'); ?></div>
+    <div class="alert alert-success" style="margin-bottom: 20px;"><?php echo esc(session('message')); ?></div>
     <?php } ?>
 
     <?php if (session()->has('error')) { ?>
-    <div class="alert alert-danger" style="margin-bottom: 20px;"><?php echo session('error'); ?></div>
+    <div class="alert alert-danger" style="margin-bottom: 20px;"><?php echo esc(session('error')); ?></div>
     <?php } ?>
 
     <div
@@ -6369,7 +6280,7 @@ class WhitelistModel extends Model
             <input type="text" name="new_domain" placeholder="Nouveau domaine (ex: https://site.fr)" required
                 style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-main);">
             <button type="submit" class="btn"
-                style="background: var(--success); color: #fff; border: none; padding: 10px 15px; border-radius: var(--radius-md); cursor: pointer; font-weight: bold;"
+                style="background: var(--primary); color: #fff; border: none; padding: 10px 15px; border-radius: var(--radius-md); cursor: pointer; font-weight: bold;"
                 onclick="return confirm('⚠️ Attention : Cette action va chercher TOUTES les cartes contenant l\'ancien domaine et les modifier. Êtes-vous sûr ?')">
                 Mettre à jour les liens
             </button>
@@ -6397,16 +6308,18 @@ class WhitelistModel extends Model
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/approve'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action"
-                                    style="background: var(--danger); color: #fff;">Confirmer mort</button>
+                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;">Confirmer
+                                    mort</button>
                             </form>
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/reject'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action"
-                                    style="background: var(--success); color: #fff;">Rejeter / fonctionnel</button>
+                                    style="background: var(--success); color: #fff; border: none; cursor: pointer; font-family: inherit;">Rejeter
+                                    / fonctionnel</button>
                             </form>
                             <a href="<?php echo esc($report['url_testee'], 'attr'); ?>" target="_blank"
                                 rel="noopener noreferrer" class="btn-action"
@@ -6430,7 +6343,6 @@ class WhitelistModel extends Model
     </div>
     <?php
 } else {
-    // REGROUPEMENT PAR DOMAINE POUR ÉLIMINER LES DOUBLONS
     $grouped = [];
     foreach ($deadItems as $item) {
         $url = $item['url_testee'];
@@ -6465,10 +6377,15 @@ class WhitelistModel extends Model
                     </td>
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <a href="<?php echo base_url('a/fnd?url=' . urlencode($url)); ?>" class="btn-action"
-                                style="background-color: var(--warning); color: #fff;"
-                                onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
-                                Négatif</a>
+                            <form action="<?php echo base_url('a/fnd'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="url" value="<?php echo esc($url, 'attr'); ?>">
+                                <button type="submit" class="btn-action"
+                                    style="background-color: var(--warning); color: #fff; border: none; cursor: pointer; font-family: inherit;"
+                                    onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
+                                    Négatif</button>
+                            </form>
                             <a href="<?php echo esc($url, 'attr'); ?>" target="_blank" rel="noopener noreferrer"
                                 class="btn-action" style="background: var(--text-muted); color: #fff;">Tester le
                                 lien</a>
@@ -6518,9 +6435,10 @@ class WhitelistModel extends Model
                     <td style="padding: 12px;">
                         <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
                             <form action="<?php echo base_url('a/d/valid/' . $validDomain['id'] . '/dead'); ?>"
-                                method="post">
+                                method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action" style="background: var(--danger); color: #fff;"
+                                <button type="submit" class="btn-action"
+                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;"
                                     onclick="return confirm('Retirer ce domaine des liens valides et déclarer toutes ses cartes actives comme mortes ?');">
                                     Déclarer mort
                                 </button>
@@ -6546,8 +6464,7 @@ class WhitelistModel extends Model
 <?php echo $this->section('content'); ?>
 
 <div class="actions-container">
-    <a href="<?php echo base_url('/'); ?>"
-        onclick="return retourAuxCartes(event, this.href);"
+    <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
@@ -6556,10 +6473,10 @@ class WhitelistModel extends Model
     <p>Gérez les nouvelles publications et les propositions de modifications en attente.</p>
 
     <?php if (session()->has('message')) { ?>
-    <div class="alert alert-success"><?php echo session('message'); ?></div>
+    <div class="alert alert-success"><?php echo esc(session('message')); ?></div>
     <?php } ?>
     <?php if (session()->has('error')) { ?>
-    <div class="alert alert-danger"><?php echo session('error'); ?></div>
+    <div class="alert alert-danger"><?php echo esc(session('error')); ?></div>
     <?php } ?>
 
     <?php if (empty($pendingItems) && empty($pendingRevisions)) { ?>
@@ -6587,11 +6504,20 @@ class WhitelistModel extends Model
                     <td><?php echo esc($item->description); ?></td>
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('m/'.$item->id); ?>" class="btn-action btn-edit">Examiner</a>
-                            <a href="<?php echo base_url('a/i/'.$item->id); ?>" class="btn-action"
-                                style="background:var(--success); color:#fff;">Valider</a>
-                            <a href="<?php echo base_url('a/i/'.$item->id.'/x'); ?>" class="btn-action btn-ban"
-                                onclick="return confirm('Refuser cette carte ? Elle redeviendra privée.')">Refuser</a>
+                            <a href="<?php echo base_url('m/' . $item->id); ?>" class="btn-action btn-edit">Examiner</a>
+                            <form action="<?php echo base_url('a/i/' . $item->id); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action"
+                                    style="background:var(--success); color:#fff; border:none; cursor:pointer; font-family:inherit;">Valider</button>
+                            </form>
+                            <form action="<?php echo base_url('a/i/' . $item->id . '/x'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action btn-ban"
+                                    style="border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Refuser cette carte ? Elle redeviendra privée.')">Refuser</button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -6623,7 +6549,6 @@ class WhitelistModel extends Model
                             <?php echo esc($revision['original_item_id']); ?></small>
                     </td>
 
-                    <!-- Affichage comparatif (Diff) des modifications -->
                     <td>
                         <?php if (!empty($revision['changes'])) { ?>
                         <ul style="list-style: none; padding: 0; margin: 0;">
@@ -6690,11 +6615,20 @@ class WhitelistModel extends Model
 
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('a/v/'.$revision['id']); ?>" class="btn-action"
-                                style="background:var(--success); color:#fff;"
-                                onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</a>
-                            <a href="<?php echo base_url('a/v/'.$revision['id'].'/x'); ?>" class="btn-action btn-ban"
-                                onclick="return confirm('Refuser cette modification ? Elle sera rejetée sans impacter la carte publique.')">Refuser</a>
+                            <form action="<?php echo base_url('a/v/' . $revision['id']); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action"
+                                    style="background:var(--success); color:#fff; border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</button>
+                            </form>
+                            <form action="<?php echo base_url('a/v/' . $revision['id'] . '/x'); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action btn-ban"
+                                    style="border:none; cursor:pointer; font-family:inherit;"
+                                    onclick="return confirm('Refuser cette modification ? Elle sera rejetée sans impacter la carte publique.')">Refuser</button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -6834,10 +6768,15 @@ class WhitelistModel extends Model
                     </td>
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('a/sc/'.$config['id']); ?>"
+                            <a href="<?php echo base_url('a/sc/' . $config['id']); ?>"
                                 class="btn-action btn-edit">Modifier</a>
-                            <a href="<?php echo base_url('a/sc/delete/'.$config['id']); ?>" class="btn-action btn-ban"
-                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette configuration ?');">Supprimer</a>
+                            <form action="<?php echo base_url('a/sc/delete/' . $config['id']); ?>" method="post"
+                                style="display: inline; margin: 0;">
+                                <?php echo csrf_field(); ?>
+                                <button type="submit" class="btn-action btn-ban"
+                                    style="border: none; cursor: pointer; font-family: inherit;"
+                                    onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette configuration ?');">Supprimer</button>
+                            </form>
                         </div>
                     </td>
                 </tr>
@@ -7187,14 +7126,24 @@ class WhitelistModel extends Model
                         <td style="color: var(--text-muted);"><?php echo esc($user->email); ?></td>
                         <td>
                             <div class="action-links">
-                                <a href="<?php echo base_url('a/u/'.$user->id); ?>"
+                                <a href="<?php echo base_url('a/u/' . $user->id); ?>"
                                     class="btn-action btn-edit">Modifier</a>
                                 <?php if ($user->isBanned()) { ?>
-                                <a href="<?php echo base_url('a/u/'.$user->id.'/b'); ?>" class="btn-action btn-unban"
-                                    onclick="return confirm('Réhabiliter cet utilisateur ?')">Débannir</a>
+                                <form action="<?php echo base_url('a/u/' . $user->id . '/b'); ?>" method="post"
+                                    style="display: inline; margin: 0;">
+                                    <?php echo csrf_field(); ?>
+                                    <button type="submit" class="btn-action btn-unban"
+                                        style="cursor: pointer; font-family: inherit;"
+                                        onclick="return confirm('Réhabiliter cet utilisateur ?')">Débannir</button>
+                                </form>
                                 <?php } else { ?>
-                                <a href="<?php echo base_url('a/u/'.$user->id.'/x'); ?>" class="btn-action btn-ban"
-                                    onclick="return confirm('Suspendre ce compte ?')">Bannir</a>
+                                <form action="<?php echo base_url('a/u/' . $user->id . '/x'); ?>" method="post"
+                                    style="display: inline; margin: 0;">
+                                    <?php echo csrf_field(); ?>
+                                    <button type="submit" class="btn-action btn-ban"
+                                        style="cursor: pointer; font-family: inherit;"
+                                        onclick="return confirm('Suspendre ce compte ?')">Bannir</button>
+                                </form>
                                 <?php } ?>
                             </div>
                         </td>
@@ -7508,8 +7457,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
 ## app/Views/home.php
 ```php
+<?php if (empty($isAjax)) { ?>
 <?php echo $this->extend('layout'); ?>
 <?php echo $this->section('content'); ?>
+<?php } ?>
 
 <?php if (!auth()->loggedIn()) { ?>
 <!-- VUE VISITEURS : Présentation et invitation à créer un compte -->
@@ -7922,9 +7873,14 @@ document.addEventListener("DOMContentLoaded", function() {
 
                                         <a href="<?php echo base_url('m/' . $item->id); ?>"
                                             class="btn-icon btn-edit-sm">Modifier</a>
-                                        <a href="<?php echo base_url('d/' . $item->id); ?>"
-                                            onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
-                                            class="btn-icon btn-delete-sm">Supprimer</a>
+                                        <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
+                                            style="display: inline; margin: 0;">
+                                            <?php echo csrf_field(); ?>
+                                            <button type="submit"
+                                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
+                                                class="btn-icon btn-delete-sm"
+                                                style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Supprimer</button>
+                                        </form>
                                     </div>
                                     <?php } else { ?>
                                     <div style="padding-bottom: 1.5rem;"></div>
@@ -7953,5 +7909,7 @@ window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?
 sessionStorage.setItem('last_cards_url', window.location.href);
 </script>
 
+<?php if (empty($isAjax)) { ?>
 <?php echo $this->endSection(); ?>
+<?php } ?>
 ```
