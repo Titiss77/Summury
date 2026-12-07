@@ -27,7 +27,6 @@ body {
     -webkit-font-smoothing: antialiased;
     transition: background-color var(--transition-smooth),
         color var(--transition-smooth);
-    user-select: none;
 }
 
 a {
@@ -875,6 +874,7 @@ textarea.form-control {
     color: var(--text-main);
     border-bottom: 1px solid var(--border-color);
     vertical-align: middle;
+    font-size: 0.9rem;
 }
 
 .admin-table tbody tr:hover {

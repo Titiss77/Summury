@@ -3222,7 +3222,7 @@ class ItemController extends BaseController
 
             $auditId = (new AuditLogModel())->logAction(
                 'Signalement Utilisateur',
-                'L’utilisateur ' . auth()->user()->username . " a signalé manuellement le domaine {$host} comme mort (carte ID {$itemId})."
+                auth()->user()->username . " a signalé {$host} comme mort (carte ID {$itemId})."
             );
             if (!$auditId || !$db->transStatus()) {
                 throw new \RuntimeException('Impossible d’enregistrer le journal d’audit.');
