@@ -21,8 +21,8 @@ class ItemController extends BaseController
     private const IP_REPORT_LIMIT_PER_HOUR = 7;
     private const IP_REPORT_LIMIT_PER_DAY = 49;
 
-    private $model;
-    private $statutModel;
+    private ItemModel $model;
+    private StatutModel $statutModel;
 
     public function __construct()
     {
@@ -34,8 +34,6 @@ class ItemController extends BaseController
      * Affiche le formulaire d'ajout ou de modification d'une carte.
      *
      * @param null|mixed $id
-     *
-     * @var null|Item
      */
     public function form($id = null)
     {
@@ -115,7 +113,6 @@ class ItemController extends BaseController
                 $data['is_public'] = 0;
             }
 
-            // Formatage des données optionnelles
             $releaseDate = $this->request->getPost('date_sortie');
             $data['date_sortie'] = empty($releaseDate) ? null : str_replace('T', ' ', (string) $releaseDate) . ':00';
 
@@ -133,7 +130,6 @@ class ItemController extends BaseController
                 $data['sous_categorie'] = empty($sousCatSelect) ? null : trim((string) $sousCatSelect);
             }
 
-            // FORCER LE STATUT SELON LA VISIBILITÉ
             if ($data['is_public'] == 1) {
                 $data['status'] = 'Public';
             } elseif ($data['is_public'] == 0) {
@@ -155,7 +151,6 @@ class ItemController extends BaseController
             $backUrl = $this->request->getPost('redirect_url') ?: site_url('/');
             $separator = (str_contains($backUrl, '?')) ? '&' : '?';
 
-            // MISE À JOUR D'UNE CARTE EXISTANTE
             if ($id) {
                 $canEdit = $existing && ((int) $existing->id_user === (int) auth()->id() || $isAdmin);
 
@@ -164,7 +159,6 @@ class ItemController extends BaseController
                     return redirect()->back()->with('error', "Vous n'avez pas les droits pour modifier cette carte.");
                 }
 
-                // Gère la proposition de brouillon si un utilisateur standard modifie une carte déjà publique
                 if (1 == $existing->is_public && 0 != $data['is_public'] && !$isSuperAdmin) {
                     $revisionModel = new ItemRevisionModel();
                     $existingRevision = $revisionModel->where('original_item_id', $id)->where('revision_status', 'pending')->first();
@@ -226,7 +220,6 @@ class ItemController extends BaseController
                     $audit->logAction('Nettoyage Draft', "Passage en privée de la carte ID {$id} : Suppression automatique des drafts en attente.");
                 }
             } else {
-                // CRÉATION D'UNE NOUVELLE CARTE
                 $maxPosition = $this->model->where('id_division', $data['id_division'])->where('id_user', $data['id_user'])->selectMax('position')->get()->getRow()->position;
                 $data['position'] = (null !== $maxPosition) ? ((int) $maxPosition + 1) : 0;
 
@@ -284,8 +277,7 @@ class ItemController extends BaseController
     }
 
     /**
-     * Incrémente rapidement l'épisode depuis le dashboard et récupère le total d'épisodes
-     * de la nouvelle saison via TMDB (avec fallback Jikan pour les animes).
+     * Incrémente rapidement l'épisode depuis le dashboard.
      *
      * @param mixed $id
      */
@@ -312,7 +304,6 @@ class ItemController extends BaseController
             $newTotalEpisodes = $totalEpisodes > 0 ? $totalEpisodes : null;
             $updateData = [];
 
-            // Détection automatique du passage à la saison suivante ou de la fin
             if ($totalEpisodes > 0 && $newEpisode > $totalEpisodes) {
                 if ($totalSaisons > 0 && $newSaison >= $totalSaisons) {
                     $updateData['status'] = 'Terminé';
@@ -334,7 +325,6 @@ class ItemController extends BaseController
                 $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode}";
             }
 
-            // Passage automatique de "À voir" à "En cours" dès le premier +1 (sauf si déjà passé en Terminé)
             if ('À voir' === $item->status && empty($updateData['status'])) {
                 $updateData['status'] = 'En cours';
             }
@@ -400,7 +390,6 @@ class ItemController extends BaseController
     public function checkToGlobal()
     {
         $revisionModel = new ItemRevisionModel();
-        $siteConfigModel = new SiteConfigModel();
         $pendingRevisionIds = [];
 
         if (auth()->loggedIn()) {
@@ -410,9 +399,7 @@ class ItemController extends BaseController
             );
         }
 
-        $supportedDomains = $siteConfigModel
-            ->where('is_active', 1)
-            ->findColumn('domain') ?? [];
+        $supportedDomains = (new SiteConfigModel())->getActiveDomainsCached();
 
         return view('items/global_items', [
             'items' => $this->model->checkToGlobal(),
@@ -441,7 +428,7 @@ class ItemController extends BaseController
     }
 
     /**
-     * Met à jour l'ordre d'affichage des cartes via un appel AJAX.
+     * Met à jour l'ordre d'affichage des cartes via un appel AJAX (en 2 requêtes SQL max).
      */
     public function updateOrder()
     {
@@ -452,19 +439,42 @@ class ItemController extends BaseController
                     return $this->response->setJSON(['success' => false, 'error' => 'Session expirée.']);
                 }
 
-                $userId = auth()->id();
+                $userId = (int) auth()->id();
                 $isSuperAdmin = auth()->user()->inGroup('superadmin');
 
-                $count = 0;
-                foreach ($json->order as $index => $itemId) {
-                    $item = $this->model->find($itemId);
-                    if ($item && ((int) $item->id_user === (int) $userId || $isSuperAdmin)) {
-                        $this->model->update($itemId, ['position' => $index]);
-                        ++$count;
+                $orderedIds = array_values(array_unique(array_filter(
+                    array_map('intval', $json->order),
+                    static fn (int $id): bool => $id > 0
+                )));
+
+                if ($orderedIds === []) {
+                    return $this->response->setJSON(['success' => true, 'message' => 'Aucun changement.', 'csrf_token' => csrf_hash()]);
+                }
+
+                $builder = $this->model->builder()
+                    ->select('id')
+                    ->whereIn('id', $orderedIds)
+                    ->where('deleted_at', null);
+
+                if (!$isSuperAdmin) {
+                    $builder->where('id_user', $userId);
+                }
+
+                $allowedIds = array_flip(array_map('intval', array_column($builder->get()->getResultArray(), 'id')));
+
+                $batchData = [];
+                foreach ($orderedIds as $index => $itemId) {
+                    if (isset($allowedIds[$itemId])) {
+                        $batchData[] = [
+                            'id' => $itemId,
+                            'position' => $index,
+                        ];
                     }
                 }
 
+                $count = count($batchData);
                 if ($count > 0) {
+                    $this->model->builder()->updateBatch($batchData, 'id');
                     (new AuditLogModel())->logAction('Reorganisation', "Ordre d'affichage de {$count} carte(s) modifié.");
                 }
 
@@ -484,33 +494,26 @@ class ItemController extends BaseController
             return $this->response->setJSON(['success' => false, 'error' => 'URL invalide.']);
         }
 
-        $urlParts = parse_url((string) $urlCible);
+        $urlParts = parse_url($urlCible);
         $host = strtolower(rtrim((string) ($urlParts['host'] ?? ''), '.'));
 
-        $cacheKey = 'parsing_sites_config';
-        if (!$sites = cache($cacheKey)) {
-            $sites = (new SiteConfigModel())->where('is_active', 1)->findAll();
-            foreach ($sites as &$site) {
-                $site['ind_page'] = json_decode($site['indicateurs_page_invalide'], true) ?? [];
-                $site['ind_lect'] = json_decode($site['indicateurs_lecteur'], true) ?? [];
-            }
-            cache()->save($cacheKey, $sites, 43200);
-        }
+        $sites = (new SiteConfigModel())->getActiveConfigsCached();
 
         $currentConfig = null;
         foreach ($sites as $config) {
-            $configuredHost = strtolower(parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://' . $config['domain'], PHP_URL_HOST));
+            $configuredHost = strtolower((string) parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://' . $config['domain'], PHP_URL_HOST));
             if ($host === $configuredHost || str_ends_with($host, '.' . $configuredHost)) {
                 $currentConfig = $config;
                 break;
             }
         }
 
-        if (!$currentConfig)
+        if (!$currentConfig) {
             return $this->response->setJSON(['success' => false, 'error' => 'Domaine non supporté.']);
+        }
 
         $matches = [];
-        @preg_match($currentConfig['regex_episode'], (string) $urlCible, $matches);
+        @preg_match($currentConfig['regex_episode'], $urlCible, $matches);
         $episodeExtrait = $matches[1] ?? null;
 
         try {
@@ -519,7 +522,7 @@ class ItemController extends BaseController
                 'connect_timeout' => 2,
                 'http_errors' => false,
                 'allow_redirects' => false,
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker'
+                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
             ]);
 
             $response = $client->get($urlCible);
@@ -560,9 +563,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Affiche la vue de la corbeille.
-     */
     public function viewDeleted()
     {
         $userId = auth()->id();
@@ -572,11 +572,6 @@ class ItemController extends BaseController
         return view('items/deleted_items', ['deletedItems' => $deletedItems]);
     }
 
-    /**
-     * Restaure une carte spécifique.
-     *
-     * @param mixed $id
-     */
     public function restore($id)
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -591,11 +586,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de restaurer cette carte.");
     }
 
-    /**
-     * Supprime définitivement une carte.
-     *
-     * @param mixed $id
-     */
     public function permanentDelete($id)
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -612,9 +602,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de supprimer définitivement cette carte.");
     }
 
-    /**
-     * Restaure l'intégralité des cartes de la corbeille.
-     */
     public function restoreAll()
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -631,9 +618,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Vos cartes ont été restaurées avec succès.');
     }
 
-    /**
-     * Vide intégralement la corbeille.
-     */
     public function emptyTrash()
     {
         $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -646,7 +630,7 @@ class ItemController extends BaseController
 
         $itemsToDelete = $query->findAll();
         if (!empty($itemsToDelete)) {
-            $itemIds = array_map(static fn(Item $item): int => (int) $item->id, $itemsToDelete);
+            $itemIds = array_map(static fn (Item $item): int => (int) $item->id, $itemsToDelete);
             (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
             $this->model->builder()->whereIn('id', $itemIds)->delete();
 
@@ -656,29 +640,32 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Vos cartes supprimées ont été vidées définitivement.');
     }
 
-    /**
-     * Interroge TMDB pour calculer les compteurs globaux (épisodes vus au total et total de la série)
-     * et, si demandé, récupérer le nombre d'épisodes de la saison en cours.
-     */
     private function syncGlobalEpisodesWithTMDB(Item $item, bool $updateSeasonTotal = false): array
     {
-        $apiKey = env('TMDB_API_KEY') ?? 'ba55da0439797150ed58c4e524584823';
-        $client = Services::curlrequest([
-            'timeout' => 5,
-            'http_errors' => false,
-        ]);
-
+        $apiKey = trim((string) env('TMDB_API_KEY', ''));
         $episodeGlobal = (int) $item->episode;
         $totalEpisodesGlobal = null;
         $seasonTotalEpisodes = null;
         $currentSaison = (int) $item->saison;
+
+        if ('' === $apiKey) {
+            return [
+                'episode_global' => $episodeGlobal,
+                'total_episodes_global' => null,
+            ];
+        }
+
+        $client = Services::curlrequest([
+            'timeout' => 5,
+            'http_errors' => false,
+        ]);
 
         try {
             $url = 'https://api.themoviedb.org/3/search/multi?query=' . urlencode($item->titre) . "&api_key={$apiKey}&language=fr-FR";
             $response = $client->get($url);
 
             if (200 === $response->getStatusCode()) {
-                $body = json_decode($response->getBody(), true);
+                $body = json_decode((string) $response->getBody(), true);
 
                 if (!empty($body['results'])) {
                     foreach ($body['results'] as $result) {
@@ -687,11 +674,10 @@ class ItemController extends BaseController
                             $tvResponse = $client->get($tvUrl);
 
                             if (200 === $tvResponse->getStatusCode()) {
-                                $tvBody = json_decode($tvResponse->getBody(), true);
+                                $tvBody = json_decode((string) $tvResponse->getBody(), true);
                                 $totalEpisodesGlobal = $tvBody['number_of_episodes'] ?? null;
                                 $tmdbTotalSaisons = $tvBody['number_of_seasons'] ?? 1;
 
-                                // Si l'utilisateur est sur une saison supérieure à celle connue par TMDB (Cas des animes fusionnés comme Frieren)
                                 if ($currentSaison > 1 && $currentSaison > $tmdbTotalSaisons && $totalEpisodesGlobal > 0) {
                                     $currentTotalEpisodes = (int) $item->total_episodes;
 
@@ -734,7 +720,7 @@ class ItemController extends BaseController
                     }
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Silence
         }
 
@@ -750,9 +736,6 @@ class ItemController extends BaseController
         return $result;
     }
 
-    /**
-     * Fallback via Jikan (MyAnimeList) pour récupérer le nombre d'épisodes d'une saison d'anime.
-     */
     private function fetchSeasonEpisodesFromJikan(string $titre, int $saison): ?int
     {
         $client = Services::curlrequest([
@@ -765,13 +748,13 @@ class ItemController extends BaseController
             $response = $client->get($jikanUrl);
 
             if (200 === $response->getStatusCode()) {
-                $body = json_decode($response->getBody(), true);
+                $body = json_decode((string) $response->getBody(), true);
                 if (!empty($body['data']) && !empty($body['data'][0]['episodes'])) {
                     return (int) $body['data'][0]['episodes'];
                 }
             }
-        } catch (\Exception $e) {
-            // Silence l'erreur API
+        } catch (\Throwable $e) {
+            // Silence
         }
 
         return null;
@@ -788,29 +771,26 @@ class ItemController extends BaseController
             $user->inGroup('admin', 'superadmin');
     }
 
-    /**
-     * Normalize any card URL to its lowercase hostname.
-     */
     private function reportedLinkHost(string $url): ?string
     {
         $url = trim($url);
-        if ($url === '')
+        if ($url === '') {
             return null;
-        if (str_starts_with($url, '//'))
+        }
+        if (str_starts_with($url, '//')) {
             $url = 'https:' . $url;
-        elseif (!preg_match('~^https?://~i', $url))
+        } elseif (!preg_match('~^https?://~i', $url)) {
             $url = 'https://' . $url;
+        }
 
         $host = parse_url($url, PHP_URL_HOST);
-        if (!is_string($host) || $host === '')
+        if (!is_string($host) || $host === '') {
             return null;
+        }
         $host = strtolower(rtrim($host, '.'));
         return (string) preg_replace('/^www\./i', '', $host);
     }
 
-    /**
-     * Check both historical reports and cards already marked dead for this host.
-     */
     private function domainAlreadyReported(string $host): bool
     {
         $db = db_connect();
@@ -822,8 +802,9 @@ class ItemController extends BaseController
             ->get()
             ->getResultArray();
         foreach ($logs as $log) {
-            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $host)
+            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $host) {
                 return true;
+            }
         }
 
         $deadItems = $db
@@ -835,40 +816,31 @@ class ItemController extends BaseController
             ->get()
             ->getResultArray();
         foreach ($deadItems as $deadItem) {
-            if ($this->reportedLinkHost((string) ($deadItem['lien'] ?? '')) === $host)
+            if ($this->reportedLinkHost((string) ($deadItem['lien'] ?? '')) === $host) {
                 return true;
+            }
         }
 
         return false;
     }
 
-    /**
-     * Whitelisted hosts, with or without the conventional www prefix, cannot be reported.
-     */
     private function isWhitelistedReportHost(string $host): bool
     {
-        $normalize = function (string $domain): ?string {
-            $domain = $this->reportedLinkHost($domain);
-            return $domain === null ? null : (string) preg_replace('/^www\./i', '', $domain);
-        };
-        $normalizedHost = $normalize($host);
-        if ($normalizedHost === null)
+        $normalizedHost = $this->reportedLinkHost($host);
+        if ($normalizedHost === null) {
             return false;
+        }
 
-        $cutoff = time() - (WhitelistModel::PROTECTION_DAYS * 86400);
-        foreach ((new WhitelistModel())->findAll() as $entry) {
-            if ($normalize((string) ($entry['domain'] ?? '')) !== $normalizedHost)
-                continue;
-            $addedAt = strtotime((string) ($entry['created_at'] ?? ''));
-            if ($addedAt !== false && $addedAt >= $cutoff)
+        $cutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
+        $entries = (new WhitelistModel())->where('created_at >=', $cutoff)->findAll();
+        foreach ($entries as $entry) {
+            if ($this->reportedLinkHost((string) ($entry['domain'] ?? '')) === $normalizedHost) {
                 return true;
+            }
         }
         return false;
     }
 
-    /**
-     * Enforce rolling quotas per authenticated account and source IP.
-     */
     private function reportRateLimitMessage(): ?string
     {
         $db = db_connect();
@@ -890,32 +862,19 @@ class ItemController extends BaseController
         return null;
     }
 
-    /**
-     * Find active cards whose parsed hostname exactly matches the reported domain.
-     */
     private function activeItemsForReportHost(string $host): array
     {
-        $candidates = db_connect()
-            ->table('item')
-            ->select('id, titre, lien, link_status')
-            ->where('deleted_at', null)
-            ->where('id_division !=', ItemModel::PERSONAL_DIVISION_ID)
-            ->where('lien IS NOT NULL', null, false)
-            ->like('lien', $host)
-            ->get()
-            ->getResult();
+        $candidates = $this->model->getActiveNonPersonalCandidatesByHost($host);
 
         $matches = [];
         foreach ($candidates as $candidate) {
-            if ($this->reportedLinkHost((string) $candidate->lien) === $host)
+            if ($this->reportedLinkHost((string) $candidate->lien) === $host) {
                 $matches[] = $candidate;
+            }
         }
         return $matches;
     }
 
-    /**
-     * Record user reports without making unreliable network checks.
-     */
     public function reportLink()
     {
         if (!auth()->loggedIn()) {
@@ -1036,11 +995,11 @@ class ItemController extends BaseController
             if ($domainItems === []) {
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
-            foreach ($domainItems as $domainItem) {
-                if (!$this->model->update($domainItem->id, ['link_status' => 'reported'])) {
-                    throw new \RuntimeException('Impossible de mettre à jour le statut des cartes du domaine.');
-                }
-            }
+
+            $domainItemIds = array_map(static fn ($d): int => (int) $d->id, $domainItems);
+            $db->table('item')
+                ->whereIn('id', $domainItemIds)
+                ->update(['link_status' => 'reported', 'updated_at' => date('Y-m-d H:i:s')]);
 
             $now = date('Y-m-d H:i:s');
             $cronLogId = (new CronLogModel())->insert([

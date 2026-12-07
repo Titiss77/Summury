@@ -31,9 +31,7 @@ class MediaSearchController extends BaseController
             'user_agent' => 'Summury/1.0 CodeIgniter4 Media Search',
         ]);
 
-        // On conserve la clé actuellement utilisée par Summury pour éviter
-        // de casser le fonctionnement si le .env ne contient pas encore TMDB_API_KEY.
-        $this->tmdbApiKey = trim((string) (env('TMDB_API_KEY') ?: 'ba55da0439797150ed58c4e524584823'));
+        $this->tmdbApiKey = trim((string) env('TMDB_API_KEY', ''));
     }
 
     public function search()

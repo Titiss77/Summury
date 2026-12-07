@@ -13,6 +13,7 @@ use CodeIgniter\Model;
 class ItemModel extends Model
 {
     public const PERSONAL_DIVISION_ID = 12;
+    private const CACHE_TTL = 43200; // 12 heures
 
     protected $table = 'item';
     protected $primaryKey = 'id';
@@ -41,7 +42,6 @@ class ItemModel extends Model
         'total_episodes_global',
     ];
 
-    // Active la corbeille au lieu de la suppression définitive.
     protected $useSoftDeletes = true;
 
     protected $useTimestamps = true;
@@ -69,8 +69,6 @@ class ItemModel extends Model
             ->where('i.deleted_at IS NULL')
         ;
 
-        // Cartes publiques pour les visiteurs,
-        // cartes personnelles + publiques pour le propriétaire.
         if (null === $userId) {
             $builder->where('i.is_public', 1)
                 ->where('i.id_division !=', self::PERSONAL_DIVISION_ID);
@@ -153,29 +151,47 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les divisions.
+     * Récupère toutes les divisions (avec cache).
      */
-    public function getDivisions()
+    public function getDivisions(): array
     {
-        return $this->db
+        $cached = cache('item_divisions_all');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $rows = $this->db
             ->table('division')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray()
         ;
+
+        cache()->save('item_divisions_all', $rows, self::CACHE_TTL);
+
+        return $rows;
     }
 
     /**
-     * Récupère tous les onglets.
+     * Récupère tous les onglets (avec cache).
      */
-    public function getHeaders()
+    public function getHeaders(): array
     {
-        return $this->db
+        $cached = cache('item_headers_all');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $rows = $this->db
             ->table('header')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray()
         ;
+
+        cache()->save('item_headers_all', $rows, self::CACHE_TTL);
+
+        return $rows;
     }
 
     /**
@@ -218,8 +234,7 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les statistiques nécessaires au profil
-     * avec UNE SEULE requête SQL.
+     * Récupère toutes les statistiques nécessaires au profil avec UNE SEULE requête SQL.
      */
     public function getUserProfileStats(int $userId): array
     {
@@ -242,38 +257,12 @@ class ItemModel extends Model
         $row = $this->db
             ->table($this->table)
             ->select('COUNT(*) AS total_items', false)
-
-            ->select(
-                'SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END) AS public_items',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "À voir" THEN 1 ELSE 0 END) AS status_a_voir',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "En cours" THEN 1 ELSE 0 END) AS status_en_cours',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "En pause" THEN 1 ELSE 0 END) AS status_en_pause',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "Terminé" THEN 1 ELSE 0 END) AS status_termine',
-                false
-            )
-
-            ->select(
-                'SUM(CASE WHEN status = "Aucun" THEN 1 ELSE 0 END) AS status_aucun',
-                false
-            )
-
-            // Épisodes restants : EN COURS
+            ->select('SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END) AS public_items', false)
+            ->select('SUM(CASE WHEN status = "À voir" THEN 1 ELSE 0 END) AS status_a_voir', false)
+            ->select('SUM(CASE WHEN status = "En cours" THEN 1 ELSE 0 END) AS status_en_cours', false)
+            ->select('SUM(CASE WHEN status = "En pause" THEN 1 ELSE 0 END) AS status_en_pause', false)
+            ->select('SUM(CASE WHEN status = "Terminé" THEN 1 ELSE 0 END) AS status_termine', false)
+            ->select('SUM(CASE WHEN status = "Aucun" THEN 1 ELSE 0 END) AS status_aucun', false)
             ->select(
                 "SUM(
                     CASE
@@ -289,8 +278,6 @@ class ItemModel extends Model
                 ) AS total_episodes_en_cours",
                 false
             )
-
-            // Saisons restantes : EN COURS
             ->select(
                 "SUM(
                     CASE
@@ -301,8 +288,6 @@ class ItemModel extends Model
                 ) AS total_series_en_cours",
                 false
             )
-
-            // Épisodes restants : EN PAUSE
             ->select(
                 "SUM(
                     CASE
@@ -318,8 +303,6 @@ class ItemModel extends Model
                 ) AS total_episodes_en_pause",
                 false
             )
-
-            // Saisons restantes : EN PAUSE
             ->select(
                 "SUM(
                     CASE
@@ -330,7 +313,6 @@ class ItemModel extends Model
                 ) AS total_series_en_pause",
                 false
             )
-
             ->where('id_user', $userId)
             ->where('deleted_at IS NULL', null, false)
             ->get()
@@ -357,11 +339,7 @@ class ItemModel extends Model
     }
 
     /**
-     * Récupère toutes les séries en cours et en pause
-     * avec UNE SEULE requête SQL.
-     *
-     * Le découpage En cours / En pause est ensuite effectué
-     * en PHP afin d'éviter deux requêtes identiques.
+     * Récupère toutes les séries en cours et en pause avec UNE SEULE requête SQL.
      */
     public function getUserProfileSeries(int $userId): array
     {
@@ -392,21 +370,13 @@ class ItemModel extends Model
         ];
 
         foreach ($rows as $row) {
-            // Calcul identique à l'ancien fonctionnement.
             $row->vu_global = null !== $row->episode_global
                 ? max(0, (int) $row->episode_global - 1)
                 : null;
 
-            if (
-                null !== $row->total_episodes_global
-                || null !== $row->total_episodes
-            ) {
-                $totalEpisodes = $row->total_episodes_global
-                    ?? $row->total_episodes;
-
-                $episodeActuel = $row->episode_global
-                    ?? $row->episode
-                    ?? 1;
+            if (null !== $row->total_episodes_global || null !== $row->total_episodes) {
+                $totalEpisodes = $row->total_episodes_global ?? $row->total_episodes;
+                $episodeActuel = $row->episode_global ?? $row->episode ?? 1;
 
                 $row->reste_global = max(
                     0,
@@ -416,10 +386,7 @@ class ItemModel extends Model
                 $row->reste_global = null;
             }
 
-            if (
-                null !== $row->total_saisons
-                && null !== $row->saison
-            ) {
+            if (null !== $row->total_saisons && null !== $row->saison) {
                 $row->reste_s = max(
                     0,
                     (int) $row->total_saisons - (int) $row->saison + 1

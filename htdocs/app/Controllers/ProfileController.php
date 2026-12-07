@@ -13,14 +13,12 @@ class ProfileController extends BaseController
     private const ALLOWED_PALETTES = ['gold', 'obsidian', 'midnight', 'emerald', 'ruby', 'rose', 'lime'];
     private const ALLOWED_MODES = ['light', 'dark'];
 
-    /**
-     * Affiche le profil de l'utilisateur connecté avec gestion par onglets (?tab=...).
-     */
     public function index()
     {
         $user = auth()->user();
         $userId = (int) $user->id;
         $itemModel = new ItemModel();
+        $isAjax = $this->request->isAJAX();
 
         $requestedTab = (string) ($this->request->getGet('tab') ?? 'profile');
         $activeTab = in_array($requestedTab, self::ALLOWED_TABS, true) ? $requestedTab : 'profile';
@@ -33,6 +31,7 @@ class ProfileController extends BaseController
         }
 
         $data = [
+            'isAjax' => $isAjax,
             'user' => $user,
             'activeTab' => $activeTab,
             'roleLabel' => $roleLabel,
@@ -119,9 +118,6 @@ class ProfileController extends BaseController
         return view('profile/index', $data);
     }
 
-    /**
-     * Sauvegarde le thème (palette + mode) de l'utilisateur connecté en base de données.
-     */
     public function updateTheme()
     {
         $user = auth()->user();
@@ -178,9 +174,6 @@ class ProfileController extends BaseController
         ]);
     }
 
-    /**
-     * Met à jour l'avatar (ID de la table `avatar`) de l'utilisateur connecté.
-     */
     public function updateAvatar()
     {
         $user = auth()->user();
@@ -225,17 +218,15 @@ class ProfileController extends BaseController
             $label = null !== $finalAvatarId ? "avatar #{$finalAvatarId}" : 'initiale par défaut';
             (new AuditLogModel())->logAction('Modification Avatar', "L'utilisateur ID {$userId} a changé son avatar ({$label}).");
         } catch (\Throwable $e) {
-            $dbName = $db->getDatabase();
-            log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id} (DB: {db}): {message}', [
+            log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id}: {message}', [
                 'id'      => $userId,
-                'db'      => $dbName,
                 'message' => $e->getMessage(),
             ]);
 
             if ($isAjax) {
                 return $this->response->setStatusCode(500)->setJSON([
                     'success'    => false,
-                    'message'    => "Erreur SQL (base: {$dbName}) : " . $e->getMessage(),
+                    'message'    => 'Impossible de mettre à jour votre avatar.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
@@ -261,9 +252,6 @@ class ProfileController extends BaseController
         return redirect()->to('p')->with('message', $message);
     }
 
-    /**
-     * Exporte la collection de l'utilisateur connecté au format JSON ou CSV.
-     */
     public function exportData(string $format)
     {
         $format = strtolower(trim($format));
@@ -301,7 +289,6 @@ class ProfileController extends BaseController
         }
 
         $stream = fopen('php://temp', 'r+');
-        // BOM UTF-8 pour une ouverture propre sous Excel
         fwrite($stream, "\xEF\xBB\xBF");
 
         $headers = [
@@ -361,9 +348,6 @@ class ProfileController extends BaseController
             ->setBody((string) $csvContent);
     }
 
-    /**
-     * Traite la mise à jour du mot de passe de l'utilisateur.
-     */
     public function updatePassword()
     {
         $rules = [
@@ -399,9 +383,6 @@ class ProfileController extends BaseController
         return redirect()->to('p?tab=security')->with('message', 'Votre mot de passe a été mis à jour avec succès.');
     }
 
-    /**
-     * Traite la mise à jour de l'adresse e-mail de l'utilisateur.
-     */
     public function updateEmail()
     {
         $user = auth()->user();
@@ -442,10 +423,6 @@ class ProfileController extends BaseController
         return redirect()->to('p?tab=security')->with('message', 'Votre adresse e-mail a été mise à jour avec succès.');
     }
 
-    /**
-     * Traite la suppression définitive du compte utilisateur (Conformité RGPD)
-     * et conserve les contributions publiques.
-     */
     public function deleteAccount()
     {
         $user = auth()->user();
@@ -472,37 +449,29 @@ class ProfileController extends BaseController
 
         $itemModel = new ItemModel();
 
-        // 1. Sauvegarde des contributions : Transfert des cartes publiques (is_public = 1) au Super Admin (ID = 1)
         $itemModel->builder()
             ->where('id_user', $userId)
             ->where('is_public', 1)
             ->update(['id_user' => 1]);
 
-        // 2. Suppression forte des cartes restantes (privées ou en attente d'approbation)
         $itemModel->builder()
             ->where('id_user', $userId)
             ->delete();
 
-        // 3. Suppression des propositions de modifications (brouillons) en attente
         $revisionModel = new ItemRevisionModel();
         $revisionModel->where('id_user', $userId)->delete();
 
         $audit = new AuditLogModel();
         $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
 
-        // 4. Suppression de l'utilisateur
         $users = auth()->getProvider();
         $users->delete($userId, true);
 
-        // 5. Déconnexion
         auth()->logout();
 
         return redirect()->to('/')->with('message', 'Votre compte a été définitivement supprimé. Vos cartes publiques ont été conservées et anonymisées.');
     }
 
-    /**
-     * Formate la date d'inscription en français (ex: "septembre 2026").
-     */
     private function formatMemberSince(mixed $createdAt): string
     {
         if (empty($createdAt)) {

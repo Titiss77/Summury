@@ -6,21 +6,31 @@ namespace App\Libraries;
 
 final class AvatarCatalog
 {
+    private const CACHE_KEY = 'avatar_catalog_all';
+    private const CACHE_TTL = 43200; // 12 heures
+
     /**
-     * Cache en mémoire pour éviter de requêter la table plusieurs fois par page.
+     * Cache en mémoire pour la durée de la requête HTTP courante.
      *
      * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>|null
      */
     private static ?array $cache = null;
 
     /**
-     * Récupère tous les avatars depuis la table `avatar`, indexés par ID.
+     * Récupère tous les avatars depuis le cache ou la table `avatar`, indexés par ID.
      *
      * @return array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>
      */
     public static function getAll(): array
     {
         if (null !== self::$cache) {
+            return self::$cache;
+        }
+
+        $cached = cache(self::CACHE_KEY);
+        if (is_array($cached)) {
+            self::$cache = $cached;
+
             return self::$cache;
         }
 
@@ -53,6 +63,8 @@ final class AvatarCatalog
                     'categorie' => '' !== $categorie ? $categorie : 'Autres',
                 ];
             }
+
+            cache()->save(self::CACHE_KEY, $map, self::CACHE_TTL);
         } catch (\Throwable $e) {
             log_message('error', '[AvatarCatalog] Erreur lecture table avatar : ' . $e->getMessage());
         }
@@ -60,6 +72,15 @@ final class AvatarCatalog
         self::$cache = $map;
 
         return self::$cache;
+    }
+
+    /**
+     * Invalide le cache mémoire et le cache persistant (après import ou suppression).
+     */
+    public static function clearCache(): void
+    {
+        self::$cache = null;
+        cache()->delete(self::CACHE_KEY);
     }
 
     /**

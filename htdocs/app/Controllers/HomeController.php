@@ -97,6 +97,7 @@ class HomeController extends BaseController
         $groupedItems = $headerId ? $model->getItemsGroupedByHeaderAndDivision($userId, $headerId) : [];
 
         return view('home', [
+            'isAjax' => false,
             'headersWithNoLogin' => $headersWithNoLogin,
             'headersWithLogin' => $headersWithLogin,
             'groupedItems' => $groupedItems,
@@ -119,7 +120,6 @@ class HomeController extends BaseController
         $isAjax = $this->request->isAJAX();
         $this->response->noCache();
 
-        // Inutile de charger les onglets de navigation lors d'un swap AJAX
         $headersWithLogin = [];
         $headersWithNoLogin = [];
         if (!$isAjax) {
@@ -153,7 +153,8 @@ class HomeController extends BaseController
                 ->where('item.date_sortie >=', date('Y-m-d H:i:s', strtotime('-7 days')))
                 ->findAll();
 
-            if (auth()->user()->inGroup('admin', 'superadmin')) {
+            // Les compteurs d'administration ne servent que dans le header (layout.php)
+            if (!$isAjax && auth()->user()->inGroup('admin', 'superadmin')) {
                 $pendingItemsCount = $model->where('is_public', 2)->countAllResults();
                 $pendingRevisionsCount = $revModel->where('revision_status', 'pending')->countAllResults();
                 $pendingTotal = $pendingItemsCount + $pendingRevisionsCount;
@@ -165,9 +166,10 @@ class HomeController extends BaseController
             }
         }
 
-        $supportedDomains = (new SiteConfigModel())->where('is_active', 1)->findColumn('domain') ?? [];
+        $supportedDomains = (new SiteConfigModel())->getActiveDomainsCached();
 
         return view('home', [
+            'isAjax' => $isAjax,
             'headersWithNoLogin' => $headersWithNoLogin,
             'headersWithLogin' => $headersWithLogin,
             'groupedItems' => $groupedItems,

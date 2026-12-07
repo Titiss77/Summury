@@ -12,9 +12,6 @@ use App\Models\WhitelistModel;
 
 class ItemController extends BaseController
 {
-    /**
-     * Affiche le tableau de bord de modération (Nouvelles cartes & propositions de modif).
-     */
     public function pending()
     {
         helper('text');
@@ -59,17 +56,14 @@ class ItemController extends BaseController
 
             $revision['changes'] = $changes;
         }
+        unset($revision);
 
-        $data = ['pendingItems' => $itemModel->where('is_public', 2)->findAll(), 'pendingRevisions' => $revisions];
-
-        return view('admin/items/pending', $data);
+        return view('admin/items/pending', [
+            'pendingItems' => $itemModel->where('is_public', 2)->findAll(),
+            'pendingRevisions' => $revisions,
+        ]);
     }
 
-    /**
-     * Valide et passe en 'public' une carte proposée.
-     *
-     * @param mixed $id
-     */
     public function approve($id)
     {
         $itemModel = new ItemModel();
@@ -95,11 +89,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('message', 'Nouvelle carte validée ! Elle est désormais visible de tous avec le statut Public.');
     }
 
-    /**
-     * Refuse la publication d'une carte (elle redevient privée).
-     *
-     * @param mixed $id
-     */
     public function reject($id)
     {
         $itemModel = new ItemModel();
@@ -116,11 +105,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', "Nouvelle carte refusée. Elle est repassée en privée pour l'utilisateur.");
     }
 
-    /**
-     * Approuve un brouillon et écrase les données de la carte publique.
-     *
-     * @param mixed $revisionId
-     */
     public function approveRevision($revisionId)
     {
         $revisionModel = new ItemRevisionModel();
@@ -150,11 +134,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'Révision introuvable ou déjà traitée.');
     }
 
-    /**
-     * Rejette la demande de modification (Brouillon supprimé, original conservé).
-     *
-     * @param mixed $revisionId
-     */
     public function rejectRevision($revisionId)
     {
         $revisionModel = new ItemRevisionModel();
@@ -168,11 +147,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'La modification a été refusée.');
     }
 
-    /**
-     * Suppression autoritaire d'une carte par un modérateur.
-     *
-     * @param mixed $id
-     */
     public function delete($id)
     {
         $itemModel = new ItemModel();
@@ -208,10 +182,6 @@ class ItemController extends BaseController
         return redirect()->back()->with('error', 'Carte introuvable.');
     }
 
-    /**
-     * Affiche la liste complète des liens morts, des signalements en attente
-     * et des domaines déclarés comme valides (whitelist).
-     */
     public function deadLinks()
     {
         $deadItems = db_connect()->table('item')
@@ -254,7 +224,6 @@ class ItemController extends BaseController
                 'created_at'   => $entry['created_at'] ?? null,
                 'is_protected' => $whitelistModel->isProtectionActive($entry['created_at'] ?? null),
                 'expires_at'   => $whitelistModel->getProtectionExpiresAt($entry['created_at'] ?? null),
-                'items'        => $this->activeCardsForReportHost($host),
             ];
         }
 
@@ -290,7 +259,6 @@ class ItemController extends BaseController
         ));
     }
 
-    /** Admin confirmation promotes every card on the host to confirmed dead. */
     public function approveUserLinkReport(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -314,12 +282,11 @@ class ItemController extends BaseController
             if ($cards === []) {
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
-            $itemModel = new ItemModel();
-            foreach ($cards as $card) {
-                if (! $itemModel->update($card->id, ['link_status' => 'dead'])) {
-                    throw new \RuntimeException('Impossible de confirmer toutes les cartes du domaine.');
-                }
-            }
+            $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
+            $db->table('item')
+                ->whereIn('id', $cardIds)
+                ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
+
             $cronLogs->update($id, [
                 'task_name' => CronLogModel::TASK_CONFIRMED_DEAD,
                 'url_testee' => 'https://' . $host . '/',
@@ -338,7 +305,6 @@ class ItemController extends BaseController
         }
     }
 
-    /** Reject a report, restore its cards, and place the host in the 7-day whitelist. */
     public function rejectUserLinkReport(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -358,14 +324,19 @@ class ItemController extends BaseController
         $db = db_connect();
         $db->transBegin();
         try {
-            $itemModel = new ItemModel();
+            $reportedIds = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
-                if ($card->link_status === 'reported' && ! $itemModel->update($card->id, ['link_status' => 'ok'])) {
-                    throw new \RuntimeException('Impossible de restaurer les cartes du domaine.');
+                if ($card->link_status === 'reported') {
+                    $reportedIds[] = (int) $card->id;
                 }
             }
-            $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
+            if ($reportedIds !== []) {
+                $db->table('item')
+                    ->whereIn('id', $reportedIds)
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
+            }
 
+            $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
             (new WhitelistModel())->upsertDomain($host);
 
             (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de 7 jours appliqué.");
@@ -381,9 +352,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Retire un domaine déclaré comme valide (whitelist) et déclare toutes ses cartes actives comme mortes.
-     */
     public function declareValidDomainDead(string $id)
     {
         if (! ctype_digit($id) || (int) $id < 1) {
@@ -407,13 +375,13 @@ class ItemController extends BaseController
         $db->transBegin();
         try {
             $cards = $this->activeCardsForReportHost($host);
-            $itemModel = new ItemModel();
             $cronLogs = new CronLogModel();
 
-            foreach ($cards as $card) {
-                if (! $itemModel->update($card->id, ['link_status' => 'dead'])) {
-                    throw new \RuntimeException('Impossible de passer toutes les cartes du domaine en lien mort.');
-                }
+            if ($cards !== []) {
+                $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
+                $db->table('item')
+                    ->whereIn('id', $cardIds)
+                    ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
             }
 
             $whitelistModel->delete($id);
@@ -423,10 +391,14 @@ class ItemController extends BaseController
                 CronLogModel::TASK_CONFIRMED_DEAD,
             ])->findAll();
 
+            $logIdsToDelete = [];
             foreach ($existingLogs as $log) {
                 if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
-                    $cronLogs->delete($log['id']);
+                    $logIdsToDelete[] = (int) $log['id'];
                 }
+            }
+            if ($logIdsToDelete !== []) {
+                $cronLogs->whereIn('id', $logIdsToDelete)->delete();
             }
 
             if ($cards !== []) {
@@ -467,9 +439,6 @@ class ItemController extends BaseController
         }
     }
 
-    /**
-     * Migration en masse : Remplace un ancien domaine par un nouveau dans tous les liens de la base.
-     */
     public function bulkUpdateDomain()
     {
         if ($this->request->is('post')) {
@@ -482,17 +451,27 @@ class ItemController extends BaseController
 
             $itemModel = new ItemModel();
             $itemsToUpdate = $itemModel->like('lien', $oldDomain)->findAll();
-            $count = 0;
-
-            foreach ($itemsToUpdate as $item) {
-                $newLien = str_replace($oldDomain, $newDomain, $item->lien);
-                $itemModel->update($item->id, ['lien' => $newLien, 'link_status' => 'ok']);
-                (new CronLogModel())->where('item_id', $item->id)->delete();
-                $count++;
-            }
+            $count = count($itemsToUpdate);
 
             if ($count > 0) {
+                $now = date('Y-m-d H:i:s');
+                $batchData = [];
+                $itemIds = [];
+
+                foreach ($itemsToUpdate as $item) {
+                    $itemIds[] = (int) $item->id;
+                    $batchData[] = [
+                        'id'          => (int) $item->id,
+                        'lien'        => str_replace($oldDomain, $newDomain, (string) $item->lien),
+                        'link_status' => 'ok',
+                        'updated_at'  => $now,
+                    ];
+                }
+
+                $itemModel->builder()->updateBatch($batchData, 'id');
+                (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
                 (new AuditLogModel())->logAction('Maintenance', "Migration de '{$oldDomain}' vers '{$newDomain}' sur {$count} carte(s).");
+
                 return redirect()->back()->with('message', "Le domaine a été remplacé sur {$count} carte(s).");
             }
 
@@ -501,40 +480,46 @@ class ItemController extends BaseController
         return redirect()->back();
     }
 
-    /**
-     * Marque un domaine comme faux positif, le met temporairement en whitelist et retire ses alertes.
-     */
     public function falseNegativeDomain()
     {
-        $url = $this->request->getGet('url');
+        $url = (string) ($this->request->getPost('url') ?? $this->request->getGet('url') ?? '');
 
-        if (empty($url)) {
+        if ('' === $url) {
             return redirect()->back();
         }
 
         $cronLogModel = new CronLogModel();
-        $itemModel = new ItemModel();
         $whitelistModel = new WhitelistModel();
+        $db = db_connect();
 
-        $host = $this->normalizeReportHost((string) $url) ?? '';
+        $host = $this->normalizeReportHost($url) ?? '';
         $count = 0;
+
         if ($host !== '') {
+            $idsToRestore = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
                 if (in_array($card->link_status, ['dead', 'reported'], true)) {
-                    $itemModel->update($card->id, ['link_status' => 'ok']);
-                    ++$count;
+                    $idsToRestore[] = (int) $card->id;
                 }
             }
-        }
+            $count = count($idsToRestore);
+            if ($count > 0) {
+                $db->table('item')
+                    ->whereIn('id', $idsToRestore)
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
+            }
 
-        if (!empty($host)) {
             $whitelistModel->upsertDomain($host);
-        }
 
-        $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
-        foreach ($logs as $log) {
-            if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
-                $cronLogModel->delete($log['id']);
+            $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
+            $logIdsToDelete = [];
+            foreach ($logs as $log) {
+                if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
+                    $logIdsToDelete[] = (int) $log['id'];
+                }
+            }
+            if ($logIdsToDelete !== []) {
+                $cronLogModel->whereIn('id', $logIdsToDelete)->delete();
             }
         }
 

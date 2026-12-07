@@ -20,9 +20,6 @@ class AvatarController extends BaseController
         }
     }
 
-    /**
-     * Affiche la page de gestion des avatars (recherche + catégories existantes).
-     */
     public function index()
     {
         $this->checkSuperAdmin();
@@ -35,9 +32,6 @@ class AvatarController extends BaseController
         ]);
     }
 
-    /**
-     * Interroge AniList, TVMaze et Jikan (MyAnimeList) pour proposer des packs complets.
-     */
     public function search()
     {
         $this->checkSuperAdmin();
@@ -70,9 +64,6 @@ class AvatarController extends BaseController
         ]);
     }
 
-    /**
-     * Importe l'intégralité du pack sélectionné par le SuperAdmin (tout ou rien).
-     */
     public function import()
     {
         $this->checkSuperAdmin();
@@ -96,7 +87,7 @@ class AvatarController extends BaseController
             )
         );
 
-        $inserted = 0;
+        $toInsert = [];
         $skipped  = 0;
 
         foreach ($urls as $rawUrl) {
@@ -109,17 +100,19 @@ class AvatarController extends BaseController
                 continue;
             }
 
-            $db->table('avatar')->insert([
+            $toInsert[] = [
                 'url'       => $url,
                 'local'     => 0,
                 'categorie' => $categorie,
-            ]);
-
+            ];
             $existingUrls[$url] = true;
-            ++$inserted;
         }
 
+        $inserted = count($toInsert);
         if ($inserted > 0) {
+            $db->table('avatar')->insertBatch($toInsert);
+            AvatarCatalog::clearCache();
+
             (new AuditLogModel())->logAction(
                 'Import Avatars',
                 "Le SuperAdmin a importé {$inserted} avatar(s) depuis {$source} dans la catégorie '{$categorie}'."
@@ -136,9 +129,6 @@ class AvatarController extends BaseController
         return redirect()->to('a/av')->with('error', 'Aucun nouvel avatar importé (tous étaient déjà présents en base).');
     }
 
-    /**
-     * Supprime une catégorie complète et tous ses avatars associés.
-     */
     public function deleteCategory()
     {
         $this->checkSuperAdmin();
@@ -156,6 +146,7 @@ class AvatarController extends BaseController
         }
 
         $db->table('avatar')->where('categorie', $categorie)->delete();
+        AvatarCatalog::clearCache();
 
         (new AuditLogModel())->logAction(
             'Suppression Catégorie Avatars',
@@ -165,9 +156,6 @@ class AvatarController extends BaseController
         return redirect()->to('a/av')->with('message', "Catégorie « {$categorie} » supprimée ({$count} avatar(s) retiré(s)).");
     }
 
-    /**
-     * Liste les catégories actuellement en base avec aperçus.
-     */
     private function getExistingCategories(): array
     {
         $grouped = AvatarCatalog::getGroupedCatalog();
