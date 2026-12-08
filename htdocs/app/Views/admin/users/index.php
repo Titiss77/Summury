@@ -61,7 +61,7 @@
     background-color: rgba(0, 0, 0, 0.02);
 }
 
-[data-theme="dark"] .dataTable-table>tbody>tr:hover {
+html[data-mode="dark"] .dataTable-table>tbody>tr:hover {
     background-color: rgba(255, 255, 255, 0.03);
 }
 

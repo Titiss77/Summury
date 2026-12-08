@@ -348,7 +348,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <div class="avatar-row-track">
                             <?php foreach ($items as $av) { ?>
                             <button type="button"
-                                class="avatar-tile <?php echo $currentAvatarId === $av['id'] ? 'is-selected' : ''; ?>"
+                                class="avatar-tile <?php echo $currentAvatarId === (string) $av['id'] ? 'is-selected' : ''; ?>"
                                 data-avatar-id="<?php echo esc($av['id'], 'attr'); ?>"
                                 data-avatar-url="<?php echo esc($av['url'], 'attr'); ?>"
                                 data-avatar-search="<?php echo esc(mb_strtolower($av['label'] . ' ' . $categoryName), 'attr'); ?>"

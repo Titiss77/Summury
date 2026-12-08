@@ -219,7 +219,15 @@ window.CardApp = (function () {
             }
             const newTotal = 'new_total_episodes' in data ? data.new_total_episodes : card.dataset.totalEpisodes;
             updateEpisodeProgress(card, data.new_episode, newTotal);
-            if (data.status) updateCardStatus(card, data.status);
+            if (data.status) {
+                updateCardStatus(card, data.status);
+                if (data.status === 'Terminé') {
+                    card.classList.add('status-completed');
+                    card.classList.remove('needs-dispo-check');
+                    const liveStatus = document.getElementById(`live-status-${itemId}`);
+                    if (liveStatus) liveStatus.style.display = 'none';
+                }
+            }
             if (data.new_link) {
                 card.dataset.url = data.new_link;
                 const link = card.querySelector('.card-link-block');
@@ -461,6 +469,7 @@ window.CardApp = (function () {
             if (!response.ok || !data.success) throw new Error(data.error || 'Échec de la mise à jour');
             applyEpisodeResponse(itemId, data);
             invalidateNavigationCaches();
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
             renderCommandResults();
             window.showToast(data.status === 'Terminé' ? 'Série marquée comme terminée !' : 'Épisode ajouté avec succès !', 'success');
         } catch (error) {
@@ -574,7 +583,7 @@ window.CardApp = (function () {
         if (!searchInput) return;
 
         const scope = container && container.querySelectorAll ? container : document;
-        const cards = Array.from(scope.querySelectorAll('.searchable-card'));
+        const initialCards = Array.from(scope.querySelectorAll('.searchable-card'));
         const statusFilter = document.getElementById('statusFilter');
         const categoryFilter = document.getElementById('categoryFilter');
         const resultCount = document.getElementById('cardResultCount');
@@ -596,7 +605,7 @@ window.CardApp = (function () {
         // Reconstruction propre des options pour la catégorie courante
         if (categoryFilter) {
             categoryFilter.innerHTML = '<option value="">Toutes les catégories</option>';
-            const categories = [...new Set(cards.map((c) => c.dataset.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            const categories = [...new Set(initialCards.map((c) => c.dataset.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
             categories.forEach((category) => {
                 const option = document.createElement('option');
                 option.value = category;
@@ -607,7 +616,7 @@ window.CardApp = (function () {
 
         if (statusFilter) {
             statusFilter.innerHTML = '<option value="">Tous les statuts</option>';
-            const statuses = [...new Set(cards.map((c) => c.dataset.status).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            const statuses = [...new Set(initialCards.map((c) => c.dataset.status).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
             statuses.forEach((value) => {
                 const option = document.createElement('option');
                 option.value = value;
@@ -631,12 +640,13 @@ window.CardApp = (function () {
         } catch (_) {}
 
         const applyFilters = () => {
+            const currentCards = Array.from(scope.querySelectorAll('.searchable-card'));
             const query = normalizeSearchValue(searchInput.value.trim());
             const status = statusFilter?.value || '';
             const category = categoryFilter?.value || '';
             let visible = 0;
-        
-            cards.forEach((card) => {
+
+            currentCards.forEach((card) => {
                 const title = normalizeSearchValue(card.querySelector('.card-title, .search-target-title')?.textContent || '');
                 const desc = normalizeSearchValue(card.querySelector('.card-desc, .search-target-desc')?.textContent || '');
                 const match =
@@ -819,9 +829,6 @@ window.CardApp = (function () {
                     updateEpisodeProgress(card, Math.min(Number(previousEpisode) + 1, Number(previousTotal)), previousTotal);
                 }
                 const epSpan = document.getElementById(`ep-count-${itemId}`);
-                const epTotalSpan = document.getElementById(`ep-total-${itemId}`);
-                const seasonSpan = document.getElementById(`s-count-${itemId}`);
-                const statusSpan = document.getElementById(`status-text-${itemId}`);
 
                 try {
                     const response = await fetch(`${getBaseUrl()}e/${itemId}`, {
@@ -839,7 +846,6 @@ window.CardApp = (function () {
                     if (data.success) {
                         applyEpisodeResponse(itemId, data);
                         if (epSpan) {
-                            epSpan.innerText = data.new_episode;
                             epSpan.style.color = 'var(--success)';
                             epSpan.style.transform = 'scale(1.2)';
                             setTimeout(() => {
@@ -847,29 +853,8 @@ window.CardApp = (function () {
                                 epSpan.style.transform = 'scale(1)';
                             }, 400);
                         }
-                        if (seasonSpan && data.new_saison) seasonSpan.innerText = data.new_saison;
-                        if (epTotalSpan && 'new_total_episodes' in data) {
-                            epTotalSpan.innerText = data.new_total_episodes ? ` / ${data.new_total_episodes}` : '';
-                        }
-                        if (data.status) {
-                            if (statusSpan) statusSpan.innerText = data.status;
-                            if (card) {
-                                card.dataset.status = data.status;
-                                if (data.status === 'Terminé') {
-                                    card.classList.add('status-completed');
-                                    card.classList.remove('needs-dispo-check');
-                                    const liveStatus = document.getElementById(`live-status-${itemId}`);
-                                    if (liveStatus) liveStatus.style.display = 'none';
-                                }
-                            }
-                        }
-                        if (card && data.new_link) {
-                            card.dataset.url = data.new_link;
-                            const linkEl = card.querySelector('.card-link-block');
-                            if (linkEl) linkEl.href = data.new_link;
-                            if (data.status !== 'Terminé') {
-                                checkCardDispo(itemId, data.new_link, true);
-                            }
+                        if (card && data.new_link && data.status !== 'Terminé') {
+                            checkCardDispo(itemId, data.new_link, true);
                         }
 
                         invalidateNavigationCaches();
@@ -966,7 +951,10 @@ window.CardApp = (function () {
                     void card.offsetHeight;
                     card.classList.add('is-removing');
                     card.style.maxHeight = '0';
-                    removeTimer = setTimeout(() => card.remove(), 220);
+                    removeTimer = setTimeout(() => {
+                        card.remove();
+                        if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+                    }, 220);
                     form.closest('.card-menu')?.removeAttribute('open');
                     invalidateNavigationCaches();
                     renderCommandResults();

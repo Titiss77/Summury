@@ -2840,8 +2840,7 @@ html[data-mode="dark"] .status-paused { color: #fdba74; }
     cursor: default;
 }
 
-.card-report-inline,
-.card-actions-bottom {
+.card-report-inline {
     display: none !important;
 }
 

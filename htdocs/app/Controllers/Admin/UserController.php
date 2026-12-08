@@ -16,8 +16,7 @@ class UserController extends BaseController
         $users = auth()->getProvider();
 
         $data = [
-            'users' => $users->where('id !=', 0)->paginate(20),
-            'pager' => $users->pager,
+            'users' => $users->where('id !=', 0)->findAll(),
             'title' => 'Gestion des utilisateurs',
         ];
 
