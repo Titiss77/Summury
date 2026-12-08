@@ -1024,7 +1024,7 @@ window.CardApp = (function () {
             if (Object.prototype.hasOwnProperty.call(accordionState, detail.id)) {
                 detail.open = Boolean(accordionState[detail.id]);
             } else {
-                if (openByDefault && detail.classList.contains('division-section')) {
+                if (openByDefault) {
                     detail.open = true;
                 }
                 accordionState[detail.id] = detail.open;

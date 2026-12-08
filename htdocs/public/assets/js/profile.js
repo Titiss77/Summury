@@ -647,7 +647,7 @@
                 (categoryFilter && categoryFilter.value)
             );
             if (!hasActiveFilter) {
-                document.querySelectorAll('details.division-section').forEach((detail) => {
+                document.querySelectorAll('details.division-section, details.subcategory-details').forEach((detail) => {
                     if (!detail.hidden) {
                         detail.open = true;
                     }
