@@ -92,19 +92,19 @@
 
     <!-- Gestion du cache des assets -->
     <?php
-$rootCssVersion = file_exists(FCPATH . 'assets/root.css') ? filemtime(FCPATH . 'assets/root.css') : '1';
-$styleCssVersion = file_exists(FCPATH . 'assets/style.css') ? filemtime(FCPATH . 'assets/style.css') : '1';
-$avatarCssVersion = file_exists(FCPATH . 'assets/avatar.css') ? filemtime(FCPATH . 'assets/avatar.css') : '1';
-$scriptJsVersion = file_exists(FCPATH . 'assets/script.js') ? filemtime(FCPATH . 'assets/script.js') : '1';
-$profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH . 'assets/profile.js') : '1';
-$categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
-$currentPath = trim((string) uri_string(), '/');
-$isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
-$hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
-?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/avatar.css?v=' . $avatarCssVersion); ?>">
+    $rootCssVersion = file_exists(FCPATH . 'assets/css/root.css') ? filemtime(FCPATH . 'assets/css/root.css') : '1';
+    $styleCssVersion = file_exists(FCPATH . 'assets/css/style.css') ? filemtime(FCPATH . 'assets/css/style.css') : '1';
+    $avatarCssVersion = file_exists(FCPATH . 'assets/css/avatar.css') ? filemtime(FCPATH . 'assets/css/avatar.css') : '1';
+    $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
+    $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
+    $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
+    $currentPath = trim((string) uri_string(), '/');
+    $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
+    $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
+    ?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/root.css?v=' . $rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/style.css?v=' . $styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/avatar.css?v=' . $avatarCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
@@ -126,13 +126,14 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     <?php if (auth()->loggedIn()) { ?>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
     <?php } ?>
-    <script src="<?php echo base_url('assets/script.js?v=' . $scriptJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/profile.js?v=' . $profileJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/categories-nav.js?v=' . $categoriesNavVersion); ?>" defer></script>
-    <?php if ($isFormPage) {
-    $mediaAutofillVersion = file_exists(FCPATH . 'assets/media-autofill.js') ? filemtime(FCPATH . 'assets/media-autofill.js') : '1';
-    ?>
-    <script src="<?php echo base_url('assets/media-autofill.js?v=' . $mediaAutofillVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/script.js?v=' . $scriptJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/profile.js?v=' . $profileJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/categories-nav.js?v=' . $categoriesNavVersion); ?>" defer></script>
+    <?php
+    if ($isFormPage) {
+        $mediaAutofillVersion = file_exists(FCPATH . 'assets/js/media-autofill.js') ? filemtime(FCPATH . 'assets/js/media-autofill.js') : '1';
+        ?>
+    <script src="<?php echo base_url('assets/js/media-autofill.js?v=' . $mediaAutofillVersion); ?>" defer></script>
     <?php } ?>
 
     <?php
@@ -198,7 +199,8 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
             <?php } ?>
 
             <!-- Navigation conditionnelle selon l'état de connexion -->
-            <?php if (auth()->loggedIn()) {
+            <?php
+            if (auth()->loggedIn()) {
                 $navUser = auth()->user();
                 $navIsSuperAdmin = $navUser->inGroup('superadmin');
                 $navIsAdmin = $navUser->inGroup('admin', 'superadmin');
@@ -214,11 +216,13 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
                     if (isset($pendingTotal)) {
                         $navPendingTotal = (int) $pendingTotal;
                     } else {
-                        $pendingItemsCount = $navDb->table('item')
+                        $pendingItemsCount = $navDb
+                            ->table('item')
                             ->where('is_public', 2)
                             ->where('deleted_at IS NULL', null, false)
                             ->countAllResults();
-                        $pendingRevsCount = $navDb->table('item_revisions')
+                        $pendingRevsCount = $navDb
+                            ->table('item_revisions')
                             ->where('revision_status', 'pending')
                             ->countAllResults();
                         $navPendingTotal = $pendingItemsCount + $pendingRevsCount;
@@ -227,7 +231,8 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
                     if (isset($toAdminCount)) {
                         $navToAdminCount = (int) $toAdminCount;
                     } else {
-                        $navToAdminCount = $navDb->table('item')
+                        $navToAdminCount = $navDb
+                            ->table('item')
                             ->where('id_division <=', 11)
                             ->where('is_public', 1)
                             ->where('id_user !=', 1)
@@ -235,7 +240,8 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
                             ->countAllResults();
                     }
 
-                    $navDeadLinksCount = $navDb->table('cron_logs')
+                    $navDeadLinksCount = $navDb
+                        ->table('cron_logs')
                         ->whereIn('task_name', [
                             \App\Models\CronLogModel::TASK_PENDING_USER_REPORT,
                             \App\Models\CronLogModel::TASK_CONFIRMED_DEAD,
@@ -426,7 +432,8 @@ $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     </header>
 
     <!-- Barre unifiée : Onglets de catégories + Actions rapides -->
-    <?php if ($hasCategoryTabs) {
+    <?php
+    if ($hasCategoryTabs) {
         $navHeadersList = (auth()->loggedIn() && isset($headersWithLogin) && !empty($headersWithLogin))
             ? $headersWithLogin
             : $headersWithNoLogin;

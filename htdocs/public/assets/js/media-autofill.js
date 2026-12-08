@@ -1,7 +1,7 @@
 /*
  * Auto-remplissage multi-sources de Summury.
  * Ce fichier remplace le comportement de l'ancien auto-remplissage sans
- * modifier le reste de public/assets/script.js.
+ * modifier le reste de public/assets/js/script.js.
  */
 (function () {
     'use strict';
