@@ -631,14 +631,14 @@ window.CardApp = (function () {
         } catch (_) {}
 
         const applyFilters = () => {
-            const query = searchInput.value.trim().toLocaleLowerCase('fr');
+            const query = normalizeSearchValue(searchInput.value.trim());
             const status = statusFilter?.value || '';
             const category = categoryFilter?.value || '';
             let visible = 0;
-
+        
             cards.forEach((card) => {
-                const title = card.querySelector('.card-title, .search-target-title')?.innerText.toLocaleLowerCase('fr') || '';
-                const desc = card.querySelector('.card-desc, .search-target-desc')?.innerText.toLocaleLowerCase('fr') || '';
+                const title = normalizeSearchValue(card.querySelector('.card-title, .search-target-title')?.textContent || '');
+                const desc = normalizeSearchValue(card.querySelector('.card-desc, .search-target-desc')?.textContent || '');
                 const match =
                     (!query || title.includes(query) || desc.includes(query)) &&
                     (!status || card.dataset.status === status) &&
