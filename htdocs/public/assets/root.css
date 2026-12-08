@@ -92,10 +92,10 @@
     --space-8: 2rem;
 
     /* Arrondis plus nets (Style SaaS / Pro) */
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 10px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 14px;
     --radius-pill: 9999px;
     /* À réserver UNIQUEMENT aux petits badges de statut */
 
