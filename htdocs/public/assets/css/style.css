@@ -1048,8 +1048,7 @@ textarea.form-control {
     display: flex;
     justify-content: flex-end;
     gap: 1rem;
-    margin-top: 2.5rem;
-    padding-top: 1.5rem;
+    padding: 1.5rem 0;
     border-top: 1px solid var(--border-color);
 }
 
