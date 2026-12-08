@@ -396,6 +396,7 @@ html[data-mode="dark"] .logo-footer {
 .details-toggle-all { margin-left:auto; border:0; background:transparent; color:var(--text-muted); font-size:.72rem; cursor:pointer; }
 .header-title { display:flex; align-items:center; }
 .section-toggle-all { font-size:.75rem; font-weight:500; }
+.card-actions-bottom { position:absolute; z-index:3; top:8px; right:8px; padding:5px 8px; border:1px solid var(--border-color); border-radius:var(--radius-pill); background:var(--bg-card); opacity:0; transition:opacity .15s ease; }
 .card:hover .card-actions-bottom, .card-actions-bottom:focus-within { opacity:1; }
 .btn-edit-sm, .btn-delete-sm { font-size:0; }
 .btn-edit-sm::after { content:'✎'; font-size:1rem; }
@@ -675,7 +676,7 @@ details[open].division-section .division-title {
     font-weight: 700;
     margin-bottom: 5px;
     position: absolute;
-    top: -0.5rem;
+    top: 1.5rem;
     width: 85%;
     text-align: center;
     background: var(--bg-card);
@@ -778,6 +779,7 @@ details[open].division-section .division-title {
 
 .card-actions-bottom {
     padding: 1rem 1.5rem;
+    background: rgba(128, 128, 128, 0.02);
     border-top: 1px solid var(--border-color);
     display: flex;
     justify-content: flex-end;
