@@ -216,9 +216,8 @@
                                         default => 'status-neutral',
                                     };
                                     $canToggleStatus = $isOwner && in_array($item->status, ['En cours', 'En pause', 'À voir'], true);
-                                    $episodeProgress = !empty($item->episode) && !empty($item->total_episodes)
-                                        ? min(100, max(0, ((int) $item->episode / (int) $item->total_episodes) * 100))
-                                        : null;
+                                    $watchedEpisodes = 'Terminé' === (string) $item->status ? (int) $item->total_episodes : max(0, (int) $item->episode - 1);
+                                    $episodeProgress = !empty($item->episode) && !empty($item->total_episodes) && (int) $item->total_episodes > 0 ? min(100, max(0, ($watchedEpisodes / (int) $item->total_episodes) * 100)) : null;
                                     ?>
                                 <div class="card fade-in searchable-card <?php echo $canDragItem ? 'card-sortable ' : ''; ?><?php echo 'Terminé' === $item->status ? 'status-completed' : ((!empty($item->episode) && !$isFuture) ? 'needs-dispo-check' : ''); ?>"
                                     id="card-<?php echo esc($item->id); ?>" data-id="<?php echo esc($item->id); ?>"
@@ -232,7 +231,8 @@
                                     data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
 
                                     <?php if ($canDragItem) { ?>
-                                    <div class="drag-handle" title="Déplacer cette carte" aria-label="Déplacer cette carte">&#x2630;</div>
+                                    <div class="drag-handle" title="Déplacer cette carte"
+                                        aria-label="Déplacer cette carte">&#x2630;</div>
                                     <?php } ?>
 
                                     <div class="card-status-row">
@@ -242,12 +242,14 @@
                                             aria-label="Changer le statut de <?php echo esc($item->titre); ?>"
                                             title="Cliquer pour changer le statut">
                                             <span class="card-status-dot" aria-hidden="true"></span>
-                                            <span class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
+                                            <span
+                                                class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
                                         </button>
                                         <?php } else { ?>
                                         <span class="card-status-chip <?php echo $statusClass; ?>">
                                             <span class="card-status-dot" aria-hidden="true"></span>
-                                            <span class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
+                                            <span
+                                                class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
                                         </span>
                                         <?php } ?>
                                     </div>
@@ -371,28 +373,37 @@
 
                                     <?php if ($isOwner || $canReport || $isPendingReport || $isReported || $isWhitelistedReport) { ?>
                                     <details class="card-menu">
-                                        <summary class="card-menu-trigger" aria-label="Actions de la carte" title="Actions">⋮</summary>
+                                        <summary class="card-menu-trigger" aria-label="Actions de la carte"
+                                            title="Actions">⋮</summary>
                                         <div class="card-menu-panel">
                                             <?php if ($isOwner) { ?>
-                                            <a href="<?php echo base_url('m/' . $item->id); ?>" class="card-menu-action">✎ <span>Modifier</span></a>
+                                            <a href="<?php echo base_url('m/' . $item->id); ?>"
+                                                class="card-menu-action">✎ <span>Modifier</span></a>
                                             <?php } ?>
                                             <?php if ($canReport) { ?>
-                                            <button type="button" class="card-menu-action btn-report-link-inline" data-id="<?php echo esc($item->id); ?>">⚑ <span>Signaler</span></button>
+                                            <button type="button" class="card-menu-action btn-report-link-inline"
+                                                data-id="<?php echo esc($item->id); ?>">⚑ <span>Signaler</span></button>
                                             <?php } elseif ($isPendingReport || $isReported || $isWhitelistedReport) { ?>
-                                            <span class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : ($isReported ? 'Lien signalé' : 'Lien vérifié'); ?></span>
+                                            <span
+                                                class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : ($isReported ? 'Lien signalé' : 'Lien vérifié'); ?></span>
                                             <?php } ?>
                                             <?php if ($isOwner) { ?>
-                                            <form action="<?php echo base_url('d/' . $item->id); ?>" method="post" data-ajax-delete-card>
+                                            <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
+                                                data-ajax-delete-card>
                                                 <?php echo csrf_field(); ?>
-                                                <button type="submit" class="card-menu-action card-menu-danger">⌫ <span>Mettre à la corbeille</span></button>
+                                                <button type="submit" class="card-menu-action card-menu-danger">⌫
+                                                    <span>Mettre à la corbeille</span></button>
                                             </form>
                                             <?php } ?>
                                         </div>
                                     </details>
                                     <?php } ?>
                                     <?php if (null !== $episodeProgress) { ?>
-                                    <div class="card-progress" role="progressbar" aria-label="Progression des épisodes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo (int) round($episodeProgress); ?>">
-                                        <span class="card-progress-fill" style="width: <?php echo $episodeProgress; ?>%"></span>
+                                    <div class="card-progress" role="progressbar" aria-label="Progression des épisodes"
+                                        aria-valuemin="0" aria-valuemax="100"
+                                        aria-valuenow="<?php echo (int) round($episodeProgress); ?>">
+                                        <span class="card-progress-fill"
+                                            style="width: <?php echo $episodeProgress; ?>%"></span>
                                     </div>
                                     <?php } ?>
                                 </div>

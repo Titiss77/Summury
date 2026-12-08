@@ -184,7 +184,7 @@ window.CardApp = (function () {
         if (statusText) statusText.textContent = status;
     }
 
-    function updateEpisodeProgress(card, episode, total) {
+    function updateEpisodeProgress(card, episode, total, status = card?.dataset.status) {
         if (!card) return;
         card.dataset.episode = episode || '';
         card.dataset.totalEpisodes = total || '';
@@ -203,7 +203,8 @@ window.CardApp = (function () {
             progress.innerHTML = '<span class="card-progress-fill"></span>';
             card.appendChild(progress);
         }
-        const percent = Math.min(100, Math.max(0, (Number(episode) / Number(total)) * 100));
+        const watched = status === 'Terminé' ? Number(total) : Math.max(0, Number(episode) - 1);
+        const percent = Math.min(100, Math.max(0, (watched / Number(total)) * 100));
         progress.setAttribute('aria-valuenow', String(Math.round(percent)));
         progress.querySelector('.card-progress-fill').style.width = `${percent}%`;
     }
@@ -222,7 +223,8 @@ window.CardApp = (function () {
                 totalSpan.textContent = data.new_total_episodes ? ` / ${data.new_total_episodes}` : '';
             }
             const newTotal = 'new_total_episodes' in data ? data.new_total_episodes : card.dataset.totalEpisodes;
-            updateEpisodeProgress(card, data.new_episode, newTotal);
+            const newStatus = data.status || card.dataset.status;
+            updateEpisodeProgress(card, data.new_episode, newTotal, newStatus);
             if (data.status) {
                 updateCardStatus(card, data.status);
                 if (data.status === 'Terminé') {
@@ -824,8 +826,16 @@ window.CardApp = (function () {
                 const card = document.getElementById(`card-${itemId}`);
                 const previousEpisode = card?.dataset.episode || '';
                 const previousTotal = card?.dataset.totalEpisodes || '';
+                const previousStatus = card?.dataset.status || '';
                 if (card && previousEpisode && previousTotal) {
-                    updateEpisodeProgress(card, Math.min(Number(previousEpisode) + 1, Number(previousTotal)), previousTotal);
+                    const nextEpisode = Number(previousEpisode) + 1;
+                    const isCompleting = nextEpisode > Number(previousTotal);
+                    updateEpisodeProgress(
+                        card,
+                        Math.min(nextEpisode, Number(previousTotal)),
+                        previousTotal,
+                        isCompleting ? 'Terminé' : previousStatus
+                    );
                 }
                 const epSpan = document.getElementById(`ep-count-${itemId}`);
 
