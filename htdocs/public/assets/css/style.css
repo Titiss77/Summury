@@ -2668,6 +2668,7 @@ a.is-navigating {
     display: flex;
     align-items: center;
     padding: 10px 52px 0 14px;
+    justify-content: center;
 }
 
 .card-status-chip {
