@@ -267,13 +267,67 @@ class ItemController extends BaseController
                 $this->model->delete($id);
                 (new AuditLogModel())->logAction('Suppression Carte', "Suppression de la carte ID {$id} ('{$titre}').");
 
+                if ($this->request->isAJAX()) {
+                    return $this->response->setJSON([
+                        'success' => true,
+                        'id' => (int) $id,
+                        'csrf_token' => csrf_hash(),
+                    ]);
+                }
+
                 $backUrl = $this->request->getUserAgent()->getReferrer() ?: site_url('/');
                 $separator = (str_contains($backUrl, '?')) ? '&' : '?';
 
                 return redirect()->to($backUrl . $separator . 'open=' . $id_div . '#div-' . $id_div);
             }
         }
+        if ($this->request->isAJAX()) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'error' => 'Carte introuvable ou accès refusé.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
         return redirect()->back();
+    }
+
+    /** Bascule rapidement entre En cours et En pause depuis une carte. */
+    public function toggleStatus($id)
+    {
+        $item = $this->model->find($id);
+        if (!$this->canManageItem($item)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'error' => 'Vous ne pouvez pas modifier cette carte.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $nextStatus = match ((string) $item->status) {
+            'En cours' => 'En pause',
+            'En pause', 'À voir' => 'En cours',
+            default => null,
+        };
+
+        if ($nextStatus === null) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'error' => 'Ce statut ne peut pas être modifié depuis la carte.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $this->model->update($id, ['status' => $nextStatus]);
+        (new AuditLogModel())->logAction(
+            'Changement de statut',
+            "Carte ID {$id} ('{$item->titre}') : statut passé à {$nextStatus}."
+        );
+
+        return $this->response->setJSON([
+            'success' => true,
+            'status' => $nextStatus,
+            'csrf_token' => csrf_hash(),
+        ]);
     }
 
     /**
@@ -581,7 +635,22 @@ class ItemController extends BaseController
             $this->model->builder()->where('id', $id)->update(['deleted_at' => null]);
             (new AuditLogModel())->logAction('Restauration', "La carte ID {$id} ('{$item->titre}') a été restaurée de la corbeille.");
 
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'id' => (int) $id,
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+
             return redirect()->back()->with('message', "La carte '{$item->titre}' a été restaurée avec succès.");
+        }
+        if ($this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'error' => 'Vous n’avez pas l’autorisation de restaurer cette carte.',
+                'csrf_token' => csrf_hash(),
+            ]);
         }
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de restaurer cette carte.");
     }

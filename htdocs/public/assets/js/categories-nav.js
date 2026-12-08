@@ -1,10 +1,11 @@
 (function () {
     'use strict';
 
-    const CACHE_BASE_PREFIX = 'cat_cache_v1_';
+    const CACHE_BASE_PREFIX = 'cat_cache_v2_';
     const AUTH_STATE_KEY = 'nav_auth_state_v1';
     const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
     const pendingFetches = new Map();
+    let cacheGeneration = 0;
 
     function getAuthState() {
         return document.querySelector('.btn-logout') ? 'auth' : 'guest';
@@ -15,10 +16,12 @@
     }
 
     function clearAllNavCaches() {
+        cacheGeneration += 1;
+        pendingFetches.clear();
         try {
             for (let i = sessionStorage.length - 1; i >= 0; i--) {
                 const k = sessionStorage.key(i);
-                if (k && (k.startsWith(CACHE_BASE_PREFIX) || k.startsWith('prof_cache_v1_'))) {
+                if (k && (k.startsWith(CACHE_BASE_PREFIX) || k.startsWith('cat_cache_v1_') || k.startsWith('prof_cache_v1_'))) {
                     sessionStorage.removeItem(k);
                 }
             }
@@ -89,6 +92,7 @@
             return pendingFetches.get(key);
         }
 
+        const requestGeneration = cacheGeneration;
         const promise = fetch(key, {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
@@ -106,11 +110,11 @@
                     if (!main) throw new Error('Contenu introuvable');
                     inner = main.innerHTML;
                 }
-                setCachedHtml(key, inner);
+                if (requestGeneration === cacheGeneration) setCachedHtml(key, inner);
                 return inner;
             })
             .finally(() => {
-                pendingFetches.delete(key);
+                if (pendingFetches.get(key) === promise) pendingFetches.delete(key);
             });
 
         pendingFetches.set(key, promise);
@@ -156,6 +160,18 @@
     if (window.CardApp) {
         window.CardApp.invalidateCurrentNavCache = () => removeCachedHtml(normalizeCategoryUrl(window.location.href));
         window.CardApp.clearAllNavCaches = clearAllNavCaches;
+        window.CardApp.fetchAllCards = async () => {
+            const tabs = Array.from(document.querySelectorAll('nav.category-nav .nav-tab'));
+            const loadedPages = await Promise.all(tabs.map((tab) => fetchCategoryHtml(tab.href).catch(() => null)));
+            const htmlPages = loadedPages.filter((html) => html !== null);
+            if (tabs.length > 0 && htmlPages.length === 0) throw new Error('Aucune catégorie n’a pu être chargée.');
+            const cardsById = new Map();
+            htmlPages.forEach((html) => {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                doc.querySelectorAll('.searchable-card[data-id]').forEach((card) => cardsById.set(card.dataset.id, card));
+            });
+            return Array.from(cardsById.values());
+        };
     }
 
     document.addEventListener('DOMContentLoaded', function () {

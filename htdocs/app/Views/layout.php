@@ -194,6 +194,7 @@
                     <path
                         d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
                 </svg>
+                <kbd class="header-search-shortcut" aria-hidden="true">Ctrl K</kbd>
                 <span class="header-search-dot" id="header-search-dot" hidden></span>
             </button>
             <?php } ?>
@@ -496,6 +497,8 @@
                 <button type="button" class="search-modal-close" data-close-search-modal
                     aria-label="Fermer">&times;</button>
             </div>
+
+            <div id="command-results" class="command-results" aria-live="polite" hidden></div>
 
             <div class="search-modal-body">
                 <div class="search-modal-filters">

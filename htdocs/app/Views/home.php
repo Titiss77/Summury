@@ -82,7 +82,12 @@
 <!-- Boucle principale d'affichage : Header > Division > Sous-catégories > Cartes -->
 <?php foreach ($groupedItems as $headerName => $divisions) { ?>
 <section class="header-section">
-    <h2 class="header-title"><?php echo htmlspecialchars($headerName); ?></h2>
+    <div class="header-section-heading">
+        <h2 class="header-title"><?php echo htmlspecialchars($headerName); ?></h2>
+        <button type="button" class="accordion-toggle-all" data-accordion-toggle aria-expanded="false">
+            Tout déplier
+        </button>
+    </div>
     <?php
     foreach ($divisions as $divisionName => $subCategories) {
         $currentDivisionId = null;
@@ -203,19 +208,49 @@
                                             $textColor = 'color: var(--danger);';
                                         }
                                     }
+                                    $statusClass = match ((string) $item->status) {
+                                        'En cours' => 'status-in-progress',
+                                        'À voir' => 'status-to-watch',
+                                        'En pause' => 'status-paused',
+                                        'Terminé' => 'status-finished',
+                                        default => 'status-neutral',
+                                    };
+                                    $canToggleStatus = $isOwner && in_array($item->status, ['En cours', 'En pause', 'À voir'], true);
+                                    $episodeProgress = !empty($item->episode) && !empty($item->total_episodes)
+                                        ? min(100, max(0, ((int) $item->episode / (int) $item->total_episodes) * 100))
+                                        : null;
                                     ?>
-                                <div class="card fade-in searchable-card <?php echo 'Terminé' === $item->status ? 'status-completed' : ((!empty($item->episode) && !$isFuture) ? 'needs-dispo-check' : ''); ?>"
+                                <div class="card fade-in searchable-card <?php echo $canDragItem ? 'card-sortable ' : ''; ?><?php echo 'Terminé' === $item->status ? 'status-completed' : ((!empty($item->episode) && !$isFuture) ? 'needs-dispo-check' : ''); ?>"
                                     id="card-<?php echo esc($item->id); ?>" data-id="<?php echo esc($item->id); ?>"
                                     data-report-host="<?php echo esc($reportHost); ?>"
                                     data-status="<?php echo esc($item->status); ?>"
                                     data-category="<?php echo esc($divisionName); ?>"
+                                    data-season="<?php echo esc($item->saison ?? ''); ?>"
+                                    data-total-seasons="<?php echo esc($item->total_saisons ?? ''); ?>"
+                                    data-episode="<?php echo esc($item->episode ?? ''); ?>"
+                                    data-total-episodes="<?php echo esc($item->total_episodes ?? ''); ?>"
                                     data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
 
                                     <?php if ($canDragItem) { ?>
-                                    <div class="drag-handle"
-                                        style="cursor: grab; text-align: center; color: var(--text-muted); padding: 5px; touch-action: none;"
-                                        title="Déplacer cette carte">&#x2630;</div>
+                                    <div class="drag-handle" title="Déplacer cette carte" aria-label="Déplacer cette carte">&#x2630;</div>
                                     <?php } ?>
+
+                                    <div class="card-status-row">
+                                        <?php if ($canToggleStatus) { ?>
+                                        <button type="button" class="card-status-chip <?php echo $statusClass; ?>"
+                                            data-status-toggle data-id="<?php echo esc($item->id); ?>"
+                                            aria-label="Changer le statut de <?php echo esc($item->titre); ?>"
+                                            title="Cliquer pour changer le statut">
+                                            <span class="card-status-dot" aria-hidden="true"></span>
+                                            <span class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
+                                        </button>
+                                        <?php } else { ?>
+                                        <span class="card-status-chip <?php echo $statusClass; ?>">
+                                            <span class="card-status-dot" aria-hidden="true"></span>
+                                            <span class="card-status-label"><?php echo htmlspecialchars($item->status); ?></span>
+                                        </span>
+                                        <?php } ?>
+                                    </div>
 
                                     <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank"
                                         class="card-link-block">
@@ -247,11 +282,6 @@
                                             <h4 class="card-title search-target-title"
                                                 style="<?php echo $textColor; ?>">
                                                 <?php echo htmlspecialchars($item->titre); ?></h4>
-                                            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Status :
-                                                <span
-                                                    id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span>
-                                            </p>
-
                                             <?php
                                             $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
                                             $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
@@ -269,7 +299,7 @@
                                             <?php } ?>
 
                                             <?php if (!$isOwner && ($isReported || $isPendingReport || $isWhitelistedReport || $canReport)) { ?>
-                                            <div style="margin-top: 12px; margin-bottom: -4px;">
+                                            <div class="card-report-inline">
                                                 <?php if ($isPendingReport) { ?>
                                                 <span class="dead-link-badge-inline"
                                                     title="En attente de vérification par l’administration.">⚠️
@@ -339,51 +369,31 @@
                                         <?php } ?>
                                     </a>
 
-                                    <?php if ($isOwner) { ?>
-                                    <div class="card-actions-bottom">
-                                        <?php if ($isPendingReport) { ?>
-                                        <span class="dead-link-badge-inline"
-                                            style="margin-right: auto; margin-left: -8px;"
-                                            title="En attente de vérification par l’administration.">⚠️ Signalé</span>
-                                        <?php } elseif ($isReported) { ?>
-                                        <span class="dead-link-badge-inline"
-                                            style="margin-right: auto; margin-left: -8px;"
-                                            title="Signalement traité par l’administration.">❌</span>
-                                        <?php } elseif ($isWhitelistedReport) { ?>
-                                        <span class="dead-link-badge-inline"
-                                            style="margin-right: auto; margin-left: -8px;"
-                                            title="Ce domaine a été vérifié récemment.">✔</span>
-                                        <?php } elseif ($canReport) { ?>
-                                        <button type="button" class="btn-report-link-inline"
-                                            style="margin-right: auto; margin-left: -8px;"
-                                            data-id="<?php echo esc($item->id); ?>"
-                                            title="Signaler un problème sur ce domaine (validation admin requise)">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13"
-                                                fill="currentColor" viewBox="0 0 16 16">
-                                                <path
-                                                    d="M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.146.146 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.163.163 0 0 1-.054.06.116.116 0 0 1-.066.017H1.146a.115.115 0 0 1-.066-.017.163.163 0 0 1-.054-.06.176.176 0 0 1 .002-.183L7.884 2.073a.147.147 0 0 1 .054-.057zm1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566z" />
-                                                <path
-                                                    d="M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995z" />
-                                            </svg>
-                                            Signaler
-                                        </button>
-                                        <?php } else { ?>
-                                        <div style="margin-right: auto;"></div>
-                                        <?php } ?>
-
-                                        <a href="<?php echo base_url('m/' . $item->id); ?>"
-                                            class="btn-icon btn-edit-sm">Modifier</a>
-                                        <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
-                                            style="display: inline; margin: 0;">
-                                            <?php echo csrf_field(); ?>
-                                            <button type="submit"
-                                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
-                                                class="btn-icon btn-delete-sm"
-                                                style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Supprimer</button>
-                                        </form>
+                                    <?php if ($isOwner || $canReport || $isPendingReport || $isReported || $isWhitelistedReport) { ?>
+                                    <details class="card-menu">
+                                        <summary class="card-menu-trigger" aria-label="Actions de la carte" title="Actions">⋮</summary>
+                                        <div class="card-menu-panel">
+                                            <?php if ($isOwner) { ?>
+                                            <a href="<?php echo base_url('m/' . $item->id); ?>" class="card-menu-action">✎ <span>Modifier</span></a>
+                                            <?php } ?>
+                                            <?php if ($canReport) { ?>
+                                            <button type="button" class="card-menu-action btn-report-link-inline" data-id="<?php echo esc($item->id); ?>">⚑ <span>Signaler</span></button>
+                                            <?php } elseif ($isPendingReport || $isReported || $isWhitelistedReport) { ?>
+                                            <span class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : ($isReported ? 'Lien signalé' : 'Lien vérifié'); ?></span>
+                                            <?php } ?>
+                                            <?php if ($isOwner) { ?>
+                                            <form action="<?php echo base_url('d/' . $item->id); ?>" method="post" data-ajax-delete-card>
+                                                <?php echo csrf_field(); ?>
+                                                <button type="submit" class="card-menu-action card-menu-danger">⌫ <span>Mettre à la corbeille</span></button>
+                                            </form>
+                                            <?php } ?>
+                                        </div>
+                                    </details>
+                                    <?php } ?>
+                                    <?php if (null !== $episodeProgress) { ?>
+                                    <div class="card-progress" role="progressbar" aria-label="Progression des épisodes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo (int) round($episodeProgress); ?>">
+                                        <span class="card-progress-fill" style="width: <?php echo $episodeProgress; ?>%"></span>
                                     </div>
-                                    <?php } else { ?>
-                                    <div style="padding-bottom: 1.5rem;"></div>
                                     <?php } ?>
                                 </div>
                                 <?php } ?>
