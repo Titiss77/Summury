@@ -82,7 +82,7 @@
 <!-- Boucle principale d'affichage : Header > Division > Sous-catégories > Cartes -->
 <?php foreach ($groupedItems as $headerName => $divisions) { ?>
 <section class="header-section">
-    <h2 class="header-title"><?php echo htmlspecialchars($headerName); ?></h2>
+    <h2 class="header-title"><?php echo htmlspecialchars($headerName); ?><button type="button" class="details-toggle-all section-toggle-all">Tout déplier</button></h2>
     <?php
     foreach ($divisions as $divisionName => $subCategories) {
         $currentDivisionId = null;
@@ -247,10 +247,7 @@
                                             <h4 class="card-title search-target-title"
                                                 style="<?php echo $textColor; ?>">
                                                 <?php echo htmlspecialchars($item->titre); ?></h4>
-                                            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Status :
-                                                <span
-                                                    id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span>
-                                            </p>
+                                            <?php if ($isOwner) { ?><button type="button" class="card-status-pill" data-status-toggle data-id="<?php echo $item->id; ?>" title="Cliquer pour changer le statut"><span class="status-dot"></span><span id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span></button><?php } else { ?><span class="card-status-pill"><span class="status-dot"></span><span id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span></span><?php } ?>
 
                                             <?php
                                             $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
@@ -339,6 +336,8 @@
                                         <?php } ?>
                                     </a>
 
+                                    <?php $progress = !empty($item->total_episodes) ? min(100, (int) $item->episode / (int) $item->total_episodes * 100) : 0; ?>
+                                    <div class="card-progress" aria-label="Progression des épisodes"><span style="width: <?php echo $progress; ?>%"></span></div>
                                     <?php if ($isOwner) { ?>
                                     <div class="card-actions-bottom">
                                         <?php if ($isPendingReport) { ?>
@@ -373,17 +372,15 @@
 
                                         <a href="<?php echo base_url('m/' . $item->id); ?>"
                                             class="btn-icon btn-edit-sm">Modifier</a>
-                                        <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
+                                        <form class="card-delete-form" action="<?php echo base_url('d/' . $item->id); ?>" method="post"
                                             style="display: inline; margin: 0;">
                                             <?php echo csrf_field(); ?>
                                             <button type="submit"
-                                                onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette carte ?');"
                                                 class="btn-icon btn-delete-sm"
                                                 style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Supprimer</button>
                                         </form>
                                     </div>
                                     <?php } else { ?>
-                                    <div style="padding-bottom: 1.5rem;"></div>
                                     <?php } ?>
                                 </div>
                                 <?php } ?>

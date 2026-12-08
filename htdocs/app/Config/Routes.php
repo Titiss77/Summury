@@ -28,6 +28,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->post('s', 'ItemController::save');
     $routes->post('d/(:num)', 'ItemController::delete/$1');
     $routes->post('e/(:num)', 'ItemController::incrementEpisode/$1');
+    $routes->post('status/(:num)', 'ItemController::cycleStatus/$1');
     $routes->post('o', 'ItemController::updateOrder');
     $routes->get('g', 'ItemController::checkToGlobal');
     $routes->post('u/(:num)', 'ItemController::turnToAdmin/$1');
