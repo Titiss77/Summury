@@ -195,7 +195,6 @@
                         d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
                 </svg>
                 <span class="header-search-dot" id="header-search-dot" hidden></span>
-                <kbd class="search-shortcut">Ctrl K</kbd>
             </button>
             <?php } ?>
 
@@ -499,7 +498,6 @@
             </div>
 
             <div class="search-modal-body">
-                <div id="command-search-results" class="command-search-results" aria-live="polite"></div>
                 <div class="search-modal-filters">
                     <div class="search-modal-field">
                         <label for="statusFilter" class="search-modal-label">Statut</label>

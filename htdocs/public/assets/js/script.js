@@ -100,8 +100,6 @@ window.CardApp = (function () {
 
     const FILTER_KEY = 'cardFilters';
     let searchModalBound = false;
-    const commandCardDocuments = new Map();
-    let commandSearchToken = 0;
 
     function getBaseUrl() {
         const base = (window.siteConfig && window.siteConfig.baseUrl) ? window.siteConfig.baseUrl : '/';
@@ -153,7 +151,6 @@ window.CardApp = (function () {
         const statusFilter = document.getElementById('statusFilter');
         const categoryFilter = document.getElementById('categoryFilter');
         const resetModalBtn = document.getElementById('btn-reset-search-modal');
-        const commandResults = document.getElementById('command-search-results');
 
         if (!modal || !trigger || !searchInput) return;
         searchModalBound = true;
@@ -161,7 +158,6 @@ window.CardApp = (function () {
         const openModal = () => {
             modal.hidden = false;
             document.body.style.overflow = 'hidden';
-            renderCommandResults();
             setTimeout(() => {
                 searchInput.focus();
                 searchInput.select();
@@ -180,7 +176,6 @@ window.CardApp = (function () {
             if (typeof window.applyCardFilters === 'function') {
                 window.applyCardFilters();
             }
-            renderCommandResults();
         };
 
         trigger.addEventListener('click', openModal);
@@ -197,14 +192,12 @@ window.CardApp = (function () {
             searchInput.value = '';
             searchInput.focus();
             if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
-            renderCommandResults();
         });
 
         resetModalBtn?.addEventListener('click', resetAllFilters);
 
         searchInput.addEventListener('input', () => {
             if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
-            renderCommandResults();
         });
 
         statusFilter?.addEventListener('change', () => {
@@ -228,44 +221,6 @@ window.CardApp = (function () {
         });
 
         window.resetCardFilters = resetAllFilters;
-
-        async function renderCommandResults() {
-            if (!commandResults) return;
-            const query = searchInput.value.trim().toLocaleLowerCase('fr');
-            commandResults.replaceChildren();
-            if (!query) return;
-            const token = ++commandSearchToken;
-            const sources = new Map(Array.from(document.querySelectorAll('.searchable-card')).map((card) => [card.dataset.id, card]));
-            const tabs = Array.from(document.querySelectorAll('nav.category-nav .nav-tab')).map((tab) => tab.href);
-            await Promise.all(tabs.map(async (url) => {
-                if (!commandCardDocuments.has(url)) {
-                    commandCardDocuments.set(url, fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-                        .then((response) => response.text())
-                        .then((html) => new DOMParser().parseFromString(html, 'text/html'))
-                        .catch(() => null));
-                }
-                const doc = await commandCardDocuments.get(url);
-                doc?.querySelectorAll('.searchable-card').forEach((card) => { if (!sources.has(card.dataset.id)) sources.set(card.dataset.id, card); });
-            }));
-            if (token !== commandSearchToken || !searchInput.value.trim()) return;
-            const matches = Array.from(sources.values()).filter((card) => {
-                const title = card.querySelector('.card-title')?.textContent.toLocaleLowerCase('fr') || '';
-                const desc = card.querySelector('.card-desc')?.textContent.toLocaleLowerCase('fr') || '';
-                return title.includes(query) || desc.includes(query);
-            }).slice(0, 8);
-            matches.forEach((card) => {
-                const link = card.querySelector('.card-link-block');
-                const row = document.createElement('div'); row.className = 'command-result';
-                const img = card.querySelector('.card-image img');
-                if (img) { const thumb = document.createElement('img'); thumb.src = img.src; thumb.alt = ''; row.append(thumb); }
-                const title = document.createElement('a'); title.href = link?.href || '#'; title.target = '_blank'; title.className = 'command-result-title'; title.textContent = card.querySelector('.card-title')?.textContent.trim() || '';
-                const meta = document.createElement('span'); meta.textContent = `${card.dataset.status || ''} · ${card.querySelector('.badge-season')?.textContent.trim() || ''} ${card.querySelector('.badge-episode')?.textContent.trim() || ''}`;
-                const content = document.createElement('div'); content.className = 'command-result-content'; content.append(title, meta); row.append(content);
-                const increment = card.querySelector('.btn-increment-episode');
-                if (increment) { initIncrementButtons(card); const add = document.createElement('button'); add.type = 'button'; add.className = 'command-result-add'; add.textContent = '+1'; add.addEventListener('click', () => { increment.click(); setTimeout(() => { const badge = card.querySelector('.badge-episode'); if (badge) meta.textContent = `${card.dataset.status || ''} · ${card.querySelector('.badge-season')?.textContent.trim() || ''} ${badge.textContent.trim()}`; }, 250); }); row.append(add); }
-                commandResults.append(row);
-            });
-        }
     }
 
     function initSearchAndFilters(container) {
@@ -544,12 +499,6 @@ window.CardApp = (function () {
                         if (epTotalSpan && 'new_total_episodes' in data) {
                             epTotalSpan.innerText = data.new_total_episodes ? ` / ${data.new_total_episodes}` : '';
                         }
-                        if (card) {
-                            const total = parseInt(data.new_total_episodes || epTotalSpan?.textContent.replace(/\D/g, '') || '0', 10);
-                            const current = parseInt(data.new_episode, 10) || 0;
-                            const bar = card.querySelector('.card-progress span');
-                            if (bar && total > 0) bar.style.width = `${Math.min(100, current / total * 100)}%`;
-                        }
                         if (data.status) {
                             if (statusSpan) statusSpan.innerText = data.status;
                             if (card) {
@@ -574,7 +523,6 @@ window.CardApp = (function () {
                         if (typeof window.CardApp.invalidateCurrentNavCache === 'function') {
                             window.CardApp.invalidateCurrentNavCache();
                         }
-                        commandCardDocuments.clear();
 
                         window.showToast(
                             data.status === 'Terminé' ? 'Série marquée comme terminée !' : 'Épisode ajouté avec succès !',
@@ -739,106 +687,12 @@ window.CardApp = (function () {
         initReportButtons(container);
         initSortable(container);
         initLiveDispoChecks(container);
-        initCardQuickActions(container);
-        initDetailsMemory(container);
-    }
-
-    function initCardQuickActions(container) {
-        if (document.documentElement.dataset.quickActionsBound === '1') return;
-        document.documentElement.dataset.quickActionsBound = '1';
-        document.addEventListener('click', async (e) => {
-            const statusButton = e.target.closest('[data-status-toggle]');
-            if (statusButton) {
-                e.preventDefault(); e.stopPropagation(); statusButton.disabled = true;
-                try {
-                    const response = await fetch(`${getBaseUrl()}status/${statusButton.dataset.id}`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken } });
-                    const data = await response.json(); syncCsrfToken(data.csrf_token);
-                    if (!response.ok || !data.success) throw new Error(data.error);
-                    const card = statusButton.closest('.card'); card.dataset.status = data.status;
-                    statusButton.querySelector('[id^="status-text-"]').textContent = data.status;
-                    if (typeof window.CardApp.invalidateCurrentNavCache === 'function') window.CardApp.invalidateCurrentNavCache();
-                    commandCardDocuments.clear();
-                } catch (_) { window.showToast('Impossible de changer le statut.', 'danger'); }
-                finally { statusButton.disabled = false; }
-                return;
-            }
-            const form = e.target.closest('.card-delete-form');
-            if (!form) return;
-            e.preventDefault();
-            const card = form.closest('.card'); const id = card?.dataset.id;
-            try {
-                const response = await fetch(form.action, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken }, body: new FormData(form) });
-                const data = await response.json(); syncCsrfToken(data.csrf_token);
-                if (!response.ok || !data.success) throw new Error();
-                const marker = document.createComment('deleted-card'); card.before(marker);
-                card.classList.add('card-leaving'); setTimeout(() => card.remove(), 220);
-                if (typeof window.CardApp.invalidateCurrentNavCache === 'function') window.CardApp.invalidateCurrentNavCache();
-                commandCardDocuments.clear();
-                showUndoToast(id, card, form, marker);
-            } catch (_) { window.showToast('Impossible de déplacer la carte dans la corbeille.', 'danger'); }
-        });
-    }
-
-    function showUndoToast(id, card, sourceForm, marker) {
-        const container = document.getElementById('toast-container'); if (!container) return;
-        const toast = document.createElement('div'); toast.className = 'toast toast-success';
-        const label = document.createElement('span'); label.textContent = 'Carte envoyée à la corbeille — ';
-        const undo = document.createElement('button'); undo.type = 'button'; undo.textContent = 'Annuler';
-        let expirationTimer;
-        undo.addEventListener('click', async () => {
-            if (undo.disabled) return;
-            undo.disabled = true;
-            try {
-                const response = await fetch(`${getBaseUrl()}rr/${id}`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken }, body: new FormData(sourceForm) });
-                const data = await response.json(); syncCsrfToken(data.csrf_token); if (!data.success) throw new Error();
-                clearTimeout(expirationTimer);
-                card.classList.remove('card-leaving'); if (marker.parentNode) marker.replaceWith(card);
-                if (typeof window.CardApp.invalidateCurrentNavCache === 'function') window.CardApp.invalidateCurrentNavCache();
-                commandCardDocuments.clear();
-                toast.remove(); window.showToast('Carte restaurée.', 'success');
-            } catch (_) { undo.disabled = false; window.showToast('Impossible de restaurer la carte.', 'danger'); }
-        });
-        toast.append(label, undo); container.append(toast); requestAnimationFrame(() => toast.classList.add('show'));
-        expirationTimer = setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); marker.remove(); }, 5000);
-    }
-
-    function initDetailsMemory(container) {
-        const details = container.querySelectorAll('details.division-section, details.subcategory-details');
-        const key = 'openCardDetails';
-        let opened = new Set(); try { opened = new Set(JSON.parse(sessionStorage.getItem(key) || '[]')); } catch (_) {}
-        details.forEach((detail) => {
-            if (detail.id && opened.has(detail.id)) detail.open = true;
-            if (detail.dataset.memoryBound === '1') return;
-            detail.dataset.memoryBound = '1';
-            detail.addEventListener('toggle', () => {
-                const ids = new Set(); document.querySelectorAll('details[open][id]').forEach((el) => ids.add(el.id));
-                try { sessionStorage.setItem(key, JSON.stringify([...ids])); } catch (_) {}
-            });
-        });
-        container.querySelectorAll('details.division-section').forEach((section) => {
-            const summary = section.querySelector(':scope > summary'); if (!summary || summary.querySelector('.details-toggle-all')) return;
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'details-toggle-all'; button.textContent = 'Tout déplier';
-            button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const opening = !Array.from(section.querySelectorAll('details.subcategory-details')).every((d) => d.open); section.querySelectorAll('details.subcategory-details').forEach((d) => { d.open = opening; }); button.textContent = opening ? 'Tout replier' : 'Tout déplier'; });
-            summary.append(button);
-        });
-        container.querySelectorAll('.section-toggle-all').forEach((button) => {
-            if (button.dataset.bound === '1') return;
-            button.dataset.bound = '1';
-            button.addEventListener('click', () => {
-                const section = button.closest('.header-section');
-                const details = Array.from(section.querySelectorAll('details.division-section, details.subcategory-details'));
-                const opening = !details.every((detail) => detail.open);
-                details.forEach((detail) => { detail.open = opening; });
-                button.textContent = opening ? 'Tout replier' : 'Tout déplier';
-            });
-        });
     }
 
     return {
         getBaseUrl,
         syncCsrfToken,
         bindCategoryEvents,
-        bindIncrementButtons: initIncrementButtons,
         invalidateCurrentNavCache: null,
         clearAllNavCaches: null,
     };

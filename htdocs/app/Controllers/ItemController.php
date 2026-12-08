@@ -267,10 +267,6 @@ class ItemController extends BaseController
                 $this->model->delete($id);
                 (new AuditLogModel())->logAction('Suppression Carte', "Suppression de la carte ID {$id} ('{$titre}').");
 
-                if ($this->request->isAJAX()) {
-                    return $this->response->setJSON(['success' => true, 'id' => (int) $id, 'csrf_token' => csrf_hash()]);
-                }
-
                 $backUrl = $this->request->getUserAgent()->getReferrer() ?: site_url('/');
                 $separator = (str_contains($backUrl, '?')) ? '&' : '?';
 
@@ -278,19 +274,6 @@ class ItemController extends BaseController
             }
         }
         return redirect()->back();
-    }
-
-    public function cycleStatus($id)
-    {
-        $item = $this->model->find($id);
-        if (!$item || !$this->canManageItem($item)) {
-            return $this->response->setStatusCode($item ? 403 : 404)->setJSON(['success' => false, 'error' => 'Action impossible.', 'csrf_token' => csrf_hash()]);
-        }
-        $statuses = ['En cours', 'En pause', 'À voir'];
-        $index = array_search($item->status, $statuses, true);
-        $status = $statuses[(($index === false ? -1 : $index) + 1) % count($statuses)];
-        $this->model->update($id, ['status' => $status]);
-        return $this->response->setJSON(['success' => true, 'status' => $status, 'csrf_token' => csrf_hash()]);
     }
 
     /**
@@ -597,10 +580,6 @@ class ItemController extends BaseController
         if ($item && ((int) $item->id_user === (int) auth()->id() || $isSuperAdmin)) {
             $this->model->builder()->where('id', $id)->update(['deleted_at' => null]);
             (new AuditLogModel())->logAction('Restauration', "La carte ID {$id} ('{$item->titre}') a été restaurée de la corbeille.");
-
-            if ($this->request->isAJAX()) {
-                return $this->response->setJSON(['success' => true, 'csrf_token' => csrf_hash()]);
-            }
 
             return redirect()->back()->with('message', "La carte '{$item->titre}' a été restaurée avec succès.");
         }
