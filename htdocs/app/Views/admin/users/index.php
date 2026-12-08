@@ -91,7 +91,7 @@
 /* Style des Badges et Boutons */
 .status-badge {
     padding: 6px 12px;
-    border-radius: 20px;
+    border-radius: var(--radius-sm);
     font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;

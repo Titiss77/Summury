@@ -19,9 +19,9 @@
     </p>
     <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
         <a href="<?php echo base_url('y'); ?>" class="btn btn-primary"
-            style="padding: 14px 32px; font-size: 1.1rem; border-radius: 50px;">Créer mon compte gratuit</a>
-        <a href="<?php echo base_url('z'); ?>" class="btn btn-cancel"
-            style="padding: 14px 32px; font-size: 1.1rem; border-radius: 50px;">Me connecter</a>
+            style="padding: 14px 32px; font-size: 1.1rem;">Créer mon compte gratuit</a>
+        <a href="<?php echo base_url('z'); ?>" class="btn btn-cancel" style="padding: 14px 32px; font-size: 1.1rem;">Me
+            connecter</a>
     </div>
 </div>
 

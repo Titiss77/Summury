@@ -1,3 +1,11 @@
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('fonts/inter-v18-latin-regular.woff2') format('woff2');
+}
+
 :root {
     /* Typographie */
     --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont,
@@ -22,16 +30,24 @@
     --space-5: 1.25rem;
     --space-8: 2rem;
 
-    /* Arrondis */
-    --radius-sm: 0.375rem;
-    --radius-md: 0.625rem;
-    --radius-lg: 0.875rem;
-    --radius-xl: 1.125rem;
+    /* Arrondis plus nets (Style SaaS / Pro) */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
     --radius-pill: 9999px;
+    /* À réserver UNIQUEMENT aux petits badges de statut */
 
-    /* Transitions */
-    --transition: 180ms ease;
-    --transition-smooth: 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    /* Transitions plus vives */
+    --transition: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    --transition-smooth: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Ombres plus fines et réalistes */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.12);
+    --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
 
     /* Couleurs fonctionnelles */
     --danger: #ef4444;
@@ -48,13 +64,6 @@
     --info: #b58b4a;
     --info-bg: rgba(181, 139, 74, 0.12);
     --info-text: #98733d;
-
-    /* Ombres */
-    --shadow-xs: 0 1px 2px var(--shadow-color);
-    --shadow-sm: 0 2px 6px var(--shadow-color);
-    --shadow-md: 0 5px 14px var(--shadow-color);
-    --shadow-lg: 0 12px 30px var(--shadow-color);
-    --shadow-hover: 0 10px 24px var(--shadow-hover-color);
 }
 
 /* =========================================

@@ -11,7 +11,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px 4px 5px;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
     background-color: var(--bg-card);
     border: 1px solid var(--border-color);
     color: var(--text-main);
@@ -364,7 +364,7 @@
     max-height: 86vh;
     background-color: var(--bg-card);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     display: flex;
     flex-direction: column;
