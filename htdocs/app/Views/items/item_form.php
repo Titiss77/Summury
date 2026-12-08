@@ -51,30 +51,13 @@
 
             <div class="col-half">
                 <label for="sous_categorie_select" class="form-label">Sous-catégorie (Optionnel)</label>
+                <?php
+                $itemSub = isset($item) ? (string) ($item->sous_categorie ?? '') : '';
+                $subCategoriesByDivision = $subCategoriesByDivision ?? [];
+                ?>
                 <select id="sous_categorie_select" name="sous_categorie_select" class="form-control"
-                    onchange="toggleNewSubCategory()">
+                    data-initial-subcategory="<?php echo esc($itemSub, 'attr'); ?>" onchange="toggleNewSubCategory()">
                     <option value="">-- Aucune --</option>
-                    <?php
-                    $itemSub = isset($item) ? $item->sous_categorie : '';
-$found = false;
-
-if (isset($subCategories) && is_array($subCategories)) {
-    foreach ($subCategories as $sub) {
-        $selected = ($itemSub === $sub) ? 'selected' : '';
-        if ($selected) {
-            $found = true;
-        }
-        ?>
-                    <option value="<?php echo esc($sub); ?>" <?php echo $selected; ?>><?php echo esc($sub); ?></option>
-                    <?php
-    }
-}
-?>
-
-                    <?php if ($itemSub && !$found) { ?>
-                    <option value="<?php echo esc($itemSub); ?>" selected><?php echo esc($itemSub); ?></option>
-                    <?php } ?>
-
                     <option value="__NEW__" style="font-weight: bold; color: var(--primary);">+ Créer une nouvelle...
                     </option>
                 </select>
@@ -126,9 +109,9 @@ if (isset($subCategories) && is_array($subCategories)) {
                 <label for="description" class="form-label">Description</label>
                 <?php
                 $descLen = isset($item) ? mb_strlen($item->description ?? '') : 0;
-// Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
-$maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
-?>
+                // Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
+                $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
+                ?>
                 <textarea id="description" name="description" class="form-control" rows="1"
                     <?php echo $maxLimitAttr; ?>><?php echo isset($item) ? esc($item->description) : ''; ?></textarea>
                 <small id="char-count"
@@ -233,5 +216,97 @@ $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
         </div>
     </form>
 </div>
+
+<script>
+(function() {
+    const subCategoriesByDivision = <?php echo json_encode($subCategoriesByDivision, JSON_UNESCAPED_UNICODE); ?>;
+    const divisionSelect = document.getElementById('id_division');
+    const subSelect = document.getElementById('sous_categorie_select');
+    if (!divisionSelect || !subSelect) return;
+
+    const divisionNames = {};
+    Array.from(divisionSelect.options).forEach((opt) => {
+        if (opt.value) divisionNames[opt.value] = opt.textContent.trim();
+    });
+
+    const sortFr = (list) => [...list].sort((a, b) => a.localeCompare(b, 'fr', {
+        sensitivity: 'base'
+    }));
+
+    function rebuildSubCategories(selectedValue) {
+        const divisionId = divisionSelect.value;
+        const currentValue = selectedValue !== undefined ? selectedValue : subSelect.value;
+
+        subSelect.replaceChildren();
+        subSelect.appendChild(new Option('-- Aucune --', ''));
+
+        let foundSelected = currentValue === '' || currentValue === '__NEW__';
+
+        if (divisionId) {
+            const list = sortFr(subCategoriesByDivision[divisionId] || []);
+            list.forEach((sub) => {
+                const opt = new Option(sub, sub);
+                opt.dataset.divisionId = divisionId;
+                if (sub === currentValue) {
+                    opt.selected = true;
+                    foundSelected = true;
+                }
+                subSelect.appendChild(opt);
+            });
+        } else {
+            Object.keys(divisionNames).forEach((divId) => {
+                const list = sortFr(subCategoriesByDivision[divId] || []);
+                if (!list.length) return;
+                const group = document.createElement('optgroup');
+                group.label = divisionNames[divId];
+                list.forEach((sub) => {
+                    const opt = new Option(sub, sub);
+                    opt.dataset.divisionId = divId;
+                    if (!foundSelected && sub === currentValue) {
+                        opt.selected = true;
+                        foundSelected = true;
+                    }
+                    group.appendChild(opt);
+                });
+                subSelect.appendChild(group);
+            });
+        }
+
+        if (!foundSelected && currentValue) {
+            const preservedOpt = new Option(currentValue, currentValue);
+            preservedOpt.selected = true;
+            subSelect.appendChild(preservedOpt);
+        }
+
+        const newOpt = new Option('+ Créer une nouvelle...', '__NEW__');
+        newOpt.style.fontWeight = 'bold';
+        newOpt.style.color = 'var(--primary)';
+        if (currentValue === '__NEW__') newOpt.selected = true;
+        subSelect.appendChild(newOpt);
+
+        if (typeof window.toggleNewSubCategory === 'function') {
+            window.toggleNewSubCategory();
+        }
+    }
+
+    divisionSelect.addEventListener('change', () => {
+        rebuildSubCategories(subSelect.value);
+    });
+
+    subSelect.addEventListener('change', () => {
+        const chosenOption = subSelect.selectedOptions[0];
+        if (!divisionSelect.value && chosenOption && chosenOption.dataset.divisionId) {
+            const chosenSub = subSelect.value;
+            divisionSelect.value = chosenOption.dataset.divisionId;
+            divisionSelect.dispatchEvent(new Event('change', {
+                bubbles: true
+            }));
+            rebuildSubCategories(chosenSub);
+        }
+    });
+
+    rebuildSubCategories(subSelect.dataset.initialSubcategory || '');
+})();
+</script>
 
 <?php echo $this->endSection(); ?>

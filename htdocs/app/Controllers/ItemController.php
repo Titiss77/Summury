@@ -46,22 +46,33 @@ class ItemController extends BaseController
         }
 
         $userId = auth()->loggedIn() ? auth()->id() : null;
-        $subCategories = [];
+        $subCategoriesByDivision = [];
 
         if ($userId) {
-            $subCategories = $this
-                ->model
+            $rows = $this->model->builder()
+                ->select('id_division, sous_categorie')
                 ->where('id_user', $userId)
-                ->where('sous_categorie IS NOT NULL')
+                ->where('deleted_at IS NULL', null, false)
+                ->where('sous_categorie IS NOT NULL', null, false)
                 ->where('sous_categorie !=', '')
-                ->distinct()
-                ->findColumn('sous_categorie') ?? [];
+                ->groupBy('id_division, sous_categorie')
+                ->orderBy('sous_categorie', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $divId = (int) $row['id_division'];
+                $subName = trim((string) $row['sous_categorie']);
+                if ('' !== $subName) {
+                    $subCategoriesByDivision[$divId][] = $subName;
+                }
+            }
         }
 
         $data = [
             'headers' => [],
             'divisions' => $this->model->getDivisions(),
-            'subCategories' => $subCategories,
+            'subCategoriesByDivision' => $subCategoriesByDivision,
             'statuts' => $this->statutModel->where('nom !=', 'Public')->orderBy('ordre', 'ASC')->findAll(),
             'item' => $item,
             'view' => 'items/item_form',
