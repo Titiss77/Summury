@@ -126,7 +126,11 @@ window.CardApp = (function () {
     let searchModalBound = false;
     let commandCardsPromise = null;
     let commandRenderToken = 0;
-    const ACCORDION_STATE_KEY = 'openAccordionIds_v1';
+    const accordionState = Object.create(null);
+
+    try {
+        sessionStorage.removeItem('openAccordionIds_v1');
+    } catch (_) {}
 
     function getBaseUrl() {
         const base = (window.siteConfig && window.siteConfig.baseUrl) ? window.siteConfig.baseUrl : '/';
@@ -657,11 +661,6 @@ window.CardApp = (function () {
                 if (match) visible++;
             });
 
-            let openByDefault = false;
-            try {
-                openByDefault = localStorage.getItem('defaultOpenDivisions') === 'true';
-            } catch (_) {}
-
             const hasFilter = Boolean(query || status || category);
 
             scope.querySelectorAll('details.division-section, details.subcategory-details').forEach((detail) => {
@@ -669,8 +668,8 @@ window.CardApp = (function () {
                 detail.hidden = !hasVisible;
                 if (hasFilter) {
                     detail.open = hasVisible;
-                } else if (openByDefault && detail.classList.contains('division-section')) {
-                    detail.open = hasVisible;
+                } else if (detail.id && Object.prototype.hasOwnProperty.call(accordionState, detail.id)) {
+                    detail.open = Boolean(accordionState[detail.id]);
                 }
             });
             updateAccordionButtons(scope);
@@ -996,21 +995,10 @@ window.CardApp = (function () {
         });
     }
 
-    function readAccordionState() {
-        try {
-            const state = JSON.parse(sessionStorage.getItem(ACCORDION_STATE_KEY) || '{}');
-            return state && typeof state === 'object' ? state : {};
-        } catch (_) {
-            return {};
-        }
-    }
-
     function saveAccordionState(scope) {
-        const state = readAccordionState();
         scope.querySelectorAll('details[id].division-section, details[id].subcategory-details').forEach((detail) => {
-            state[detail.id] = detail.open;
+            accordionState[detail.id] = detail.open;
         });
-        try { sessionStorage.setItem(ACCORDION_STATE_KEY, JSON.stringify(state)); } catch (_) {}
     }
 
     function updateAccordionButtons(scope) {
@@ -1026,10 +1014,21 @@ window.CardApp = (function () {
     function initAccordions(container) {
         if (container.nodeType === 9) container = container.querySelector('main.container') || container.documentElement;
         const details = Array.from(container.querySelectorAll('details[id].division-section, details[id].subcategory-details'));
-        const state = readAccordionState();
+
+        let openByDefault = false;
+        try {
+            openByDefault = localStorage.getItem('defaultOpenDivisions') === 'true';
+        } catch (_) {}
+
         details.forEach((detail) => {
-            if (Object.prototype.hasOwnProperty.call(state, detail.id)) detail.open = Boolean(state[detail.id]);
-            else state[detail.id] = detail.open;
+            if (Object.prototype.hasOwnProperty.call(accordionState, detail.id)) {
+                detail.open = Boolean(accordionState[detail.id]);
+            } else {
+                if (openByDefault && detail.classList.contains('division-section')) {
+                    detail.open = true;
+                }
+                accordionState[detail.id] = detail.open;
+            }
         });
 
         const url = new URL(window.location.href);
@@ -1038,20 +1037,19 @@ window.CardApp = (function () {
             const division = container.querySelector(`#div-${CSS.escape(openDivision)}`);
             if (division) {
                 division.open = true;
-                state[division.id] = true;
+                accordionState[division.id] = true;
                 const subOpen = url.searchParams.get('subopen');
                 if (subOpen) {
                     division.querySelectorAll('details.subcategory-details').forEach((sub) => {
                         const label = sub.querySelector('.subcategory-title')?.textContent.trim() || '';
                         if (label === subOpen) {
                             sub.open = true;
-                            state[sub.id] = true;
+                            accordionState[sub.id] = true;
                         }
                     });
                 }
             }
         }
-        try { sessionStorage.setItem(ACCORDION_STATE_KEY, JSON.stringify(state)); } catch (_) {}
 
         if (container.dataset.accordionsBound !== '1') {
             container.dataset.accordionsBound = '1';
