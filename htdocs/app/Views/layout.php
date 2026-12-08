@@ -560,6 +560,8 @@
                     <?php if (auth()->loggedIn()) { ?>
                     <li><a href="<?php echo base_url('p'); ?>">Mon Profil</a></li>
                     <li><a href="<?php echo base_url('m'); ?>">Ajouter une carte</a></li>
+                    <li><a href="https://www.myutaku.com/" target="_blank">Agenda MyUtaku</a>
+                    </li>
                     <?php } else { ?>
                     <li><a href="<?php echo base_url('z'); ?>">Connexion</a></li>
                     <li><a href="<?php echo base_url('y'); ?>">Créer un compte</a></li>
