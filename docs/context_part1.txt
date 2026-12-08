@@ -7507,30 +7507,6 @@ document.addEventListener("DOMContentLoaded", function() {
     </span>
     <?php } ?>
 </div>
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    let dismissed = [];
-    try {
-        dismissed = JSON.parse(localStorage.getItem('dismissedReleases') || '[]');
-    } catch (_) {}
-
-    const badges = document.querySelectorAll('.release-badge');
-    badges.forEach(function(badge) {
-        const key = badge.getAttribute('data-key');
-        if (!dismissed.includes(key)) {
-            badge.style.display = 'inline-block';
-            badge.classList.add('fade-in');
-            badge.addEventListener('click', function() {
-                this.style.display = 'none';
-                dismissed.push(key);
-                try {
-                    localStorage.setItem('dismissedReleases', JSON.stringify(dismissed));
-                } catch (_) {}
-            });
-        }
-    });
-});
-</script>
 <?php } ?>
 
 <!-- Boutons d'actions : uniquement Ajout de carte & Corbeille -->
