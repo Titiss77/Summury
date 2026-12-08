@@ -100,6 +100,7 @@ $profileJsVersion = file_exists(FCPATH . 'assets/profile.js') ? filemtime(FCPATH
 $categoriesNavVersion = file_exists(FCPATH . 'assets/categories-nav.js') ? filemtime(FCPATH . 'assets/categories-nav.js') : '1';
 $currentPath = trim((string) uri_string(), '/');
 $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
+$hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
 ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/style.css?v=' . $styleCssVersion); ?>">
@@ -177,13 +178,25 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
 
     <header class="main-header">
         <h1>
-            <a href="<?php echo base_url('/'); ?>" style="color:inherit; font-family: var(--title-font-family);;">
+            <a href="<?php echo base_url('/'); ?>" style="color:inherit; font-family: var(--title-font-family);">
                 <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
         </h1>
 
         <div class="user-nav">
+            <?php if ($hasCategoryTabs) { ?>
+            <button type="button" id="header-search-trigger" class="header-search-btn"
+                aria-label="Rechercher et filtrer les cartes (Ctrl+K)" title="Rechercher & filtrer (Ctrl+K)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"
+                    aria-hidden="true">
+                    <path
+                        d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                </svg>
+                <span class="header-search-dot" id="header-search-dot" hidden></span>
+            </button>
+            <?php } ?>
+
             <!-- Navigation conditionnelle selon l'état de connexion -->
             <?php if (auth()->loggedIn()) {
                 $navUser = auth()->user();
@@ -412,29 +425,101 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
         </div>
     </header>
 
-    <!-- Onglets de navigation principaux (Headers) -->
-    <?php if (isset($headersWithNoLogin) && !empty($headersWithNoLogin)) { ?>
-    <?php if (auth()->loggedIn() && isset($headersWithLogin) && !empty($headersWithLogin)) { ?>
-    <nav class="category-nav container">
-        <?php foreach ($headersWithLogin as $h) { ?>
-        <a href="<?php echo base_url('c/' . $h['id']); ?>"
-            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
-            <?php echo esc($h['nom']); ?>
-        </a>
+    <!-- Barre unifiée : Onglets de catégories + Actions rapides -->
+    <?php if ($hasCategoryTabs) {
+        $navHeadersList = (auth()->loggedIn() && isset($headersWithLogin) && !empty($headersWithLogin))
+            ? $headersWithLogin
+            : $headersWithNoLogin;
+        ?>
+    <div class="sub-header-bar container">
+        <nav class="category-nav" aria-label="Catégories">
+            <?php foreach ($navHeadersList as $h) { ?>
+            <a href="<?php echo base_url('c/' . $h['id']); ?>"
+                class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
+                <?php echo esc($h['nom']); ?>
+            </a>
+            <?php } ?>
+        </nav>
+
+        <?php if (auth()->loggedIn()) { ?>
+        <div class="sub-header-actions">
+            <a href="<?php echo base_url('r'); ?>" class="btn-trash-icon" title="Cartes supprimées (Corbeille)"
+                aria-label="Cartes supprimées">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"
+                    aria-hidden="true">
+                    <path
+                        d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                    <path
+                        d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" />
+                </svg>
+            </a>
+            <a href="<?php echo base_url('m'); ?>" class="btn btn-success btn-add-card">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16"
+                    aria-hidden="true">
+                    <path fill-rule="evenodd"
+                        d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2" />
+                </svg>
+                <span>Ajouter</span>
+            </a>
+        </div>
         <?php } ?>
-    </nav>
-    <?php } else { ?>
-    <nav class="category-nav container">
-        <?php foreach ($headersWithNoLogin as $h) { ?>
-        <a href="<?php echo base_url('c/' . $h['id']); ?>"
-            class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
-            <?php echo esc($h['nom']); ?>
-        </a>
-        <?php } ?>
-    </nav>
-    <?php } ?>
+    </div>
     <?php } else { ?>
     <nav class="category-nav container"></nav>
+    <?php } ?>
+
+    <!-- Popup de recherche & filtres -->
+    <?php if ($hasCategoryTabs) { ?>
+    <div id="search-modal" class="search-modal-backdrop" hidden role="dialog" aria-modal="true"
+        aria-labelledby="search-modal-title">
+        <div class="search-modal">
+            <div class="search-modal-header">
+                <div class="search-modal-input-wrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="currentColor"
+                        viewBox="0 0 16 16" aria-hidden="true">
+                        <path
+                            d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                    </svg>
+                    <label for="liveSearch" id="search-modal-title" class="sr-only">Rechercher une œuvre</label>
+                    <input type="text" id="liveSearch" class="search-modal-input"
+                        placeholder="Rechercher une œuvre... (titre, description)" autocomplete="off">
+                    <button type="button" id="search-clear-input" class="search-modal-clear" aria-label="Effacer"
+                        hidden>&times;</button>
+                </div>
+                <button type="button" class="search-modal-close" data-close-search-modal
+                    aria-label="Fermer">&times;</button>
+            </div>
+
+            <div class="search-modal-body">
+                <div class="search-modal-filters">
+                    <div class="search-modal-field">
+                        <label for="statusFilter" class="search-modal-label">Statut</label>
+                        <select id="statusFilter" class="form-control card-filter-select"
+                            aria-label="Filtrer par statut">
+                            <option value="">Tous les statuts</option>
+                        </select>
+                    </div>
+                    <div class="search-modal-field">
+                        <label for="categoryFilter" class="search-modal-label">Catégorie</label>
+                        <select id="categoryFilter" class="form-control card-filter-select"
+                            aria-label="Filtrer par catégorie">
+                            <option value="">Toutes les catégories</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="search-modal-footer">
+                <span id="cardResultCount" class="card-result-count" aria-live="polite"></span>
+                <div class="search-modal-footer-actions">
+                    <button type="button" id="btn-reset-search-modal" class="btn btn-cancel btn-sm"
+                        hidden>Réinitialiser</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-close-search-modal>Voir les
+                        résultats</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <?php } ?>
 
     <!-- Conteneur principal injectant le contenu des vues enfants -->

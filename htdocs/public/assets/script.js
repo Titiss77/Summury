@@ -98,6 +98,9 @@ window.retourAuxCartes = function (event, fallbackUrl) {
 window.CardApp = (function () {
     'use strict';
 
+    const FILTER_KEY = 'cardFilters';
+    let searchModalBound = false;
+
     function getBaseUrl() {
         const base = (window.siteConfig && window.siteConfig.baseUrl) ? window.siteConfig.baseUrl : '/';
         return base.endsWith('/') ? base : base + '/';
@@ -139,35 +142,138 @@ window.CardApp = (function () {
         });
     }
 
+    function bindSearchModalOnce() {
+        if (searchModalBound) return;
+        const modal = document.getElementById('search-modal');
+        const trigger = document.getElementById('header-search-trigger');
+        const searchInput = document.getElementById('liveSearch');
+        const clearInputBtn = document.getElementById('search-clear-input');
+        const statusFilter = document.getElementById('statusFilter');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const resetModalBtn = document.getElementById('btn-reset-search-modal');
+
+        if (!modal || !trigger || !searchInput) return;
+        searchModalBound = true;
+
+        const openModal = () => {
+            modal.hidden = false;
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => {
+                searchInput.focus();
+                searchInput.select();
+            }, 30);
+        };
+
+        const closeModal = () => {
+            modal.hidden = true;
+            document.body.style.overflow = '';
+        };
+
+        const resetAllFilters = () => {
+            searchInput.value = '';
+            if (statusFilter) statusFilter.value = '';
+            if (categoryFilter) categoryFilter.value = '';
+            if (typeof window.applyCardFilters === 'function') {
+                window.applyCardFilters();
+            }
+        };
+
+        trigger.addEventListener('click', openModal);
+
+        modal.querySelectorAll('[data-close-search-modal]').forEach((btn) => {
+            btn.addEventListener('click', closeModal);
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        clearInputBtn?.addEventListener('click', () => {
+            searchInput.value = '';
+            searchInput.focus();
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+        });
+
+        resetModalBtn?.addEventListener('click', resetAllFilters);
+
+        searchInput.addEventListener('input', () => {
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+        });
+
+        statusFilter?.addEventListener('change', () => {
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+        });
+
+        categoryFilter?.addEventListener('change', () => {
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (modal.hidden) openModal();
+                else closeModal();
+                return;
+            }
+            if (e.key === 'Escape' && !modal.hidden) {
+                closeModal();
+            }
+        });
+
+        window.resetCardFilters = resetAllFilters;
+    }
+
     function initSearchAndFilters(container) {
-        const searchInput = container.querySelector('#liveSearch');
-        if (!searchInput || searchInput.dataset.bound === '1') return;
-        searchInput.dataset.bound = '1';
+        bindSearchModalOnce();
 
-        const cards = Array.from(container.querySelectorAll('.searchable-card'));
-        const statusFilter = container.querySelector('#statusFilter');
-        const categoryFilter = container.querySelector('#categoryFilter');
-        const resultCount = container.querySelector('#cardResultCount');
-        const filterKey = 'cardFilters';
+        const searchInput = document.getElementById('liveSearch');
+        if (!searchInput) return;
 
-        const categories = [...new Set(cards.map((c) => c.dataset.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-        categories.forEach((category) => {
-            const option = document.createElement('option');
-            option.value = category;
-            option.textContent = category;
-            categoryFilter?.appendChild(option);
-        });
+        const scope = container && container.querySelectorAll ? container : document;
+        const cards = Array.from(scope.querySelectorAll('.searchable-card'));
+        const statusFilter = document.getElementById('statusFilter');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const resultCount = document.getElementById('cardResultCount');
+        const clearInputBtn = document.getElementById('search-clear-input');
+        const resetModalBtn = document.getElementById('btn-reset-search-modal');
+        const searchDot = document.getElementById('header-search-dot');
+        const searchTrigger = document.getElementById('header-search-trigger');
+        const activeBar = scope.querySelector('#active-filters-bar') || document.getElementById('active-filters-bar');
+        const activeSummary = scope.querySelector('#active-filters-summary') || document.getElementById('active-filters-summary');
+        const clearActiveBtn = scope.querySelector('#btn-clear-active-filters') || document.getElementById('btn-clear-active-filters');
 
-        const statuses = [...new Set(cards.map((c) => c.dataset.status).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-        statuses.forEach((value) => {
-            const option = document.createElement('option');
-            option.value = value;
-            option.textContent = value;
-            statusFilter?.appendChild(option);
-        });
+        if (clearActiveBtn && clearActiveBtn.dataset.bound !== '1') {
+            clearActiveBtn.dataset.bound = '1';
+            clearActiveBtn.addEventListener('click', () => {
+                if (typeof window.resetCardFilters === 'function') window.resetCardFilters();
+            });
+        }
+
+        // Reconstruction propre des options pour la catégorie courante
+        if (categoryFilter) {
+            categoryFilter.innerHTML = '<option value="">Toutes les catégories</option>';
+            const categories = [...new Set(cards.map((c) => c.dataset.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            categories.forEach((category) => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                categoryFilter.appendChild(option);
+            });
+        }
+
+        if (statusFilter) {
+            statusFilter.innerHTML = '<option value="">Tous les statuts</option>';
+            const statuses = [...new Set(cards.map((c) => c.dataset.status).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+            statuses.forEach((value) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = value;
+                statusFilter.appendChild(option);
+            });
+        }
 
         try {
-            const saved = JSON.parse(localStorage.getItem(filterKey) || '{}');
+            const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}');
             searchInput.value = saved.query || '';
             if (statusFilter) statusFilter.value = saved.status || '';
             if (categoryFilter) categoryFilter.value = saved.category || '';
@@ -204,7 +310,7 @@ window.CardApp = (function () {
 
             const hasFilter = Boolean(query || status || category);
 
-            container.querySelectorAll('details.division-section, details.subcategory-details').forEach((detail) => {
+            scope.querySelectorAll('details.division-section, details.subcategory-details').forEach((detail) => {
                 const hasVisible = Array.from(detail.querySelectorAll('.searchable-card')).some((c) => c.style.display !== 'none');
                 detail.hidden = !hasVisible;
                 if (hasFilter) {
@@ -214,18 +320,34 @@ window.CardApp = (function () {
                 }
             });
 
-            if (resultCount) resultCount.textContent = `${visible} carte${visible > 1 ? 's' : ''}`;
+            const countText = `${visible} carte${visible > 1 ? 's' : ''}`;
+            if (resultCount) resultCount.textContent = countText;
+            if (clearInputBtn) clearInputBtn.hidden = !searchInput.value;
+            if (resetModalBtn) resetModalBtn.hidden = !hasFilter;
+            if (searchDot) searchDot.hidden = !hasFilter;
+            if (searchTrigger) searchTrigger.classList.toggle('has-active-filter', hasFilter);
+
+            if (activeBar && activeSummary) {
+                if (hasFilter) {
+                    const parts = [];
+                    if (searchInput.value.trim()) parts.push(`« ${searchInput.value.trim()} »`);
+                    if (status) parts.push(`Statut : ${status}`);
+                    if (category) parts.push(`Catégorie : ${category}`);
+                    parts.push(countText);
+                    activeSummary.textContent = parts.join(' • ');
+                    activeBar.hidden = false;
+                } else {
+                    activeBar.hidden = true;
+                }
+            }
 
             try {
-                localStorage.setItem(filterKey, JSON.stringify({ query: searchInput.value, status, category }));
+                localStorage.setItem(FILTER_KEY, JSON.stringify({ query: searchInput.value, status, category }));
             } catch (_) {}
         };
 
-        searchInput.addEventListener('input', applyFilters);
-        statusFilter?.addEventListener('change', applyFilters);
-        categoryFilter?.addEventListener('change', applyFilters);
-        applyFilters();
         window.applyCardFilters = applyFilters;
+        applyFilters();
     }
 
     function applyDispoResult(disponible, statusDiv, dateContainer, showBadge = false) {

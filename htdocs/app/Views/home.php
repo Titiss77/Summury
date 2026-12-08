@@ -33,9 +33,9 @@
     </p>
 </div>
 <?php } else { ?>
-<!-- VUE UTILISATEUR CONNECTÉ : Notifications de sorties et actions -->
+<!-- VUE UTILISATEUR CONNECTÉ : Notifications de sorties -->
 <?php if (!empty($passedReleases)) { ?>
-<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 2rem;">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;">
     <?php
     foreach ($passedReleases as $release) {
         $releaseKey = $release->id . '_' . strtotime($release->date_sortie);
@@ -49,14 +49,6 @@
     <?php } ?>
 </div>
 <?php } ?>
-
-<!-- Boutons d'actions : uniquement Ajout de carte & Corbeille -->
-<div class="actions-container" style="align-items: flex-start;">
-    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-        <a href="<?php echo base_url('m'); ?>" class="btn btn-success" style="margin: 0;">+ Ajouter une carte</a>
-        <a href="<?php echo base_url('r'); ?>" class="btn-suppr">Cartes supprimées</a>
-    </div>
-</div>
 <?php } ?>
 
 <!-- AFFICHAGE DES CARTES (État vide ou Grille) -->
@@ -76,19 +68,10 @@
 <?php } ?>
 <?php } else { ?>
 
-<!-- Barre de recherche locale -->
-<div class="search-container" style="margin-bottom: 2rem;">
-    <input type="text" id="liveSearch" class="form-control" placeholder="Rechercher une œuvre... (titre, description)"
-        autocomplete="off">
-    <div class="card-filter-bar">
-        <select id="statusFilter" class="form-control card-filter-select" aria-label="Filtrer par statut">
-            <option value="">Tous les statuts</option>
-        </select>
-        <select id="categoryFilter" class="form-control card-filter-select" aria-label="Filtrer par catégorie">
-            <option value="">Toutes les catégories</option>
-        </select>
-        <span id="cardResultCount" class="card-result-count" aria-live="polite"></span>
-    </div>
+<!-- Bandeau discret affiché uniquement lorsqu'une recherche ou un filtre est actif -->
+<div id="active-filters-bar" class="active-filters-bar" hidden>
+    <div id="active-filters-summary" class="active-filters-summary"></div>
+    <button type="button" id="btn-clear-active-filters" class="active-filters-reset">Réinitialiser</button>
 </div>
 
 <?php
