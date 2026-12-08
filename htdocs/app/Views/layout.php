@@ -177,7 +177,7 @@ $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
 
     <header class="main-header">
         <h1>
-            <a href="<?php echo base_url('/'); ?>" style="color:inherit;">
+            <a href="<?php echo base_url('/'); ?>" style="color:inherit; font-family: var(--title-font-family);;">
                 <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
