@@ -244,8 +244,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                 <?php } else { ?>
                 <?php
                 $seriesSections = [
-                    ['title' => 'Séries en cours', 'series' => $inProgressEnCoursSeries, 'episodes' => $totalEpisodesEnCours, 'seasons' => $totalSeriesEnCours, 'empty' => 'Aucune série en cours'],
-                    ['title' => 'Séries en pause', 'series' => $inProgressEnPauseSeries, 'episodes' => $totalEpisodesEnPause, 'seasons' => $totalSeriesEnPause, 'empty' => 'Aucune série en pause'],
+                    ['title' => 'Animés / Séries en cours', 'series' => $inProgressEnCoursSeries, 'episodes' => $totalEpisodesEnCours, 'seasons' => $totalSeriesEnCours, 'empty' => 'Aucun animé / série en cours'],
+                    ['title' => 'Animés / Séries en pause', 'series' => $inProgressEnPauseSeries, 'episodes' => $totalEpisodesEnPause, 'seasons' => $totalSeriesEnPause, 'empty' => 'Aucun animé / série en pause'],
                 ];
                 ?>
                 <?php foreach ($seriesSections as $section) { ?>
