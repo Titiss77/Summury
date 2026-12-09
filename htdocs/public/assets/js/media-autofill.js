@@ -7,8 +7,6 @@
     'use strict';
     let suppressNextTitleSearch = false;
     let activeSearchId = 0;
-    let suggestionSelected = false;
-    window.mediaAutofillSuggestionSelected = false;
 
     function escapeHtml(value) {
         return String(value ?? '')
@@ -42,38 +40,6 @@
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
         }
-    }
-
-    function setSuggestedProgressField(id, value) {
-        const count = Number(value);
-        if (!Number.isInteger(count) || count <= 0) return;
-
-        const field = document.getElementById(id);
-        if (!field) return;
-
-        setField(id, String(count), true);
-        field.dataset.mediaSuggestionAutofilled = 'true';
-        delete field.dataset.mediaSuggestionManual;
-    }
-
-    function clearSuggestedProgressFields() {
-        ['total_episodes', 'total_saisons'].forEach((id) => {
-            const field = document.getElementById(id);
-            if (!field || field.dataset.mediaSuggestionAutofilled !== 'true') return;
-
-            field.value = '';
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            field.dispatchEvent(new Event('change', { bubbles: true }));
-            delete field.dataset.mediaSuggestionAutofilled;
-            delete field.dataset.mediaSuggestionManual;
-        });
-    }
-
-    function clearSelectedSuggestion() {
-        suggestionSelected = false;
-        window.mediaAutofillSuggestionSelected = false;
-        window.currentSeasonsData = null;
-        clearSuggestedProgressFields();
     }
 
     function makeFallback() {
@@ -134,9 +100,6 @@
             activeSearchId++;
             const searchButton = document.getElementById('btn-api-search');
             if (searchButton) searchButton.disabled = false;
-            clearSuggestedProgressFields();
-            suggestionSelected = true;
-            window.mediaAutofillSuggestionSelected = true;
             suppressNextTitleSearch = true;
             setField('titre', res.titre || '', true);
             setField('img', res.imageLarge || res.imageThumb || '', false);
@@ -151,17 +114,20 @@
 
             if (res.lien) setField('lien', res.lien, false);
 
-            setSuggestedProgressField('total_episodes', res.total_episodes);
-            setSuggestedProgressField('total_saisons', res.total_saisons);
+            if (res.total_episodes !== '' && res.total_episodes !== null && res.total_episodes !== undefined) {
+                setField('total_episodes', String(res.total_episodes), true);
+            }
+            if (res.total_saisons !== '' && res.total_saisons !== null && res.total_saisons !== undefined) {
+                setField('total_saisons', String(res.total_saisons), true);
+            }
 
             window.currentSeasonsData = res.seasons_data || null;
 
             const saison = document.getElementById('saison');
-            if (window.currentSeasonsData && saison && saison.value) {
+            const totalEpisodes = document.getElementById('total_episodes');
+            if (window.currentSeasonsData && saison && totalEpisodes && saison.value) {
                 const seasonEpisodes = window.currentSeasonsData[saison.value];
-                if (seasonEpisodes !== undefined) {
-                    setSuggestedProgressField('total_episodes', seasonEpisodes);
-                }
+                if (seasonEpisodes !== undefined) totalEpisodes.value = seasonEpisodes;
             }
 
             const textarea = document.getElementById('description');
@@ -174,10 +140,7 @@
             const status = document.getElementById('api-status');
             if (container) container.style.display = 'none';
             const clearButton = document.getElementById('clear-api-search');
-            if (clearButton) {
-                clearButton.textContent = 'Effacer le choix';
-                clearButton.hidden = false;
-            }
+            if (clearButton) clearButton.hidden = true;
             if (status) status.textContent = 'Sélectionné !';
             if (typeof window.showToast === 'function') window.showToast('Meilleur résultat sélectionné.', 'success');
         });
@@ -249,20 +212,14 @@
             }
 
             if (!results.length) {
-                if (clearButton) {
-                    clearButton.textContent = 'Effacer les résultats';
-                    clearButton.hidden = false;
-                }
+                if (clearButton) clearButton.hidden = false;
                 if (status) status.textContent = type === 'video' ? 'Aucune vidéo trouvée (vérifie YOUTUBE_API_KEY).' : 'Aucun résultat suffisamment pertinent';
                 return;
             }
 
             if (status) status.textContent = `${results.length} résultat(s)`;
             container.style.display = 'block';
-            if (clearButton) {
-                clearButton.textContent = 'Effacer les résultats';
-                clearButton.hidden = false;
-            }
+            if (clearButton) clearButton.hidden = false;
 
             results.forEach(result => container.appendChild(makeResult(result, limitCut)));
         } catch (error) {
@@ -283,42 +240,11 @@
         clearButton?.addEventListener('click', () => {
             activeSearchId++;
             button.disabled = false;
-            clearSelectedSuggestion();
             container.replaceChildren();
             container.style.display = 'none';
             const status = document.getElementById('api-status');
             if (status) { status.textContent = ''; status.style.display = 'none'; }
             clearButton.hidden = true;
-        });
-
-        // L'ancien script cherchait aussi les saisons lorsque ce champ changeait.
-        // Ici, seules les données d'une suggestion choisie sont utilisées.
-        const seasonInput = document.getElementById('saison');
-        seasonInput?.addEventListener('input', (event) => {
-            const seasonNumber = seasonInput.value;
-            const seasonsData = window.currentSeasonsData;
-            const totalEpisodes = document.getElementById('total_episodes');
-            const hasSelectedSeason = suggestionSelected && seasonsData &&
-                Object.prototype.hasOwnProperty.call(seasonsData, seasonNumber);
-
-            if (hasSelectedSeason && totalEpisodes?.dataset.mediaSuggestionManual !== 'true') {
-                setSuggestedProgressField('total_episodes', seasonsData[seasonNumber]);
-            }
-
-            // Empêche l'ancien listener de lancer une recherche sans clic explicite.
-            event.stopImmediatePropagation();
-        }, true);
-
-        ['total_episodes', 'total_saisons'].forEach((id) => {
-            const field = document.getElementById(id);
-            if (!field) return;
-
-            const markAsManual = () => {
-                delete field.dataset.mediaSuggestionAutofilled;
-                field.dataset.mediaSuggestionManual = 'true';
-            };
-            field.addEventListener('input', markAsManual);
-            field.addEventListener('change', markAsManual);
         });
 
         // Capture avant le listener historique de script.js : cela empêche l'ancien
@@ -341,8 +267,6 @@
         if (titleInput) {
             titleInput.addEventListener('input', function () {
                 if (suppressNextTitleSearch) { suppressNextTitleSearch = false; return; }
-                if (suggestionSelected) clearSelectedSuggestion();
-                if (clearButton) clearButton.hidden = true;
                 clearTimeout(timer);
                 const value = this.value.trim();
                 if (value.length < 3 || /^https?:\/\//i.test(value)) return;
