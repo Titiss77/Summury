@@ -101,6 +101,8 @@ class ItemController extends BaseController
                 'total_saisons' => 'permit_empty|is_natural',
                 'episode' => 'permit_empty|is_natural',
                 'total_episodes' => 'permit_empty|is_natural',
+                'episode_global' => 'permit_empty|is_natural',
+                'total_episodes_global' => 'permit_empty|is_natural',
                 'sous_categorie_select' => 'permit_empty|max_length[255]',
                 'sous_categorie_new' => 'permit_empty|max_length[255]',
                 'image' => 'permit_empty|max_length[255]',
@@ -131,6 +133,9 @@ class ItemController extends BaseController
             $data['total_saisons'] = ('' === $this->request->getPost('total_saisons')) ? null : $this->request->getPost('total_saisons');
             $data['episode'] = ('' === $this->request->getPost('episode')) ? null : $this->request->getPost('episode');
             $data['total_episodes'] = ('' === $this->request->getPost('total_episodes')) ? null : $this->request->getPost('total_episodes');
+            $data['episode_global'] = ('' === $this->request->getPost('episode_global')) ? null : $this->request->getPost('episode_global');
+            $data['total_episodes_global'] = ('' === $this->request->getPost('total_episodes_global')) ? null : $this->request->getPost('total_episodes_global');
+            $mediaSuggestionSelected = '1' === (string) $this->request->getPost('media_suggestion_selected');
 
             $sousCatSelect = $this->request->getPost('sous_categorie_select');
             $sousCatNew = $this->request->getPost('sous_categorie_new');
@@ -204,21 +209,19 @@ class ItemController extends BaseController
                 }
 
                 $item = new Item($data);
-                $progressChanged = !$existing;
+                $needsEpisodeSync = $mediaSuggestionSelected && (
+                    null === $data['total_episodes_global'] ||
+                    (!empty($data['saison']) && !empty($data['episode']) && null === $data['episode_global'])
+                );
 
-                if ($existing) {
-                    foreach (['titre', 'saison', 'episode', 'total_episodes', 'total_saisons'] as $field) {
-                        if ((string) ($data[$field] ?? '') !== (string) ($existing->{$field} ?? '')) {
-                            $progressChanged = true;
-                            break;
-                        }
-                    }
-                }
-
-                if ($progressChanged && !empty($data['saison']) && !empty($data['episode'])) {
+                if ($needsEpisodeSync) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item);
-                    $item->episode_global = $globalData['episode_global'];
-                    $item->total_episodes_global = $globalData['total_episodes_global'];
+                    if (!empty($data['saison']) && !empty($data['episode']) && null === $data['episode_global']) {
+                        $item->episode_global = $globalData['episode_global'];
+                    }
+                    if (null === $data['total_episodes_global']) {
+                        $item->total_episodes_global = $globalData['total_episodes_global'];
+                    }
                 }
 
                 $this->model->save($item);
@@ -235,10 +238,19 @@ class ItemController extends BaseController
                 $data['position'] = (null !== $maxPosition) ? ((int) $maxPosition + 1) : 0;
 
                 $item = new Item($data);
-                if (!empty($data['saison']) && !empty($data['episode'])) {
+                $needsEpisodeSync = $mediaSuggestionSelected && (
+                    null === $data['total_episodes_global'] ||
+                    (!empty($data['saison']) && !empty($data['episode']) && null === $data['episode_global'])
+                );
+
+                if ($needsEpisodeSync) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item);
-                    $item->episode_global = $globalData['episode_global'];
-                    $item->total_episodes_global = $globalData['total_episodes_global'];
+                    if (!empty($data['saison']) && !empty($data['episode']) && null === $data['episode_global']) {
+                        $item->episode_global = $globalData['episode_global'];
+                    }
+                    if (null === $data['total_episodes_global']) {
+                        $item->total_episodes_global = $globalData['total_episodes_global'];
+                    }
                 }
 
                 $this->model->save($item);

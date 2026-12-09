@@ -14,6 +14,7 @@
         <input type="hidden" name="redirect_url" value="<?php echo esc($redirect_url); ?>">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="id" value="<?php echo isset($item) ? esc($item->id) : ''; ?>">
+        <input type="hidden" id="media_suggestion_selected" name="media_suggestion_selected" value="0">
 
         <!-- Bouton API d'auto-remplissage via TMDB / Mangadex -->
         <div style="text-align: right; margin-bottom: 10px;">
@@ -132,7 +133,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
                         class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
                         <path
-                            d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77A2 2 0 0 1 5 12.882" />
+                            d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
                     </svg>
                     <strong>Astuce :</strong> Si l'image automatique ne convient pas, trouvez des affiches de haute
                     qualité
@@ -170,7 +171,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
                     class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
                     <path
-                        d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 1-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
+                        d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
                 </svg>
                 Astuce : <b>{s}</b> = saison, <b>{ep}</b> = épisode normal (1). <br>
                 Utilise <b>{ep2}</b>, <b>{ep3}</b> ou <b>{ep4}</b> pour forcer les zéros (ex: <b>01</b>, <b>001</b>,
@@ -180,34 +181,53 @@
                 value="<?php echo htmlspecialchars($item->lien ?? ''); ?>">
         </div>
 
-        <details id="progress-fields" class="form-group" style="margin: 8px 0 0; text-align: right;">
+        <fieldset id="progress-fields" class="form-group" style="border:0;padding:0;margin:0;">
+            <div class="form-group row" style="gap: 15px;">
+                <div style="flex: 1;">
+                    <label for="saison" class="form-label">Saison actuelle</label>
+                    <input type="number" id="saison" name="saison" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->saison) : ''; ?>">
+                </div>
+                <div style="flex: 1;">
+                    <label for="total_saisons" class="form-label">Total saisons</label>
+                    <input type="number" id="total_saisons" name="total_saisons" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->total_saisons) : ''; ?>">
+                </div>
+            </div>
+            <div class="form-group row" style="gap: 15px;">
+                <div style="flex: 1;">
+                    <label for="episode" class="form-label">Épisode actuel</label>
+                    <input type="number" id="episode" name="episode" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->episode) : ''; ?>">
+                </div>
+                <div style="flex: 1;">
+                    <label for="total_episodes" class="form-label">Total épisodes (de la saison)</label>
+                    <input type="number" id="total_episodes" name="total_episodes" min="0" class="form-control"
+                        value="<?php echo isset($item) ? esc($item->total_episodes) : ''; ?>">
+                </div>
+            </div>
+        </fieldset>
+
+        <details id="global-progress-fields" class="form-group" style="margin: 8px 0 0; text-align: right;">
             <summary class="form-help"
                 style="display: inline-block; cursor: pointer; font-size: .72rem; opacity: .7; padding: 3px 0;">
-                Progression (options)
+                Progression globale (options)
             </summary>
             <div style="text-align: left; margin-top: 8px;">
+                <small class="form-help" style="display:block; margin-bottom:8px;">
+                    Après avoir choisi une suggestion, saisis ici ton numéro d’épisode global pour retrouver la saison et l’épisode correspondant si le découpage est disponible.
+                </small>
                 <div class="form-group row" style="gap: 15px;">
                     <div style="flex: 1;">
-                        <label for="saison" class="form-label">Saison actuelle</label>
-                        <input type="number" id="saison" name="saison" min="0" class="form-control"
-                            value="<?php echo isset($item) ? esc($item->saison) : ''; ?>">
+                        <label for="episode_global" class="form-label">Épisode actuel (global)</label>
+                        <input type="number" id="episode_global" name="episode_global" min="0" class="form-control"
+                            value="<?php echo isset($item) ? esc($item->episode_global) : ''; ?>">
+                        <small id="episode-global-feedback" class="form-help"></small>
                     </div>
                     <div style="flex: 1;">
-                        <label for="total_saisons" class="form-label">Total saisons</label>
-                        <input type="number" id="total_saisons" name="total_saisons" min="0" class="form-control"
-                            value="<?php echo isset($item) ? esc($item->total_saisons) : ''; ?>">
-                    </div>
-                </div>
-                <div class="form-group row" style="gap: 15px;">
-                    <div style="flex: 1;">
-                        <label for="episode" class="form-label">Épisode actuel</label>
-                        <input type="number" id="episode" name="episode" min="0" class="form-control"
-                            value="<?php echo isset($item) ? esc($item->episode) : ''; ?>">
-                    </div>
-                    <div style="flex: 1;">
-                        <label for="total_episodes" class="form-label">Total épisodes (de la saison)</label>
-                        <input type="number" id="total_episodes" name="total_episodes" min="0" class="form-control"
-                            value="<?php echo isset($item) ? esc($item->total_episodes) : ''; ?>">
+                        <label for="total_episodes_global" class="form-label">Total épisodes (série)</label>
+                        <input type="number" id="total_episodes_global" name="total_episodes_global" min="0" class="form-control"
+                            value="<?php echo isset($item) ? esc($item->total_episodes_global) : ''; ?>">
                     </div>
                 </div>
             </div>
