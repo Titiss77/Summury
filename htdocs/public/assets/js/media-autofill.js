@@ -8,7 +8,6 @@
     let suppressNextTitleSearch = false;
     let activeSearchId = 0;
     let suggestionSelected = false;
-    let isApplyingSuggestion = false;
     window.mediaAutofillSuggestionSelected = false;
 
     function escapeHtml(value) {
@@ -52,137 +51,28 @@
         const field = document.getElementById(id);
         if (!field) return;
 
-        isApplyingSuggestion = true;
-        try {
-            setField(id, String(count), true);
-        } finally {
-            isApplyingSuggestion = false;
-        }
+        setField(id, String(count), true);
         field.dataset.mediaSuggestionAutofilled = 'true';
         delete field.dataset.mediaSuggestionManual;
     }
 
-    function clearSuggestedProgressField(id, force = false) {
-        const field = document.getElementById(id);
-        if (!field || (!force && field.dataset.mediaSuggestionAutofilled !== 'true')) return;
+    function clearSuggestedProgressFields() {
+        ['total_episodes', 'total_saisons'].forEach((id) => {
+            const field = document.getElementById(id);
+            if (!field || field.dataset.mediaSuggestionAutofilled !== 'true') return;
 
-        field.value = '';
-        isApplyingSuggestion = true;
-        try {
+            field.value = '';
             field.dispatchEvent(new Event('input', { bubbles: true }));
             field.dispatchEvent(new Event('change', { bubbles: true }));
-        } finally {
-            isApplyingSuggestion = false;
-        }
-        delete field.dataset.mediaSuggestionAutofilled;
-        delete field.dataset.mediaSuggestionManual;
-    }
-
-    function clearSuggestedProgressFields() {
-        ['saison', 'episode', 'total_episodes', 'total_saisons', 'episode_global', 'total_episodes_global']
-            .forEach((id) => clearSuggestedProgressField(id));
-    }
-
-    function updateGlobalEpisodeFromSuggestion() {
-        if (!suggestionSelected) return;
-
-        const seasonField = document.getElementById('saison');
-        const episodeField = document.getElementById('episode');
-        const seasonNumber = Number(seasonField?.value);
-        const episodeNumber = Number(episodeField?.value);
-
-        if (!window.currentSeasonsData || !Number.isInteger(seasonNumber) || seasonNumber < 1 ||
-            !Number.isInteger(episodeNumber) || episodeNumber < 1) {
-            clearSuggestedProgressField('episode_global', true);
-            return;
-        }
-
-        if (!Object.prototype.hasOwnProperty.call(window.currentSeasonsData, seasonNumber)) {
-            clearSuggestedProgressField('episode_global', true);
-            return;
-        }
-        const currentSeasonTotal = Number(window.currentSeasonsData[seasonNumber]);
-        if (!Number.isInteger(currentSeasonTotal) || currentSeasonTotal <= 0 || episodeNumber > currentSeasonTotal) {
-            clearSuggestedProgressField('episode_global', true);
-            return;
-        }
-
-        let episodesBeforeSeason = 0;
-        for (let season = 1; season < seasonNumber; season++) {
-            if (!Object.prototype.hasOwnProperty.call(window.currentSeasonsData, season)) {
-                clearSuggestedProgressField('episode_global', true);
-                return;
-            }
-            const seasonTotal = Number(window.currentSeasonsData[season]);
-            if (!Number.isInteger(seasonTotal) || seasonTotal < 0) {
-                clearSuggestedProgressField('episode_global', true);
-                return;
-            }
-            episodesBeforeSeason += seasonTotal;
-        }
-
-        setSuggestedProgressField('episode_global', episodesBeforeSeason + episodeNumber);
-    }
-
-    function updateSeasonEpisodeFromGlobalSuggestion() {
-        if (!suggestionSelected) return;
-
-        const seasonsData = window.currentSeasonsData;
-        const globalField = document.getElementById('episode_global');
-        const feedback = document.getElementById('episode-global-feedback');
-        const globalEpisode = Number(globalField?.value);
-
-        if (!seasonsData || !Number.isInteger(globalEpisode) || globalEpisode < 1) {
-            clearSuggestedProgressField('saison');
-            clearSuggestedProgressField('episode');
-            clearSuggestedProgressField('total_episodes');
-            if (feedback) feedback.textContent = seasonsData ? '' : 'Cette suggestion ne fournit pas le détail des épisodes par saison.';
-            return;
-        }
-
-        const seasons = Object.keys(seasonsData)
-            .map(Number)
-            .filter((season) => Number.isInteger(season) && season > 0)
-            .sort((a, b) => a - b);
-
-        let remainingEpisodes = globalEpisode;
-        let expectedSeason = 1;
-
-        for (const season of seasons) {
-            if (season !== expectedSeason) break;
-
-            const seasonTotal = Number(seasonsData[season]);
-            if (!Number.isInteger(seasonTotal) || seasonTotal < 0) break;
-
-            if (seasonTotal > 0 && remainingEpisodes <= seasonTotal) {
-                setSuggestedProgressField('saison', season);
-                setSuggestedProgressField('episode', remainingEpisodes);
-                const totalField = document.getElementById('total_episodes');
-                if (totalField?.dataset.mediaSuggestionManual !== 'true') {
-                    setSuggestedProgressField('total_episodes', seasonTotal);
-                }
-                if (feedback) feedback.textContent = `Saison ${season}, épisode ${remainingEpisodes}.`;
-                return;
-            }
-
-            remainingEpisodes -= seasonTotal;
-            expectedSeason++;
-        }
-
-        clearSuggestedProgressField('saison');
-        clearSuggestedProgressField('episode');
-        clearSuggestedProgressField('total_episodes');
-        if (feedback) feedback.textContent = 'Impossible de convertir ce numéro avec le découpage par saisons fourni.';
+            delete field.dataset.mediaSuggestionAutofilled;
+            delete field.dataset.mediaSuggestionManual;
+        });
     }
 
     function clearSelectedSuggestion() {
         suggestionSelected = false;
         window.mediaAutofillSuggestionSelected = false;
         window.currentSeasonsData = null;
-        const selectedFlag = document.getElementById('media_suggestion_selected');
-        if (selectedFlag) selectedFlag.value = '0';
-        const feedback = document.getElementById('episode-global-feedback');
-        if (feedback) feedback.textContent = '';
         clearSuggestedProgressFields();
     }
 
@@ -261,29 +151,17 @@
 
             if (res.lien) setField('lien', res.lien, false);
 
+            setSuggestedProgressField('total_episodes', res.total_episodes);
             setSuggestedProgressField('total_saisons', res.total_saisons);
-            setSuggestedProgressField('total_episodes_global', res.total_episodes);
 
             window.currentSeasonsData = res.seasons_data || null;
-            const selectedFlag = document.getElementById('media_suggestion_selected');
-            if (selectedFlag) selectedFlag.value = '1';
 
-            const globalEpisodeField = document.getElementById('episode_global');
-            const globalEpisode = Number(globalEpisodeField?.value);
-            const feedback = document.getElementById('episode-global-feedback');
-            if (feedback) feedback.textContent = '';
-
-            if (window.currentSeasonsData && Number.isInteger(globalEpisode) && globalEpisode > 0) {
-                updateSeasonEpisodeFromGlobalSuggestion();
-            } else {
-                const saison = document.getElementById('saison');
-                const seasonNumber = saison?.value;
-                const seasonEpisodes = window.currentSeasonsData?.[seasonNumber];
-                const totalField = document.getElementById('total_episodes');
-                if (seasonEpisodes !== undefined && totalField?.dataset.mediaSuggestionManual !== 'true') {
+            const saison = document.getElementById('saison');
+            if (window.currentSeasonsData && saison && saison.value) {
+                const seasonEpisodes = window.currentSeasonsData[saison.value];
+                if (seasonEpisodes !== undefined) {
                     setSuggestedProgressField('total_episodes', seasonEpisodes);
                 }
-                updateGlobalEpisodeFromSuggestion();
             }
 
             const textarea = document.getElementById('description');
@@ -417,52 +295,30 @@
         // Ici, seules les données d'une suggestion choisie sont utilisées.
         const seasonInput = document.getElementById('saison');
         seasonInput?.addEventListener('input', (event) => {
-            if (isApplyingSuggestion) {
-                event.stopImmediatePropagation();
-                return;
-            }
-
-            delete seasonInput.dataset.mediaSuggestionAutofilled;
-            seasonInput.dataset.mediaSuggestionManual = 'true';
-
             const seasonNumber = seasonInput.value;
             const seasonsData = window.currentSeasonsData;
             const totalEpisodes = document.getElementById('total_episodes');
             const hasSelectedSeason = suggestionSelected && seasonsData &&
                 Object.prototype.hasOwnProperty.call(seasonsData, seasonNumber);
 
-            if (hasSelectedSeason) {
-                if (totalEpisodes?.dataset.mediaSuggestionManual !== 'true') {
-                    setSuggestedProgressField('total_episodes', seasonsData[seasonNumber]);
-                }
-            } else if (suggestionSelected) {
-                clearSuggestedProgressField('total_episodes');
+            if (hasSelectedSeason && totalEpisodes?.dataset.mediaSuggestionManual !== 'true') {
+                setSuggestedProgressField('total_episodes', seasonsData[seasonNumber]);
             }
-
-            updateGlobalEpisodeFromSuggestion();
 
             // Empêche l'ancien listener de lancer une recherche sans clic explicite.
             event.stopImmediatePropagation();
         }, true);
 
-        ['episode', 'total_episodes', 'total_saisons', 'episode_global', 'total_episodes_global'].forEach((id) => {
+        ['total_episodes', 'total_saisons'].forEach((id) => {
             const field = document.getElementById(id);
             if (!field) return;
 
             const markAsManual = () => {
-                if (isApplyingSuggestion) return;
                 delete field.dataset.mediaSuggestionAutofilled;
                 field.dataset.mediaSuggestionManual = 'true';
             };
             field.addEventListener('input', markAsManual);
             field.addEventListener('change', markAsManual);
-        });
-
-        document.getElementById('episode')?.addEventListener('input', () => {
-            if (!isApplyingSuggestion) updateGlobalEpisodeFromSuggestion();
-        });
-        document.getElementById('episode_global')?.addEventListener('input', () => {
-            if (!isApplyingSuggestion) updateSeasonEpisodeFromGlobalSuggestion();
         });
 
         // Capture avant le listener historique de script.js : cela empêche l'ancien
