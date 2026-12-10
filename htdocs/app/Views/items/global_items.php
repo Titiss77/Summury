@@ -130,7 +130,15 @@
             <?php } ?>
         </a>
 
-        <div class="card-actions-bottom">
+        <div class="card-actions-bottom" style="justify-content: space-between;">
+            <?php if (!empty($canManageTransfers)) { ?>
+            <form action="<?php echo base_url('g/' . (int) $item->id . '/leave'); ?>" method="post"
+                style="display: inline; margin: 0;">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn-icon btn-leave-sm"
+                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Laisser</button>
+            </form>
+            <?php } ?>
             <form action="<?php echo base_url('u/' . esc($item->id)); ?>" method="post"
                 style="display: inline; margin: 0;">
                 <?php echo csrf_field(); ?>
@@ -143,6 +151,34 @@
     </div>
     <?php } ?>
 </div>
+<?php } ?>
+
+<?php if (!empty($canManageTransfers)) { ?>
+<section style="margin-top: 3rem;">
+    <h3>Cartes transférées à l’administration</h3>
+    <?php if (empty($transferredItems)) { ?>
+    <p style="color: var(--text-muted);">Aucune carte transférée à rendre pour le moment.</p>
+    <?php } else { ?>
+    <div style="display: grid; gap: 0.75rem;">
+        <?php foreach ($transferredItems as $transferredItem) { ?>
+        <div class="card-actions-bottom"
+            style="justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+            <div>
+                <strong><?php echo htmlspecialchars($transferredItem->titre); ?></strong>
+                <span style="color: var(--text-muted);"> — propriétaire d’origine :
+                    <?php echo htmlspecialchars((string) $transferredItem->original_owner_name); ?></span>
+            </div>
+            <form action="<?php echo base_url('g/' . (int) $transferredItem->id . '/return'); ?>" method="post"
+                style="display: inline; margin: 0;">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn-icon btn-edit-sm"
+                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Rendre à son propriétaire</button>
+            </form>
+        </div>
+        <?php } ?>
+    </div>
+    <?php } ?>
+</section>
 <?php } ?>
 
 <script>

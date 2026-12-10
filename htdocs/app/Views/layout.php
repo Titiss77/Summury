@@ -237,6 +237,7 @@
                             ->where('id_division <=', 11)
                             ->where('is_public', 1)
                             ->where('id_user !=', 1)
+                            ->where('transfer_ignored', 0)
                             ->where('deleted_at IS NULL', null, false)
                             ->countAllResults();
                     }

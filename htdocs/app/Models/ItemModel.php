@@ -22,6 +22,8 @@ class ItemModel extends Model
 
     protected $allowedFields = [
         'id_user',
+        'transfer_original_owner_id',
+        'transfer_ignored',
         'id_division',
         'sous_categorie',
         'titre',
@@ -203,8 +205,27 @@ class ItemModel extends Model
             ->where('id_division <=', 11)
             ->where('is_public', 1)
             ->where('id_user !=', 1)
+            ->where('transfer_ignored', 0)
             ->orderBy('created_at', 'DESC')
             ->findAll()
+        ;
+    }
+
+    /**
+     * Récupère les cartes transférées à l'administration avec leur propriétaire d'origine.
+     */
+    public function getItemsTransferredToAdmin(): array
+    {
+        return $this->db
+            ->table('item i')
+            ->select('i.*, u.username AS original_owner_name')
+            ->join('users u', 'u.id = i.transfer_original_owner_id')
+            ->where('i.id_user', 1)
+            ->where('i.transfer_original_owner_id IS NOT NULL', null, false)
+            ->where('i.deleted_at IS NULL', null, false)
+            ->orderBy('i.updated_at', 'DESC')
+            ->get()
+            ->getCustomResultObject(Item::class)
         ;
     }
 
