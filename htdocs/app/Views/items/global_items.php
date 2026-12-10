@@ -181,6 +181,34 @@
 </section>
 <?php } ?>
 
+<?php if (!empty($canManageTransfers)) { ?>
+<section style="margin-top: 2rem;">
+    <h3>Cartes ignorées</h3>
+    <?php if (empty($ignoredItems)) { ?>
+    <p style="color: var(--text-muted);">Aucune carte ignorée.</p>
+    <?php } else { ?>
+    <div style="display: grid; gap: 0.75rem;">
+        <?php foreach ($ignoredItems as $ignoredItem) { ?>
+        <div class="card-actions-bottom"
+            style="justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+            <div>
+                <strong><?php echo htmlspecialchars($ignoredItem->titre); ?></strong>
+                <span style="color: var(--text-muted);"> — propriétaire :
+                    <?php echo htmlspecialchars((string) ($ignoredItem->owner_name ?? 'Compte supprimé')); ?></span>
+            </div>
+            <form action="<?php echo base_url('g/' . (int) $ignoredItem->id . '/reconsider'); ?>" method="post"
+                style="display: inline; margin: 0;">
+                <?php echo csrf_field(); ?>
+                <button type="submit" class="btn-icon btn-edit-sm"
+                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Reproposer</button>
+            </form>
+        </div>
+        <?php } ?>
+    </div>
+    <?php } ?>
+</section>
+<?php } ?>
+
 <script>
 window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?>;
 </script>

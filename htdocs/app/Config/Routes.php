@@ -34,6 +34,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->post('u/(:num)', 'ItemController::turnToAdmin/$1');
     $routes->post('g/(:num)/leave', 'ItemController::leaveForAdmin/$1');
     $routes->post('g/(:num)/return', 'ItemController::returnToOriginalOwner/$1');
+    $routes->post('g/(:num)/reconsider', 'ItemController::reconsiderTransfer/$1');
     $routes->get('f', 'MediaSearchController::search');
     $routes->get('r', 'ItemController::viewDeleted');
     $routes->post('rr/(:num)', 'ItemController::restore/$1');

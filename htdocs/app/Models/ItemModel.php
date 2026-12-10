@@ -230,6 +230,26 @@ class ItemModel extends Model
     }
 
     /**
+     * Récupère les cartes publiques écartées des propositions de transfert.
+     */
+    public function getIgnoredTransferItems(): array
+    {
+        return $this->db
+            ->table('item i')
+            ->select('i.*, u.username AS owner_name')
+            ->join('users u', 'u.id = i.id_user', 'left')
+            ->where('i.id_division <=', 11)
+            ->where('i.is_public', 1)
+            ->where('i.id_user !=', 1)
+            ->where('i.transfer_ignored', 1)
+            ->where('i.deleted_at IS NULL', null, false)
+            ->orderBy('i.created_at', 'DESC')
+            ->get()
+            ->getCustomResultObject(Item::class)
+        ;
+    }
+
+    /**
      * Récupère la liste des cartes placées dans la corbeille.
      *
      * @param null|mixed $userId

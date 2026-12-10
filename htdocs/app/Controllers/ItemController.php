@@ -471,6 +471,9 @@ class ItemController extends BaseController
             'transferredItems' => auth()->user()->inGroup('admin', 'superadmin')
                 ? $this->model->getItemsTransferredToAdmin()
                 : [],
+            'ignoredItems' => auth()->user()->inGroup('admin', 'superadmin')
+                ? $this->model->getIgnoredTransferItems()
+                : [],
             'canManageTransfers' => auth()->user()->inGroup('admin', 'superadmin'),
             'pendingRevisionIds' => $pendingRevisionIds,
             'supportedDomains' => $supportedDomains,
@@ -520,6 +523,33 @@ class ItemController extends BaseController
             (new AuditLogModel())->logAction('Carte laissée', "La carte ID {$id} ('{$item->titre}') a été retirée des propositions de transfert.");
 
             return redirect()->back()->with('message', 'La carte a été retirée des propositions de transfert.');
+        }
+
+        return redirect()->back()->with('error', "Vous n'avez pas les droits pour effectuer cette action.");
+    }
+
+    /**
+     * Réintègre une carte ignorée aux propositions de transfert.
+     *
+     * @param mixed $id
+     */
+    public function reconsiderTransfer($id)
+    {
+        $item = $this->model->find($id);
+        $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
+
+        if (
+            $isAdmin
+            && $item
+            && (int) $item->id_user !== 1
+            && (int) $item->is_public === 1
+            && (int) $item->id_division <= 11
+            && (int) $item->transfer_ignored === 1
+        ) {
+            $this->model->update($id, ['transfer_ignored' => 0]);
+            (new AuditLogModel())->logAction('Carte reproposée', "La carte ID {$id} ('{$item->titre}') a été réintégrée aux propositions de transfert.");
+
+            return redirect()->back()->with('message', 'La carte a été réintégrée aux propositions de transfert.');
         }
 
         return redirect()->back()->with('error', "Vous n'avez pas les droits pour effectuer cette action.");
