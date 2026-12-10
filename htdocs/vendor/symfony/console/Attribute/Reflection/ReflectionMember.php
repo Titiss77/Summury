@@ -11,8 +11,6 @@
 
 namespace Symfony\Component\Console\Attribute\Reflection;
 
-use Symfony\Component\String\UnicodeString;
-
 /**
  * @internal
  */
@@ -35,25 +33,10 @@ class ReflectionMember
         return ($this->member->getAttributes($class, \ReflectionAttribute::IS_INSTANCEOF)[0] ?? null)?->newInstance();
     }
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T> $class
-     *
-     * @return list<T>
-     */
-    public function getAttributes(string $class): array
-    {
-        return array_map(
-            static fn (\ReflectionAttribute $attribute) => $attribute->newInstance(),
-            $this->member->getAttributes($class, \ReflectionAttribute::IS_INSTANCEOF)
-        );
-    }
-
     public function getSourceName(): string
     {
         if ($this->member instanceof \ReflectionProperty) {
-            return $this->member->class;
+            return $this->member->getDeclaringClass()->name;
         }
 
         $function = $this->member->getDeclaringFunction();
@@ -90,12 +73,16 @@ class ReflectionMember
             return $this->member->isDefaultValueAvailable();
         }
 
+        if ($parameter = $this->getPromotedParameter()) {
+            return $parameter->isDefaultValueAvailable();
+        }
+
         return $this->member->hasDefaultValue();
     }
 
     public function getDefaultValue(): mixed
     {
-        $defaultValue = $this->member->getDefaultValue();
+        $defaultValue = ($this->getPromotedParameter() ?? $this->member)->getDefaultValue();
 
         if ($defaultValue instanceof \BackedEnum) {
             return $defaultValue->value;
@@ -119,23 +106,26 @@ class ReflectionMember
         return $this->member instanceof \ReflectionParameter;
     }
 
-    public function isVariadic(): bool
-    {
-        return $this->member instanceof \ReflectionParameter && $this->member->isVariadic();
-    }
-
     public function isProperty(): bool
     {
         return $this->member instanceof \ReflectionProperty;
     }
 
-    public function getMember(): \ReflectionParameter|\ReflectionProperty
+    /**
+     * The default value of a promoted property is declared on its constructor parameter.
+     */
+    private function getPromotedParameter(): ?\ReflectionParameter
     {
-        return $this->member;
-    }
+        if (!$this->member instanceof \ReflectionProperty || !$this->member->isPromoted()) {
+            return null;
+        }
 
-    public function getInputName(): string
-    {
-        return (new UnicodeString($this->member->getName()))->kebab()->toString();
+        foreach ($this->member->getDeclaringClass()->getConstructor()?->getParameters() ?? [] as $parameter) {
+            if ($parameter->name === $this->member->name) {
+                return $parameter;
+            }
+        }
+
+        return null;
     }
 }

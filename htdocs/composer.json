@@ -24,7 +24,8 @@
             "CodeIgniter\\": "system/"
         },
         "exclude-from-classmap": [
-            "**/Database/Migrations/**"
+            "**/Database/Migrations/**",
+            "system/ThirdParty/**"
         ]
     },
     "autoload-dev": {
