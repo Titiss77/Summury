@@ -82,13 +82,13 @@
         });
     }
 
-    async function fetchCategoryHtml(url) {
+    async function fetchCategoryHtml(url, signal = null) {
         const key = normalizeCategoryUrl(url);
         const cached = getCachedHtml(key);
         if (cached !== null) {
             return cached;
         }
-        if (pendingFetches.has(key)) {
+        if (!signal && pendingFetches.has(key)) {
             return pendingFetches.get(key);
         }
 
@@ -96,6 +96,7 @@
         const promise = fetch(key, {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
+            ...(signal ? { signal } : {}),
         })
             .then((res) => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -117,11 +118,12 @@
                 if (pendingFetches.get(key) === promise) pendingFetches.delete(key);
             });
 
-        pendingFetches.set(key, promise);
+        if (!signal) pendingFetches.set(key, promise);
         return promise;
     }
 
     let activeNavToken = 0;
+    let activeNavController = null;
 
     async function switchCategory(url, pushHistory = true) {
         const mainEl = document.querySelector('main.container');
@@ -132,15 +134,27 @@
 
         const key = normalizeCategoryUrl(url);
         const token = ++activeNavToken;
+        activeNavController?.abort();
+        const controller = new AbortController();
+        activeNavController = controller;
 
         updateNavActive(key);
         if (pushHistory && normalizeCategoryUrl(window.location.href) !== key) {
             window.history.pushState({ categoryUrl: key }, '', key);
         }
 
+        mainEl.setAttribute('aria-busy', 'true');
+        mainEl.innerHTML = '<div class="empty-state" role="status">Chargement de la catégorie…</div>';
+
+        const timeout = setTimeout(() => controller.abort(), 12000);
+
         try {
-            const html = await fetchCategoryHtml(key);
+            const html = await fetchCategoryHtml(key, controller.signal);
             if (token !== activeNavToken) return;
+            if (controller.signal.aborted) {
+                window.location.href = url;
+                return;
+            }
 
             mainEl.innerHTML = html;
             try {
@@ -153,6 +167,12 @@
         } catch (_) {
             if (token === activeNavToken) {
                 window.location.href = url;
+            }
+        } finally {
+            clearTimeout(timeout);
+            if (token === activeNavToken) {
+                mainEl.removeAttribute('aria-busy');
+                activeNavController = null;
             }
         }
     }
