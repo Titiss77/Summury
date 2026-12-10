@@ -14,6 +14,7 @@
         <input type="hidden" name="redirect_url" value="<?php echo esc($redirect_url); ?>">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="id" value="<?php echo isset($item) ? esc($item->id) : ''; ?>">
+        <input type="hidden" id="api-suggestion-selected" name="api_suggestion_selected" value="0">
 
         <!-- Bouton API d'auto-remplissage via TMDB / Mangadex -->
         <div style="text-align: right; margin-bottom: 10px;">

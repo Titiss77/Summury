@@ -1429,60 +1429,23 @@ document.addEventListener('DOMContentLoaded', function () {
     // --- Ajustement auto du total d'épisodes selon la saison ---
     const champSaison = document.getElementById('saison');
     const champTotalEp = document.getElementById('total_episodes');
-    const champTotalSaisons = document.getElementById('total_saisons');
-    let isFetchingSeasons = false;
-    let fetchSeasonsTimeout = null;
 
     if (champSaison && champTotalEp) {
         champSaison.addEventListener('input', function () {
             const numSaison = this.value;
-            if (!numSaison) return;
+            const suggestionSelected = document.getElementById('api-suggestion-selected');
+            const seasonsData = window.currentSeasonsData;
 
-            if (window.currentSeasonsData && window.currentSeasonsData[numSaison] !== undefined) {
-                champTotalEp.value = window.currentSeasonsData[numSaison];
+            if (
+                suggestionSelected?.value === '1'
+                && numSaison
+                && seasonsData
+                && seasonsData[numSaison] !== undefined
+            ) {
+                champTotalEp.value = seasonsData[numSaison];
                 champTotalEp.style.transition = 'color 0.3s';
                 champTotalEp.style.color = 'var(--success)';
                 setTimeout(() => { champTotalEp.style.color = ''; }, 800);
-                return;
-            }
-
-            const titreInput = document.getElementById('titre');
-            if (titreInput && titreInput.value.trim() !== '') {
-                clearTimeout(fetchSeasonsTimeout);
-                fetchSeasonsTimeout = setTimeout(async () => {
-                    if (isFetchingSeasons) return;
-                    isFetchingSeasons = true;
-
-                    const titre = titreInput.value.trim();
-                    const url = `${window.CardApp.getBaseUrl()}f?q=${encodeURIComponent(titre)}&type=serie`;
-
-                    try {
-                        champTotalEp.style.transition = 'opacity 0.3s';
-                        champTotalEp.style.opacity = '0.5';
-
-                        const response = await fetch(url);
-                        const data = await response.json();
-
-                        if (data.unified && data.unified.length > 0) {
-                            const bestMatch = data.unified.find((r) => r.seasons_data !== null);
-                            if (bestMatch && bestMatch.seasons_data) {
-                                window.currentSeasonsData = bestMatch.seasons_data;
-                                if (window.currentSeasonsData[numSaison] !== undefined) {
-                                    champTotalEp.value = window.currentSeasonsData[numSaison];
-                                    champTotalEp.style.color = 'var(--success)';
-                                    setTimeout(() => { champTotalEp.style.color = ''; }, 800);
-                                }
-                                if (bestMatch.total_saisons && champTotalSaisons && !champTotalSaisons.value) {
-                                    champTotalSaisons.value = bestMatch.total_saisons;
-                                }
-                            }
-                        }
-                    } catch (_) {
-                    } finally {
-                        champTotalEp.style.opacity = '1';
-                        isFetchingSeasons = false;
-                    }
-                }, 500);
             }
         });
     }

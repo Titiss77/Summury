@@ -114,6 +114,9 @@
 
             if (res.lien) setField('lien', res.lien, false);
 
+            const suggestionSelected = document.getElementById('api-suggestion-selected');
+            if (suggestionSelected) suggestionSelected.value = '1';
+
             if (res.total_episodes !== '' && res.total_episodes !== null && res.total_episodes !== undefined) {
                 setField('total_episodes', String(res.total_episodes), true);
             }
@@ -240,6 +243,9 @@
         clearButton?.addEventListener('click', () => {
             activeSearchId++;
             button.disabled = false;
+            const suggestionSelected = document.getElementById('api-suggestion-selected');
+            if (suggestionSelected) suggestionSelected.value = '0';
+            window.currentSeasonsData = null;
             container.replaceChildren();
             container.style.display = 'none';
             const status = document.getElementById('api-status');
@@ -267,6 +273,9 @@
         if (titleInput) {
             titleInput.addEventListener('input', function () {
                 if (suppressNextTitleSearch) { suppressNextTitleSearch = false; return; }
+                const suggestionSelected = document.getElementById('api-suggestion-selected');
+                if (suggestionSelected) suggestionSelected.value = '0';
+                window.currentSeasonsData = null;
                 clearTimeout(timer);
                 const value = this.value.trim();
                 if (value.length < 3 || /^https?:\/\//i.test(value)) return;

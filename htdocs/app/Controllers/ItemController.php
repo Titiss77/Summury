@@ -114,6 +114,8 @@ class ItemController extends BaseController
 
             $data = $this->request->getPost();
             $id = $this->request->getPost('id');
+            $suggestionSelected = $this->request->getPost('api_suggestion_selected') === '1';
+            unset($data['api_suggestion_selected']);
             $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
             $isSuperAdmin = auth()->user()->inGroup('superadmin');
             $audit = new AuditLogModel();
@@ -235,7 +237,8 @@ class ItemController extends BaseController
                 $data['position'] = (null !== $maxPosition) ? ((int) $maxPosition + 1) : 0;
 
                 $item = new Item($data);
-                if (!empty($data['saison']) && !empty($data['episode'])) {
+                // Ne récupère les totaux globaux que si l'utilisateur a choisi une suggestion.
+                if ($suggestionSelected && !empty($data['saison']) && !empty($data['episode'])) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
