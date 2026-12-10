@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 use CodeIgniter\Test\CIUnitTestCase;
 
-/**
- * @internal
- *
- * @coversNothing
- */
+/** @internal */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class ExampleSessionTest extends CIUnitTestCase
 {
     public function testSessionSimple(): void

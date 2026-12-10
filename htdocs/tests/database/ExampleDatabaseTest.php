@@ -7,11 +7,8 @@ use CodeIgniter\Test\DatabaseTestTrait;
 use Tests\Support\Database\Seeds\ExampleSeeder;
 use Tests\Support\Models\ExampleModel;
 
-/**
- * @internal
- *
- * @coversNothing
- */
+/** @internal */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class ExampleDatabaseTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;

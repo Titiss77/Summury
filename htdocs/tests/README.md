@@ -13,19 +13,11 @@ use to test your application. Those details can be found in the documentation.
 
 ## Requirements
 
-It is recommended to use the latest version of PHPUnit. At the time of this
-writing, we are running version 9.x. Support for this has been built into the
-**composer.json** file that ships with CodeIgniter and can easily be installed
-via [Composer](https://getcomposer.org/) if you don't already have it installed globally.
+The supported PHPUnit versions are declared in **composer.json** and installed
+with the project's development dependencies via [Composer](https://getcomposer.org/).
 
 ```console
 > composer install
-```
-
-If running under macOS or Linux, you can create a symbolic link to make running tests a touch nicer.
-
-```console
-> ln -s ./vendor/bin/phpunit ./phpunit
 ```
 
 You also need to install [XDebug](https://xdebug.org/docs/install) in order
@@ -34,31 +26,30 @@ for code coverage to be calculated successfully. After installing `XDebug`, you 
 ## Setting Up
 
 A number of the tests use a running database.
-In order to set up the database edit the details for the `tests` group in
-**app/Config/Database.php** or **.env**.
-Make sure that you provide a database engine that is currently running on your machine.
-More details on a test database setup are in the
-[Testing Your Database](https://codeigniter.com/user_guide/testing/database.html) section of the documentation.
+The test environment uses the in-memory SQLite database configured in
+**app/Config/Database.php**. It does not use the application's production database.
 
 ## Running the tests
 
-The entire test suite can be run by simply typing one command-line command from the main directory.
+From the **htdocs** project directory, install the development dependencies once:
 
 ```console
-> ./phpunit
+composer install
 ```
 
-If you are using Windows, use the following command.
+Run the complete test suite with:
 
 ```console
-> vendor\bin\phpunit
+composer test
 ```
 
-You can limit tests to those within a single test directory by specifying the
-directory name after phpunit.
+On Windows, the same commands work in PowerShell, Command Prompt, or Git Bash.
+The direct PHPUnit command is `vendor\bin\phpunit`.
+
+You can run one test directory by passing it to PHPUnit:
 
 ```console
-> ./phpunit app/Models
+vendor\bin\phpunit tests/unit
 ```
 
 ## Generating Code Coverage
@@ -67,7 +58,7 @@ To generate coverage information, including HTML reports you can view in your br
 you can use the following command:
 
 ```console
-> ./phpunit --colors --coverage-text=tests/coverage.txt --coverage-html=tests/coverage/ -d memory_limit=1024m
+php -d memory_limit=1024m vendor/bin/phpunit --colors --coverage-text=tests/coverage.txt --coverage-html=tests/coverage/
 ```
 
 This runs all of the tests again collecting information about how many lines,

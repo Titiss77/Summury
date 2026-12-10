@@ -6,11 +6,8 @@ use CodeIgniter\Test\CIUnitTestCase;
 use Config\App;
 use Tests\Support\Libraries\ConfigReader;
 
-/**
- * @internal
- *
- * @coversNothing
- */
+/** @internal */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class HealthTest extends CIUnitTestCase
 {
     public function testIsDefinedAppPath(): void
