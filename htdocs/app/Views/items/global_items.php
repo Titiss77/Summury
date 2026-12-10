@@ -25,7 +25,7 @@
         data-status="<?php echo esc($item->status); ?>"
         data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
 
-        <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
+        <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer" class="card-link-block">
             <div class="card-body">
                 <?php
                 $isFuture = false;

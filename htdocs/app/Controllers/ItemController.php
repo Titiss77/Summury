@@ -161,8 +161,7 @@ class ItemController extends BaseController
                 $data['id_user'] = auth()->id();
             }
 
-            $backUrl = $this->request->getPost('redirect_url') ?: site_url('/');
-            $separator = (str_contains($backUrl, '?')) ? '&' : '?';
+            $backUrl = $this->getSafeReturnUrl($this->request->getPost('redirect_url'));
 
             if ($id) {
                 $canEdit = $existing && ((int) $existing->id_user === (int) auth()->id() || $isAdmin);
@@ -202,7 +201,7 @@ class ItemController extends BaseController
                     $actionLog = $existingRevision ? 'Mise à jour Draft' : 'Soumission Draft';
                     $audit->logAction($actionLog, "L'utilisateur a proposé une modification pour la carte publique ID {$id} ('{$existing->titre}').");
 
-                    return redirect()->to($backUrl . $separator . 'open=' . $existing->id_division . '#card-' . $id)->with('message', 'Votre modification a été soumise au SuperAdmin pour validation.');
+                    return redirect()->to($this->appendReturnContext($backUrl, (int) $existing->id_division, null, 'card-' . $id))->with('message', 'Votre modification a été soumise au SuperAdmin pour validation.');
                 }
 
                 $item = new Item($data);
@@ -217,7 +216,7 @@ class ItemController extends BaseController
                     }
                 }
 
-                if ($progressChanged && !empty($data['saison']) && !empty($data['episode'])) {
+                if ($suggestionSelected && $progressChanged && !empty($data['saison']) && !empty($data['episode'])) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
@@ -251,15 +250,18 @@ class ItemController extends BaseController
                 $audit->logAction('Création Carte', "Création de la carte ID {$newId} ('{$data['titre']}'). Visibilité initiale: {$statutVisibility}.");
             }
 
-            $subParam = !empty($data['sous_categorie']) ? '&subopen=' . urlencode($data['sous_categorie']) : '';
-
             if ($this->request->getPost('save_add_another')) {
                 return redirect()->to('m')->with('success', 'Carte enregistrée. Vous pouvez en ajouter une autre.');
             }
 
             $targetId = $id ?: ($newId ?? '');
 
-            return redirect()->to($backUrl . $separator . 'open=' . $data['id_division'] . $subParam . '#card-' . $targetId)->with('success', 'Carte enregistrée.');
+            return redirect()->to($this->appendReturnContext(
+                $backUrl,
+                (int) $data['id_division'],
+                !empty($data['sous_categorie']) ? (string) $data['sous_categorie'] : null,
+                'card-' . $targetId,
+            ))->with('success', 'Carte enregistrée.');
         }
     }
 
@@ -289,10 +291,9 @@ class ItemController extends BaseController
                     ]);
                 }
 
-                $backUrl = $this->request->getUserAgent()->getReferrer() ?: site_url('/');
-                $separator = (str_contains($backUrl, '?')) ? '&' : '?';
+                $backUrl = $this->getSafeReturnUrl($this->request->getUserAgent()->getReferrer());
 
-                return redirect()->to($backUrl . $separator . 'open=' . $id_div . '#div-' . $id_div);
+                return redirect()->to($this->appendReturnContext($backUrl, (int) $id_div, null, 'div-' . $id_div));
             }
         }
         if ($this->request->isAJAX()) {
@@ -648,6 +649,76 @@ class ItemController extends BaseController
         return $this->response->setJSON(['success' => false, 'error' => 'Requête invalide.']);
     }
 
+    /** Refuse les URL de retour fournies par le client si elles sortent de l'origine du site. */
+    private function getSafeReturnUrl(mixed $candidate): string
+    {
+        $fallback = site_url('/');
+        if (!is_string($candidate)) {
+            return $fallback;
+        }
+
+        $candidate = trim($candidate);
+        if ('' === $candidate || preg_match('/[\x00-\x20\x7f\\\\]/', $candidate)) {
+            return $fallback;
+        }
+
+        $parts = parse_url($candidate);
+        $base = parse_url((string) config('App')->baseURL);
+        if (!is_array($parts) || !is_array($base) || empty($parts['scheme']) || empty($parts['host'])) {
+            return $fallback;
+        }
+
+        $scheme = strtolower((string) $parts['scheme']);
+        $baseScheme = strtolower((string) ($base['scheme'] ?? ''));
+        $port = (int) ($parts['port'] ?? ('https' === $scheme ? 443 : 80));
+        $basePort = (int) ($base['port'] ?? ('https' === $baseScheme ? 443 : 80));
+        $basePath = rtrim((string) ($base['path'] ?? '/'), '/') ?: '/';
+        $candidatePath = (string) ($parts['path'] ?? '/');
+        for ($decodePass = 0; $decodePass < 5; ++$decodePass) {
+            $decodedPath = rawurldecode($candidatePath);
+            if ($decodedPath === $candidatePath) {
+                break;
+            }
+            $candidatePath = $decodedPath;
+        }
+        $appPathPrefix = '/' === $basePath ? '/' : $basePath . '/';
+
+        if (!in_array($scheme, ['http', 'https'], true)
+            || $scheme !== $baseScheme
+            || strtolower((string) $parts['host']) !== strtolower((string) ($base['host'] ?? ''))
+            || $port !== $basePort
+            || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\\\\\x00-\x1f\x7f]~', $candidatePath)
+            || ($candidatePath !== $basePath && !str_starts_with($candidatePath, $appPathPrefix))
+            || isset($parts['user'])
+            || isset($parts['pass'])) {
+            return $fallback;
+        }
+
+        return $candidate;
+    }
+
+    /** Ajoute le panneau et l'ancre avant tout fragment présent dans l'URL. */
+    private function appendReturnContext(string $url, int $divisionId, ?string $subCategory, string $anchor): string
+    {
+        $parts = parse_url($url);
+        $query = [];
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        unset($query['open'], $query['subopen']);
+        $query['open'] = $divisionId;
+        if (null !== $subCategory && '' !== $subCategory) {
+            $query['subopen'] = $subCategory;
+        }
+
+        $baseUrl = $parts['scheme'] . '://' . $parts['host'];
+        if (isset($parts['port'])) {
+            $baseUrl .= ':' . $parts['port'];
+        }
+        $baseUrl .= $parts['path'] ?? '/';
+        $queryString = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+
+        return $baseUrl . ('' !== $queryString ? '?' . $queryString : '') . '#' . $anchor;
+    }
+
     /**
      * Vérifie en direct via AJAX la disponibilité d'une vidéo/lecteur sur une URL ciblée.
      */
@@ -676,25 +747,26 @@ class ItemController extends BaseController
             return $this->response->setJSON(['success' => false, 'error' => 'Domaine non supporté.']);
         }
 
+        $response = ExternalUrlGuard::fetchPublicHttpUrl(
+            $urlCible,
+            3,
+            [],
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
+        );
+        if (null === $response) {
+            return $this->response->setJSON(['success' => false, 'error' => 'Domaine indisponible.']);
+        }
+
         $matches = [];
         @preg_match($currentConfig['regex_episode'], $urlCible, $matches);
         $episodeExtrait = $matches[1] ?? null;
 
         try {
-            $client = Services::curlrequest([
-                'timeout' => 3,
-                'connect_timeout' => 2,
-                'http_errors' => false,
-                'allow_redirects' => false,
-                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
-            ]);
-
-            $response = $client->get($urlCible);
-            if ($response->getStatusCode() === 404) {
+            if ($response['status'] === 404) {
                 return $this->response->setJSON(['success' => true, 'disponible' => false, 'details' => ['erreur' => 'Page 404']]);
             }
 
-            $html = (string) $response->getBody();
+            $html = $response['body'];
             $estSurFicheAnime = false;
             $lecteurPresent = false;
 

@@ -41,7 +41,7 @@
         <?php foreach ($deletedItems as $item) { ?>
         <div class="card fade-in" data-id="<?php echo esc($item->id); ?>" style="opacity: 0.8; filter: grayscale(20%);">
 
-            <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" class="card-link-block">
+            <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer" class="card-link-block">
                 <div class="card-body">
                     <div style="margin-bottom: 10px;">
                         <span

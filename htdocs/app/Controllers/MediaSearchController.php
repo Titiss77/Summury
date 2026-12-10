@@ -767,20 +767,18 @@ class MediaSearchController extends BaseController
 
     private function scrapeOpenGraph(string $url): ?array
     {
-        if (!ExternalUrlGuard::isPublicHttpUrl($url)) {
-            return null;
-        }
-
         try {
-            $response = $this->client->get($url, [
-                'headers' => ['Accept-Language' => 'fr-FR,fr;q=0.9,en;q=0.8'],
-                'allow_redirects' => false,
-            ]);
-            if ($response->getStatusCode() >= 400) {
+            $response = ExternalUrlGuard::fetchPublicHttpUrl(
+                $url,
+                3,
+                ['Accept-Language: fr-FR,fr;q=0.9,en;q=0.8'],
+                'Summury/1.0 CodeIgniter4 Media Search',
+            );
+            if (null === $response || $response['status'] >= 400) {
                 return null;
             }
 
-            $html = (string) $response->getBody();
+            $html = $response['body'];
             if ('' === $html) {
                 return null;
             }

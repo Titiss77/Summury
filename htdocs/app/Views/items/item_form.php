@@ -138,11 +138,11 @@
                     <strong>Astuce :</strong> Si l'image automatique ne convient pas, trouvez des affiches de haute
                     qualité
                     sur
-                    <a href="https://theposterdb.com/" target="_blank"
+                    <a href="https://theposterdb.com/" target="_blank" rel="noopener noreferrer"
                         style="color: var(--primary); text-decoration: underline; font-weight: 500;">TPDb
                         (Films/Séries)</a>
                     ou
-                    <a href="https://myanimelist.net/" target="_blank"
+                    <a href="https://myanimelist.net/" target="_blank" rel="noopener noreferrer"
                         style="color: var(--primary); text-decoration: underline; font-weight: 500;">MyAnimeList</a>.<br>
                     Format recommandé : <strong>400x600 (Ratio 2:3)</strong>.
                 </small>

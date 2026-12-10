@@ -35,4 +35,20 @@ final class ExternalUrlGuardTest extends CIUnitTestCase
         $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl('not a URL'));
         $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl('https://'.str_repeat('a', 2049).'.com/'));
     }
+
+    public function testRejectsUnusualPortsForServerRequests(): void
+    {
+        $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl('http://example.com:8080/'));
+        $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl('https://example.com:22/'));
+    }
+
+    public function testPublicIpAddressesNeedNoDnsOverride(): void
+    {
+        $this->assertSame([], ExternalUrlGuard::pinnedPublicRequestOptions('https://8.8.8.8/'));
+    }
+
+    public function testPrivateIpAddressesCannotBeFetched(): void
+    {
+        $this->assertNull(ExternalUrlGuard::pinnedPublicRequestOptions('http://127.0.0.1/'));
+    }
 }

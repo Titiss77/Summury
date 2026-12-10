@@ -23,6 +23,10 @@ class Item extends Entity
     public function getFinalLink(): string
     {
         $lien = $this->attributes['lien'] ?? '#';
+        if (!is_string($lien) || '' === trim($lien)) {
+            return '#';
+        }
+
         $ep = $this->attributes['episode'] ?? '1';
         $saison = $this->attributes['saison'] ?? '1';
 
@@ -30,10 +34,21 @@ class Item extends Entity
         $ep3 = str_pad((string) $ep, 3, '0', STR_PAD_LEFT);
         $ep4 = str_pad((string) $ep, 4, '0', STR_PAD_LEFT);
 
-        return str_replace(
+        $finalLink = str_replace(
             ['{ep}', '{s}', '{ep2}', '{ep3}', '{ep4}'],
             [$ep, $saison, $ep2, $ep3, $ep4],
             $lien
         );
+
+        $parts = parse_url($finalLink);
+        if (!is_array($parts)
+            || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            || empty($parts['host'])
+            || isset($parts['user'])
+            || isset($parts['pass'])) {
+            return '#';
+        }
+
+        return $finalLink;
     }
 }

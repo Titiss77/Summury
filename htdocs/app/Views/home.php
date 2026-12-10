@@ -254,7 +254,7 @@
                                         <?php } ?>
                                     </div>
 
-                                    <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank"
+                                    <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer"
                                         class="card-link-block">
                                         <div class="card-body">
                                             <div class="date-container" id="date-container-<?php echo $item->id; ?>">

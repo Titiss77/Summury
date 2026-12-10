@@ -99,6 +99,13 @@ class UserController extends BaseController
 
         $oldUsername = $user->username;
         $newUsername = $this->request->getPost('username');
+        $newGroup = $this->request->getPost('group');
+
+        if ('superadmin' === $newGroup && !$currentUser->inGroup('superadmin')) {
+            $audit->logAction('Alerte Sécurité', "Tentative d'élévation de privilèges vers SuperAdmin bloquée pour la cible ID {$id}.");
+
+            return redirect()->to('a/u')->with('error', 'Déploiement du grade Super Admin refusé.');
+        }
 
         $fillData = [
             'username' => $newUsername,
@@ -114,14 +121,7 @@ class UserController extends BaseController
             $logDetails .= "Pseudo: '{$oldUsername}' -> '{$newUsername}'. ";
         }
 
-        $newGroup = $this->request->getPost('group');
         if ($newGroup) {
-            if ('superadmin' === $newGroup && !$currentUser->inGroup('superadmin')) {
-                $audit->logAction('Alerte Sécurité', "Tentative d'élévation de privilèges vers SuperAdmin bloquée pour la cible ID {$id}.");
-
-                return redirect()->to('a/u')->with('error', 'Déploiement du grade Super Admin refusé.');
-            }
-
             $user->syncGroups($newGroup);
             $logDetails .= "Nouveau groupe de sécurité assigné : [{$newGroup}].";
         }
