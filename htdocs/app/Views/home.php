@@ -402,8 +402,13 @@
                                     <div class="card-progress" role="progressbar" aria-label="Progression des épisodes"
                                         aria-valuemin="0" aria-valuemax="100"
                                         aria-valuenow="<?php echo (int) round($episodeProgress); ?>">
-                                        <span class="card-progress-fill"
-                                            style="width: <?php echo $episodeProgress; ?>%"></span>
+                                        <span class="card-progress-track">
+                                            <span class="card-progress-fill"
+                                                style="width: <?php echo $episodeProgress; ?>%"></span>
+                                        </span>
+                                        <span class="card-progress-label<?php echo $episodeProgress <= 4 ? ' is-at-start' : ($episodeProgress >= 96 ? ' is-at-end' : ''); ?>"
+                                            style="left: <?php echo $episodeProgress; ?>%"
+                                            aria-hidden="true"><?php echo (int) round($episodeProgress); ?>%</span>
                                     </div>
                                     <?php } ?>
                                 </div>

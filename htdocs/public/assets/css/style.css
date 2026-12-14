@@ -2849,8 +2849,18 @@ html[data-mode="dark"] .status-paused { color: #fdba74; }
     right: 0;
     bottom: 0;
     left: 0;
+    z-index: 2;
+    height: 20px;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.card-progress-track {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
     height: 3px;
-    overflow: hidden;
     background: var(--primary-light);
 }
 
@@ -2860,6 +2870,29 @@ html[data-mode="dark"] .status-paused { color: #fdba74; }
     border-radius: 0 3px 3px 0;
     background: var(--primary);
     transition: width 180ms ease-out;
+}
+
+.card-progress-label {
+    position: absolute;
+    bottom: 5px;
+    padding: 0 3px;
+    transform: translateX(-50%);
+    border-radius: 3px;
+    background: var(--bg-card);
+    color: var(--primary);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    transition: left 180ms ease-out;
+}
+
+.card-progress-label.is-at-start {
+    transform: translateX(0);
+}
+
+.card-progress-label.is-at-end {
+    transform: translateX(-100%);
 }
 
 .card.is-removing {

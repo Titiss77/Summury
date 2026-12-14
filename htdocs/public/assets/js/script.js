@@ -200,13 +200,18 @@ window.CardApp = (function () {
             progress.setAttribute('aria-label', 'Progression des épisodes');
             progress.setAttribute('aria-valuemin', '0');
             progress.setAttribute('aria-valuemax', '100');
-            progress.innerHTML = '<span class="card-progress-fill"></span>';
+            progress.innerHTML = '<span class="card-progress-track"><span class="card-progress-fill"></span></span><span class="card-progress-label" aria-hidden="true"></span>';
             card.appendChild(progress);
         }
         const watched = status === 'Terminé' ? Number(total) : Math.max(0, Number(episode) - 1);
         const percent = Math.min(100, Math.max(0, (watched / Number(total)) * 100));
         progress.setAttribute('aria-valuenow', String(Math.round(percent)));
         progress.querySelector('.card-progress-fill').style.width = `${percent}%`;
+        const label = progress.querySelector('.card-progress-label');
+        label.textContent = `${Math.round(percent)}%`;
+        label.style.left = `${percent}%`;
+        label.classList.toggle('is-at-start', percent <= 4);
+        label.classList.toggle('is-at-end', percent >= 96);
     }
 
     function applyEpisodeResponse(itemId, data) {
