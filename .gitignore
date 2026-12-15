@@ -7,3 +7,4 @@
 /htdocs/.php-cs-fixer.php
 *.sql*
 /docs/*.txt
+*.zip
