@@ -110,7 +110,10 @@ jobs:
           dangerous-clean-slate: false
           exclude: |
             **/.git*/**
+            **/.git*
             **/.github/**
+            **/.gitkeep
+            **/node_modules/**
             **/.env
             **/.env.*
             **/.env_default
