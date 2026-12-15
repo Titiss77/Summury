@@ -6,7 +6,9 @@
     "require": {
         "php": "^8.2",
         "ext-intl": "*",
+        "ext-json": "*",
         "ext-mbstring": "*",
+        "codeigniter4/framework": "^4.5",
         "codeigniter4/shield": "^1.4",
         "psr/log": "^3.0"
     },
@@ -41,7 +43,7 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "platform": {
-            "php": "8.2.0"
+            "php": "8.2"
         }
     }
 }

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
+class ComposerStaticInit8974f98f5010be9adc37c591a33c39ff
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -69,6 +69,10 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'N' => 
         array (
             'Nexus\\CsConfig\\' => 15,
+        ),
+        'L' => 
+        array (
+            'Laminas\\Escaper\\' => 16,
         ),
         'K' => 
         array (
@@ -226,6 +230,10 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         array (
             0 => __DIR__ . '/..' . '/nexusphp/cs-config/src',
         ),
+        'Laminas\\Escaper\\' => 
+        array (
+            0 => __DIR__ . '/..' . '/laminas/laminas-escaper/src',
+        ),
         'Kint\\' => 
         array (
             0 => __DIR__ . '/..' . '/kint-php/kint/src',
@@ -277,6 +285,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\' => 
         array (
             0 => __DIR__ . '/../..' . '/system',
+            1 => __DIR__ . '/..' . '/codeigniter4/framework/system',
         ),
         'Clue\\React\\NDJson\\' => 
         array (
@@ -289,7 +298,10 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CURLStringFile' => __DIR__ . '/..' . '/symfony/polyfill-php81/Resources/stubs/CURLStringFile.php',
         'Clue\\React\\NDJson\\Decoder' => __DIR__ . '/..' . '/clue/ndjson-react/src/Decoder.php',
         'Clue\\React\\NDJson\\Encoder' => __DIR__ . '/..' . '/clue/ndjson-react/src/Encoder.php',
+        'CodeIgniter\\API\\ApiException' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/ApiException.php',
+        'CodeIgniter\\API\\BaseTransformer' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/BaseTransformer.php',
         'CodeIgniter\\API\\ResponseTrait' => __DIR__ . '/../..' . '/system/API/ResponseTrait.php',
+        'CodeIgniter\\API\\TransformerInterface' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/TransformerInterface.php',
         'CodeIgniter\\Autoloader\\Autoloader' => __DIR__ . '/../..' . '/system/Autoloader/Autoloader.php',
         'CodeIgniter\\Autoloader\\FileLocator' => __DIR__ . '/../..' . '/system/Autoloader/FileLocator.php',
         'CodeIgniter\\Autoloader\\FileLocatorCached' => __DIR__ . '/../..' . '/system/Autoloader/FileLocatorCached.php',
@@ -303,11 +315,13 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\CLI\\Exceptions\\CLIException' => __DIR__ . '/../..' . '/system/CLI/Exceptions/CLIException.php',
         'CodeIgniter\\CLI\\GeneratorTrait' => __DIR__ . '/../..' . '/system/CLI/GeneratorTrait.php',
         'CodeIgniter\\CLI\\InputOutput' => __DIR__ . '/../..' . '/system/CLI/InputOutput.php',
+        'CodeIgniter\\CLI\\SignalTrait' => __DIR__ . '/..' . '/codeigniter4/framework/system/CLI/SignalTrait.php',
         'CodeIgniter\\Cache\\CacheFactory' => __DIR__ . '/../..' . '/system/Cache/CacheFactory.php',
         'CodeIgniter\\Cache\\CacheInterface' => __DIR__ . '/../..' . '/system/Cache/CacheInterface.php',
         'CodeIgniter\\Cache\\Exceptions\\CacheException' => __DIR__ . '/../..' . '/system/Cache/Exceptions/CacheException.php',
         'CodeIgniter\\Cache\\FactoriesCache' => __DIR__ . '/../..' . '/system/Cache/FactoriesCache.php',
         'CodeIgniter\\Cache\\FactoriesCache\\FileVarExportHandler' => __DIR__ . '/../..' . '/system/Cache/FactoriesCache/FileVarExportHandler.php',
+        'CodeIgniter\\Cache\\Handlers\\ApcuHandler' => __DIR__ . '/..' . '/codeigniter4/framework/system/Cache/Handlers/ApcuHandler.php',
         'CodeIgniter\\Cache\\Handlers\\BaseHandler' => __DIR__ . '/../..' . '/system/Cache/Handlers/BaseHandler.php',
         'CodeIgniter\\Cache\\Handlers\\DummyHandler' => __DIR__ . '/../..' . '/system/Cache/Handlers/DummyHandler.php',
         'CodeIgniter\\Cache\\Handlers\\FileHandler' => __DIR__ . '/../..' . '/system/Cache/Handlers/FileHandler.php',
@@ -339,6 +353,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\Commands\\Generators\\ScaffoldGenerator' => __DIR__ . '/../..' . '/system/Commands/Generators/ScaffoldGenerator.php',
         'CodeIgniter\\Commands\\Generators\\SeederGenerator' => __DIR__ . '/../..' . '/system/Commands/Generators/SeederGenerator.php',
         'CodeIgniter\\Commands\\Generators\\TestGenerator' => __DIR__ . '/../..' . '/system/Commands/Generators/TestGenerator.php',
+        'CodeIgniter\\Commands\\Generators\\TransformerGenerator' => __DIR__ . '/..' . '/codeigniter4/framework/system/Commands/Generators/TransformerGenerator.php',
         'CodeIgniter\\Commands\\Generators\\ValidationGenerator' => __DIR__ . '/../..' . '/system/Commands/Generators/ValidationGenerator.php',
         'CodeIgniter\\Commands\\Help' => __DIR__ . '/../..' . '/system/Commands/Help.php',
         'CodeIgniter\\Commands\\Housekeeping\\ClearDebugbar' => __DIR__ . '/../..' . '/system/Commands/Housekeeping/ClearDebugbar.php',
@@ -363,6 +378,8 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\Commands\\Utilities\\Routes\\FilterCollector' => __DIR__ . '/../..' . '/system/Commands/Utilities/Routes/FilterCollector.php',
         'CodeIgniter\\Commands\\Utilities\\Routes\\FilterFinder' => __DIR__ . '/../..' . '/system/Commands/Utilities/Routes/FilterFinder.php',
         'CodeIgniter\\Commands\\Utilities\\Routes\\SampleURIGenerator' => __DIR__ . '/../..' . '/system/Commands/Utilities/Routes/SampleURIGenerator.php',
+        'CodeIgniter\\Commands\\Worker\\WorkerInstall' => __DIR__ . '/..' . '/codeigniter4/framework/system/Commands/Worker/WorkerInstall.php',
+        'CodeIgniter\\Commands\\Worker\\WorkerUninstall' => __DIR__ . '/..' . '/codeigniter4/framework/system/Commands/Worker/WorkerUninstall.php',
         'CodeIgniter\\ComposerScripts' => __DIR__ . '/../..' . '/system/ComposerScripts.php',
         'CodeIgniter\\Config\\AutoloadConfig' => __DIR__ . '/../..' . '/system/Config/AutoloadConfig.php',
         'CodeIgniter\\Config\\BaseConfig' => __DIR__ . '/../..' . '/system/Config/BaseConfig.php',
@@ -388,6 +405,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\DataCaster\\Cast\\CSVCast' => __DIR__ . '/../..' . '/system/DataCaster/Cast/CSVCast.php',
         'CodeIgniter\\DataCaster\\Cast\\CastInterface' => __DIR__ . '/../..' . '/system/DataCaster/Cast/CastInterface.php',
         'CodeIgniter\\DataCaster\\Cast\\DatetimeCast' => __DIR__ . '/../..' . '/system/DataCaster/Cast/DatetimeCast.php',
+        'CodeIgniter\\DataCaster\\Cast\\EnumCast' => __DIR__ . '/..' . '/codeigniter4/framework/system/DataCaster/Cast/EnumCast.php',
         'CodeIgniter\\DataCaster\\Cast\\FloatCast' => __DIR__ . '/../..' . '/system/DataCaster/Cast/FloatCast.php',
         'CodeIgniter\\DataCaster\\Cast\\IntBoolCast' => __DIR__ . '/../..' . '/system/DataCaster/Cast/IntBoolCast.php',
         'CodeIgniter\\DataCaster\\Cast\\IntegerCast' => __DIR__ . '/../..' . '/system/DataCaster/Cast/IntegerCast.php',
@@ -473,12 +491,14 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\Encryption\\Handlers\\BaseHandler' => __DIR__ . '/../..' . '/system/Encryption/Handlers/BaseHandler.php',
         'CodeIgniter\\Encryption\\Handlers\\OpenSSLHandler' => __DIR__ . '/../..' . '/system/Encryption/Handlers/OpenSSLHandler.php',
         'CodeIgniter\\Encryption\\Handlers\\SodiumHandler' => __DIR__ . '/../..' . '/system/Encryption/Handlers/SodiumHandler.php',
+        'CodeIgniter\\Encryption\\KeyRotationDecorator' => __DIR__ . '/..' . '/codeigniter4/framework/system/Encryption/KeyRotationDecorator.php',
         'CodeIgniter\\Entity\\Cast\\ArrayCast' => __DIR__ . '/../..' . '/system/Entity/Cast/ArrayCast.php',
         'CodeIgniter\\Entity\\Cast\\BaseCast' => __DIR__ . '/../..' . '/system/Entity/Cast/BaseCast.php',
         'CodeIgniter\\Entity\\Cast\\BooleanCast' => __DIR__ . '/../..' . '/system/Entity/Cast/BooleanCast.php',
         'CodeIgniter\\Entity\\Cast\\CSVCast' => __DIR__ . '/../..' . '/system/Entity/Cast/CSVCast.php',
         'CodeIgniter\\Entity\\Cast\\CastInterface' => __DIR__ . '/../..' . '/system/Entity/Cast/CastInterface.php',
         'CodeIgniter\\Entity\\Cast\\DatetimeCast' => __DIR__ . '/../..' . '/system/Entity/Cast/DatetimeCast.php',
+        'CodeIgniter\\Entity\\Cast\\EnumCast' => __DIR__ . '/..' . '/codeigniter4/framework/system/Entity/Cast/EnumCast.php',
         'CodeIgniter\\Entity\\Cast\\FloatCast' => __DIR__ . '/../..' . '/system/Entity/Cast/FloatCast.php',
         'CodeIgniter\\Entity\\Cast\\IntBoolCast' => __DIR__ . '/../..' . '/system/Entity/Cast/IntBoolCast.php',
         'CodeIgniter\\Entity\\Cast\\IntegerCast' => __DIR__ . '/../..' . '/system/Entity/Cast/IntegerCast.php',
@@ -599,6 +619,10 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\RESTful\\BaseResource' => __DIR__ . '/../..' . '/system/RESTful/BaseResource.php',
         'CodeIgniter\\RESTful\\ResourceController' => __DIR__ . '/../..' . '/system/RESTful/ResourceController.php',
         'CodeIgniter\\RESTful\\ResourcePresenter' => __DIR__ . '/../..' . '/system/RESTful/ResourcePresenter.php',
+        'CodeIgniter\\Router\\Attributes\\Cache' => __DIR__ . '/..' . '/codeigniter4/framework/system/Router/Attributes/Cache.php',
+        'CodeIgniter\\Router\\Attributes\\Filter' => __DIR__ . '/..' . '/codeigniter4/framework/system/Router/Attributes/Filter.php',
+        'CodeIgniter\\Router\\Attributes\\Restrict' => __DIR__ . '/..' . '/codeigniter4/framework/system/Router/Attributes/Restrict.php',
+        'CodeIgniter\\Router\\Attributes\\RouteAttributeInterface' => __DIR__ . '/..' . '/codeigniter4/framework/system/Router/Attributes/RouteAttributeInterface.php',
         'CodeIgniter\\Router\\AutoRouter' => __DIR__ . '/../..' . '/system/Router/AutoRouter.php',
         'CodeIgniter\\Router\\AutoRouterImproved' => __DIR__ . '/../..' . '/system/Router/AutoRouterImproved.php',
         'CodeIgniter\\Router\\AutoRouterInterface' => __DIR__ . '/../..' . '/system/Router/AutoRouterInterface.php',
@@ -623,6 +647,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\Session\\Handlers\\FileHandler' => __DIR__ . '/../..' . '/system/Session/Handlers/FileHandler.php',
         'CodeIgniter\\Session\\Handlers\\MemcachedHandler' => __DIR__ . '/../..' . '/system/Session/Handlers/MemcachedHandler.php',
         'CodeIgniter\\Session\\Handlers\\RedisHandler' => __DIR__ . '/../..' . '/system/Session/Handlers/RedisHandler.php',
+        'CodeIgniter\\Session\\PersistsConnection' => __DIR__ . '/..' . '/codeigniter4/framework/system/Session/PersistsConnection.php',
         'CodeIgniter\\Session\\Session' => __DIR__ . '/../..' . '/system/Session/Session.php',
         'CodeIgniter\\Session\\SessionInterface' => __DIR__ . '/../..' . '/system/Session/SessionInterface.php',
         'CodeIgniter\\Settings\\Commands\\ClearSettings' => __DIR__ . '/..' . '/codeigniter4/settings/src/Commands/ClearSettings.php',
@@ -774,6 +799,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'CodeIgniter\\Test\\StreamFilterTrait' => __DIR__ . '/../..' . '/system/Test/StreamFilterTrait.php',
         'CodeIgniter\\Test\\TestLogger' => __DIR__ . '/../..' . '/system/Test/TestLogger.php',
         'CodeIgniter\\Test\\TestResponse' => __DIR__ . '/../..' . '/system/Test/TestResponse.php',
+        'CodeIgniter\\Test\\Utilities\\NativeHeadersStack' => __DIR__ . '/..' . '/codeigniter4/framework/system/Test/Utilities/NativeHeadersStack.php',
         'CodeIgniter\\Throttle\\Throttler' => __DIR__ . '/../..' . '/system/Throttle/Throttler.php',
         'CodeIgniter\\Throttle\\ThrottlerInterface' => __DIR__ . '/../..' . '/system/Throttle/ThrottlerInterface.php',
         'CodeIgniter\\Traits\\ConditionalTrait' => __DIR__ . '/../..' . '/system/Traits/ConditionalTrait.php',
@@ -867,6 +893,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'Ergebnis\\AgentDetector\\Condition\\EnvironmentVariableIsSetTo' => __DIR__ . '/..' . '/ergebnis/agent-detector/src/Condition/EnvironmentVariableIsSetTo.php',
         'Ergebnis\\AgentDetector\\Condition\\EnvironmentVariableIsSetToNonEmptyString' => __DIR__ . '/..' . '/ergebnis/agent-detector/src/Condition/EnvironmentVariableIsSetToNonEmptyString.php',
         'Ergebnis\\AgentDetector\\Detector' => __DIR__ . '/..' . '/ergebnis/agent-detector/src/Detector.php',
+        'Ergebnis\\AgentDetector\\EnvironmentDetector' => __DIR__ . '/..' . '/ergebnis/agent-detector/src/EnvironmentDetector.php',
         'Evenement\\EventEmitter' => __DIR__ . '/..' . '/evenement/evenement/src/EventEmitter.php',
         'Evenement\\EventEmitterInterface' => __DIR__ . '/..' . '/evenement/evenement/src/EventEmitterInterface.php',
         'Evenement\\EventEmitterTrait' => __DIR__ . '/..' . '/evenement/evenement/src/EventEmitterTrait.php',
@@ -1406,6 +1433,7 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'Fidry\\CpuCoreCounter\\Finder\\NullCpuCoreFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/NullCpuCoreFinder.php',
         'Fidry\\CpuCoreCounter\\Finder\\OnlyInPowerShellFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/OnlyInPowerShellFinder.php',
         'Fidry\\CpuCoreCounter\\Finder\\OnlyOnOSFamilyFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/OnlyOnOSFamilyFinder.php',
+        'Fidry\\CpuCoreCounter\\Finder\\PosixSysconfFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/PosixSysconfFinder.php',
         'Fidry\\CpuCoreCounter\\Finder\\ProcOpenBasedFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/ProcOpenBasedFinder.php',
         'Fidry\\CpuCoreCounter\\Finder\\SkipOnOSFamilyFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/SkipOnOSFamilyFinder.php',
         'Fidry\\CpuCoreCounter\\Finder\\WindowsRegistryLogicalFinder' => __DIR__ . '/..' . '/fidry/cpu-core-counter/src/Finder/WindowsRegistryLogicalFinder.php',
@@ -1537,6 +1565,11 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
         'Kint\\Value\\UninitializedValue' => __DIR__ . '/..' . '/kint-php/kint/src/Value/UninitializedValue.php',
         'Kint\\Value\\UnknownValue' => __DIR__ . '/..' . '/kint-php/kint/src/Value/UnknownValue.php',
         'Kint\\Value\\VirtualValue' => __DIR__ . '/..' . '/kint-php/kint/src/Value/VirtualValue.php',
+        'Laminas\\Escaper\\Escaper' => __DIR__ . '/..' . '/laminas/laminas-escaper/src/Escaper.php',
+        'Laminas\\Escaper\\EscaperInterface' => __DIR__ . '/..' . '/laminas/laminas-escaper/src/EscaperInterface.php',
+        'Laminas\\Escaper\\Exception\\ExceptionInterface' => __DIR__ . '/..' . '/laminas/laminas-escaper/src/Exception/ExceptionInterface.php',
+        'Laminas\\Escaper\\Exception\\InvalidArgumentException' => __DIR__ . '/..' . '/laminas/laminas-escaper/src/Exception/InvalidArgumentException.php',
+        'Laminas\\Escaper\\Exception\\RuntimeException' => __DIR__ . '/..' . '/laminas/laminas-escaper/src/Exception/RuntimeException.php',
         'Nexus\\CsConfig\\Factory' => __DIR__ . '/..' . '/nexusphp/cs-config/src/Factory.php',
         'Nexus\\CsConfig\\FixerGenerator' => __DIR__ . '/..' . '/nexusphp/cs-config/src/FixerGenerator.php',
         'Nexus\\CsConfig\\Fixer\\AbstractCustomFixer' => __DIR__ . '/..' . '/nexusphp/cs-config/src/Fixer/AbstractCustomFixer.php',
@@ -4074,9 +4107,9 @@ class ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit18744c2f2e348d8f3bfa24992b466d88::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit8974f98f5010be9adc37c591a33c39ff::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit8974f98f5010be9adc37c591a33c39ff::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit8974f98f5010be9adc37c591a33c39ff::$classMap;
 
         }, null, ClassLoader::class);
     }
