@@ -1,0 +1,30 @@
+# Configuration locale / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime CodeIgniter (ne jamais versionner les sessions, caches ou journaux)
+writable/cache/*
+!writable/cache/.gitkeep
+writable/logs/*
+!writable/logs/.gitkeep
+writable/session/*
+!writable/session/.gitkeep
+writable/debugbar/*
+!writable/debugbar/.gitkeep
+writable/uploads/*
+!writable/uploads/index.html
+!writable/uploads/.gitkeep
+
+# Outils locaux
+.php-cs-fixer.cache
+.phpunit.cache
+.DS_Store
+Thumbs.db
+
+# Fichiers d'archives / sauvegardes locales
+*.zip
+*.tar
+*.tar.gz
+*.sql
+*.sql.gz

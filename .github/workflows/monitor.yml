@@ -1,0 +1,27 @@
+name: Surveillance du site
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Vérifier la disponibilité HTTP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier que SITE_URL est configurée
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [[ -z "$SITE_URL" ]]; then
+            echo "Configure la variable SITE_URL dans Settings > Secrets and variables > Actions > Variables."
+            exit 1
+          fi
+      - name: Tester le site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: curl --fail --silent --show-error --location --retry 3 --retry-delay 10 --retry-connrefused --max-time 30 "$SITE_URL" -o /dev/null

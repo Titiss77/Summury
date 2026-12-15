@@ -17,7 +17,7 @@ class Database extends Config
     public string $filesPath = APPPATH . 'Database' . DIRECTORY_SEPARATOR;
 
     /**
-     * Groupe par défaut utilisé partout (alimenté par .env ou Render).
+     * Groupe par défaut utilisé partout (alimenté par les variables du fichier .env).
      */
     public string $defaultGroup = 'default';
 

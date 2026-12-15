@@ -1,43 +1,34 @@
-<FilesMatch "^\.env|\.sql$">
-    Require all denied
+Options -Indexes
+
+# Bloquer les fichiers cachés et les fichiers de configuration.
+<FilesMatch "^(?:\.env(?:\..*)?|\.git.*|composer\.(?:json|lock)|phpunit\.xml\.dist|spark|preload\.php|Dockerfile|docker-compose\.yml|docker-command\.txt)$">
+    <IfModule authz_core_module>
+        Require all denied
+    </IfModule>
+    <IfModule !authz_core_module>
+        Deny from all
+    </IfModule>
 </FilesMatch>
 
-
 <IfModule mod_rewrite.c>
-
     Options +FollowSymlinks
     RewriteEngine On
 
+    # Autoriser les challenges de validation SSL, bloquer les autres fichiers cachés.
+    RewriteRule ^\.well-known/ - [L]
+    RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
 
-    # ==========================================================
-    # HTTPS (Forcé partout SAUF en local)
-    # ==========================================================
-    
-    # RewriteCond %{HTTP_HOST} !^perso\.local$ [NC]
-    # RewriteCond %{HTTP_HOST} !^localhost$ [NC]
-    # RewriteCond %{HTTPS} off
-    # RewriteCond %{HTTP:X-Forwarded-Proto} !https
-    # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    # Interdire l'accès direct aux répertoires internes de CodeIgniter.
+    RewriteRule ^(?:app|system|writable|tests|vendor)(?:/|$) - [F,L,NC]
 
-
-    # ==========================================================
-    # NE PAS REECRIRE PUBLIC SUR LUI-MÊME
-    # ==========================================================
-
-    # Redirect explicit /public URLs to their short form.
-    # THE_REQUEST distinguishes browser requests from internal rewrites,
-    # which prevents a redirect loop.
+    # Rediriger les URL /public vers leur forme courte sans boucle.
     RewriteCond %{THE_REQUEST} \s/+public(?:/|[?\s]) [NC]
     RewriteRule ^public(?:/(.*))?$ /$1 [R=301,L,NE]
 
-    # Allow the internal rewrite to the public directory.
+    # Ne pas réécrire une seconde fois les requêtes déjà dirigées vers public.
     RewriteRule ^public(?:/|$) - [L]
 
-
-    # ==========================================================
-    # ENVOYER LE SITE VERS PUBLIC
-    # ==========================================================
-
+    # Le document root de l'hébergement pointe sur la racine du projet :
+    # toutes les requêtes sont servies par le répertoire public de CodeIgniter.
     RewriteRule ^(.*)$ public/$1 [L]
-
 </IfModule>

@@ -1,6 +1,7 @@
+# Les tests et fixtures ne sont pas des ressources publiques.
 <IfModule authz_core_module>
-	Require all denied
+    Require all denied
 </IfModule>
 <IfModule !authz_core_module>
-	Deny from all
+    Deny from all
 </IfModule>

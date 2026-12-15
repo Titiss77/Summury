@@ -1,0 +1,130 @@
+name: CI et déploiement ByetHost
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Déployer sur ByetHost après les vérifications
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: summury-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Vérifications PHP et tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer PHP 8.3 et extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, intl, mbstring, mysqli, pdo_mysql, sqlite3, pdo_sqlite, gd, zip, dom, xml
+          coverage: none
+          tools: composer:v2
+
+      - name: Vérifier composer.json et composer.lock
+        run: composer validate --strict
+
+      - name: Installer les dépendances
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Vérifier la syntaxe PHP
+        shell: bash
+        run: |
+          set -o pipefail
+          find app public tests -type f -name '*.php' -print0 \
+            | xargs -0 -r -n1 php -l
+
+      - name: Exécuter PHPUnit
+        run: vendor/bin/phpunit --no-coverage
+
+  deploy:
+    name: Déployer sur ByetHost via FTP
+    runs-on: ubuntu-latest
+    needs: tests
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer PHP 8.3 et les dépendances de production
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, intl, mbstring, mysqli, pdo_mysql, gd, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Installer uniquement les dépendances nécessaires en production
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+      - name: Vérifier la présence des identifiants FTP
+        id: ftp_config
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          if [[ -z "$FTP_SERVER" || -z "$FTP_USERNAME" || -z "$FTP_PASSWORD" || -z "$FTP_SERVER_DIR" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Déploiement ignoré : configure FTP_SERVER, FTP_USERNAME, FTP_PASSWORD et FTP_SERVER_DIR dans GitHub > Settings > Secrets and variables > Actions."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Envoyer les fichiers sur ByetHost
+        if: steps.ftp_config.outputs.configured == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: ./
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*/**
+            **/.github/**
+            **/.env
+            **/.env.*
+            **/.env_default
+            **/writable/**
+            **/tests/**
+            **/Dockerfile
+            **/docker-compose.yml
+            **/docker-command.txt
+            **/phpunit.xml.dist
+            **/.php-cs-fixer*
+            **/.gitignore
+            **/README.md
+            **/LICENSE
+
+      - name: Vérifier le site après déploiement
+        if: steps.ftp_config.outputs.configured == 'true' && vars.SITE_URL != ''
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: curl --fail --silent --show-error --location --retry 5 --retry-delay 10 --retry-connrefused "$SITE_URL" -o /dev/null
+
+      - name: Signaler si le déploiement FTP n'est pas encore configuré
+        if: steps.ftp_config.outputs.configured != 'true'
+        run: echo "Les tests sont terminés, mais aucun déploiement n'a été effectué car les secrets FTP ne sont pas configurés."
