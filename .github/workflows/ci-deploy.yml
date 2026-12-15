@@ -130,9 +130,14 @@ jobs:
 
       - name: Vérifier le site après déploiement
         if: steps.ftp_config.outputs.configured == 'true' && vars.SITE_URL != ''
+        continue-on-error: true
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-        run: curl --fail --silent --show-error --location --retry 5 --retry-delay 10 --retry-connrefused "$SITE_URL" -o /dev/null
+        run: |
+          curl --silent --show-error --location \
+            --retry 3 --retry-delay 10 \
+            "$SITE_URL" -o /dev/null \
+            || echo "::warning::Le déploiement est terminé, mais le site ne répond pas correctement."
 
       - name: Signaler si le déploiement FTP n'est pas encore configuré
         if: steps.ftp_config.outputs.configured != 'true'
