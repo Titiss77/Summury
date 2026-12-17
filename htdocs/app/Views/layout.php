@@ -104,7 +104,7 @@
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/avatar.css?v=' . $avatarCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/mobile/style.css?v=' . $avatarCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">

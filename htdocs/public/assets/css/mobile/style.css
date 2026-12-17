@@ -214,6 +214,81 @@
         width: 100%;
         box-sizing: border-box;
     }
+
+        .header-search-shortcut {
+            display: none;
+        }
+    
+        .header-search-btn {
+            width: 36px;
+            padding: 0;
+        }
+    
+        .card-menu-trigger {
+            width: 36px;
+            height: 36px;
+        }
+    
+        .card-status-row {
+            padding-left: 12px;
+        }
+    
+        .command-results {
+            max-height: 38vh;
+        }
+    
+        .command-result {
+            grid-template-columns: 34px minmax(0, 1fr) auto;
+            gap: 8px;
+            padding: 7px 4px;
+        }
+    
+        .command-result-image,
+        .command-result-image-placeholder {
+            width: 34px;
+            height: 48px;
+        }
+    
+        .command-result-category {
+            display: none;
+        }
+    
+        .header-section-heading {
+            align-items: flex-start;
+        }
+    
+        .accordion-toggle-all {
+            max-width: 108px;
+            text-align: center;
+        }
+    
+        .toast-with-action {
+            gap: 8px;
+        }
+
+        .profile-dropdown-menu {
+            right: auto;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .avatar-modal {
+            max-height: 92vh;
+        }
+
+        .avatar-modal-toolbar {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .avatar-random-btn {
+            justify-content: center;
+        }
+
+        .avatar-tile {
+            width: 56px;
+            height: 56px;   
+        }
 }
 
 @media (max-width: 480px) {
@@ -425,58 +500,5 @@
 
     .card-menu-trigger {
         opacity: 1;
-    }
-}
-
-@media (max-width: 576px) {
-    .header-search-shortcut {
-        display: none;
-    }
-
-    .header-search-btn {
-        width: 36px;
-        padding: 0;
-    }
-
-    .card-menu-trigger {
-        width: 36px;
-        height: 36px;
-    }
-
-    .card-status-row {
-        padding-left: 12px;
-    }
-
-    .command-results {
-        max-height: 38vh;
-    }
-
-    .command-result {
-        grid-template-columns: 34px minmax(0, 1fr) auto;
-        gap: 8px;
-        padding: 7px 4px;
-    }
-
-    .command-result-image,
-    .command-result-image-placeholder {
-        width: 34px;
-        height: 48px;
-    }
-
-    .command-result-category {
-        display: none;
-    }
-
-    .header-section-heading {
-        align-items: flex-start;
-    }
-
-    .accordion-toggle-all {
-        max-width: 108px;
-        text-align: center;
-    }
-
-    .toast-with-action {
-        gap: 8px;
     }
 }
