@@ -152,12 +152,12 @@ jobs:
           base_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
 
           ignore_names = {".gitkeep", "index.html", ".ftp-deploy-sync-state.json"}
-          # Dossiers à traverser pour atteindre app/Config et app/Controllers sans scanner vendor/system/writable
           allowed_dirs = {"htdocs", "app", "Config", "Controllers", "Boot"}
           empty_remote_files = []
+          scan_errors = []
 
           def connect_ftp():
-              ftp = ftplib.FTP(host, timeout=30)
+              ftp = ftplib.FTP(host, timeout=20)
               ftp.login(user, passwd)
               ftp.set_pasv(True)
               return ftp
@@ -169,31 +169,69 @@ jobs:
                   return a.lstrip("/")
               return posixpath.normpath(f"{a}/{b}").lstrip("/")
 
-          def scan(ftp, path, depth=0, max_depth=6):
+          def list_entries_fallback(ftp, target):
+              # Tente d'abord MLSD, puis repli sur NLST + SIZE si MLSD timeout
+              try:
+                  return [("mlsd", name, facts) for name, facts in ftp.mlsd(target) if name not in (".", "..")]
+              except Exception:
+                  pass
+
+              # Repli via CWD + NLST
+              ftp.cwd("/")
+              if target and target != ".":
+                  for part in target.strip("/").split("/"):
+                      ftp.cwd(part)
+
+              names = ftp.nlst()
+              result = []
+              for raw_name in names:
+                  name = posixpath.basename(raw_name.rstrip("/"))
+                  if not name or name in (".", ".."):
+                      continue
+                  # Teste si c'est un fichier via SIZE
+                  try:
+                      sz = ftp.size(name)
+                      result.append(("file", name, {"type": "file", "size": str(sz)}))
+                  except Exception:
+                      result.append(("unknown", name, {}))
+              return result
+
+          def scan(path, depth=0, max_depth=6):
               if depth > max_depth:
                   return
               target = path if path else "."
-              try:
-                  entries = list(ftp.mlsd(target))
-              except Exception as e:
-                  print(f"⚠️ Impossible de lister '{target}': {e}")
+
+              entries = None
+              last_err = None
+              for attempt in range(1, 3):
+                  try:
+                      with connect_ftp() as ftp:
+                          entries = list_entries_fallback(ftp, target)
+                      break
+                  except Exception as e:
+                      last_err = e
+                      time.sleep(1.5)
+
+              if entries is None:
+                  msg = f"⚠️ Impossible de lister '{target}': {last_err}"
+                  print(msg)
+                  scan_errors.append(msg)
                   return
 
-              for name, facts in entries:
-                  if name in (".", ".."):
-                      continue
+              for mode, name, facts in entries:
                   full_path = join_remote(path, name)
                   ftype = facts.get("type")
-                  if ftype == "dir":
-                      if name in allowed_dirs:
-                          scan(ftp, full_path, depth + 1, max_depth)
-                  elif ftype == "file":
+
+                  if ftype == "file":
                       try:
                           size = int(facts.get("size", -1))
                       except ValueError:
                           size = -1
                       if size == 0 and name not in ignore_names:
                           empty_remote_files.append(full_path)
+                  elif ftype == "dir" or (mode == "unknown" and name in allowed_dirs):
+                      if name in allowed_dirs:
+                          scan(full_path, depth + 1, max_depth)
 
           def find_local_file(remote_path):
               rel = remote_path.lstrip("/")
@@ -338,56 +376,59 @@ jobs:
                   else:
                       print(f"ℹ️ Aucune entrée correspondante trouvée dans '{state_remote_path}'.")
 
-          with connect_ftp() as ftp:
-              scan(ftp, base_dir)
+          scan(base_dir)
+
+          if empty_remote_files:
+              print("⚠️ Fichiers vides (0 octet) trouvés sur ByetHost :")
+              for f in sorted(empty_remote_files):
+                  print(f" - {f}")
+
+              fixed_items = []
+              still_empty = []
+
+              for remote_path in sorted(empty_remote_files):
+                  local_path = find_local_file(remote_path)
+
+                  if not local_path:
+                      print(f"❌ Fichier local introuvable pour '{remote_path}'")
+                      still_empty.append(remote_path)
+                      continue
+
+                  local_size = os.path.getsize(local_path)
+                  if local_size == 0:
+                      print(f"⚠️ Le fichier local '{local_path}' fait 0 octet.")
+                      still_empty.append(remote_path)
+                      continue
+
+                  print(f"🔄 Ré-envoi de '{local_path}' ({local_size} octets) -> '{remote_path}'...")
+                  remote_size = upload_file_fresh(local_path, remote_path)
+
+                  if remote_size is not None and remote_size > 0:
+                      print(f"✅ Réparé : '{remote_path}' fait maintenant {remote_size} octets.")
+                      fixed_items.append({
+                          "local_path": local_path,
+                          "remote_path": remote_path,
+                          "size": local_size,
+                          "md5": md5_file(local_path),
+                          "mtime": int(os.path.getmtime(local_path)),
+                      })
+                  else:
+                      print(f"❌ Échec du ré-envoi pour '{remote_path}' (taille distante : {remote_size}).")
+                      still_empty.append(remote_path)
+
+              if fixed_items:
+                  update_sync_state(fixed_items)
+
+              if still_empty:
+                  print("❌ Fichiers encore vides après tentative de réparation :")
+                  for f in still_empty:
+                      print(f" - {f}")
+                  raise SystemExit(1)
+
+          if scan_errors:
+              print("⚠️ Des dossiers n'ont pas pu être vérifiés complètement.")
+              raise SystemExit(1)
 
           if not empty_remote_files:
               print("✅ Aucun fichier vide trouvé dans les dossiers ciblés sur ByetHost.")
-              raise SystemExit(0)
-
-          print("⚠️ Fichiers vides (0 octet) trouvés sur ByetHost :")
-          for f in sorted(empty_remote_files):
-              print(f" - {f}")
-
-          fixed_items = []
-          still_empty = []
-
-          for remote_path in sorted(empty_remote_files):
-              local_path = find_local_file(remote_path)
-
-              if not local_path:
-                  print(f"❌ Fichier local introuvable pour '{remote_path}'")
-                  still_empty.append(remote_path)
-                  continue
-
-              local_size = os.path.getsize(local_path)
-              if local_size == 0:
-                  print(f"⚠️ Le fichier local '{local_path}' fait 0 octet.")
-                  still_empty.append(remote_path)
-                  continue
-
-              print(f"🔄 Ré-envoi de '{local_path}' ({local_size} octets) -> '{remote_path}'...")
-              remote_size = upload_file_fresh(local_path, remote_path)
-
-              if remote_size is not None and remote_size > 0:
-                  print(f"✅ Réparé : '{remote_path}' fait maintenant {remote_size} octets.")
-                  fixed_items.append({
-                      "local_path": local_path,
-                      "remote_path": remote_path,
-                      "size": local_size,
-                      "md5": md5_file(local_path),
-                      "mtime": int(os.path.getmtime(local_path)),
-                  })
-              else:
-                  print(f"❌ Échec du ré-envoi pour '{remote_path}' (taille distante : {remote_size}).")
-                  still_empty.append(remote_path)
-
-          if fixed_items:
-              update_sync_state(fixed_items)
-
-          if still_empty:
-              print("❌ Fichiers encore vides après tentative de réparation :")
-              for f in still_empty:
-                  print(f" - {f}")
-              raise SystemExit(1)
           EOF
