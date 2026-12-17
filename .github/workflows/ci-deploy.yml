@@ -1,4 +1,4 @@
-name: Déploiement ByetHost via ZIP
+name: Déploiement ByetHost incrémental (ZIP du commit)
 
 on:
   push:
@@ -7,61 +7,45 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-byethost-zip
+  group: deploy-byethost-diff
   cancel-in-progress: true
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: 🚚 Récupération du code
+      - name: 🚚 Récupération du code (historique minimal pour git diff)
         uses: actions/checkout@v4
-
-      - name: ⚙️ Configuration de PHP et Composer
-        uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
-          tools: composer:v2
-          coverage: none
+          fetch-depth: 2
 
-      - name: 💾 Cache Composer
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('htdocs/composer.lock', 'htdocs/composer.json') }}
-          restore-keys: |
-            ${{ runner.os }}-composer-
-
-      - name: 📦 Installation des dépendances dans htdocs/ et création de deploy.zip
+      - name: 🔍 Détection des fichiers modifiés/ajoutés et création de deploy.zip
         run: |
           set -euo pipefail
-          WORKSPACE_DIR="$PWD"
 
-          (
-            cd "$WORKSPACE_DIR/htdocs"
-            composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
-            if [ -d "vendor/codeigniter4/framework" ] && [ -d "system" ]; then
-              rm -rf "system"
-            fi
-            rm -rf writable/cache/* writable/logs/* writable/session/* 2>/dev/null || true
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BASE_REF="HEAD~1"
+          else
+            BASE_REF="$(git hash-object -t tree /dev/null)"
+          fi
 
-            zip -r "$WORKSPACE_DIR/deploy.zip" . \
-              -x ".env" \
-              -x ".env.*" \
-              -x "tests/*" \
-              -x "Tests/*" \
-              -x "docs/*" \
-              -x "user_guide_src/*" \
-              -x "sites_non_lances/*" \
-              -x "writable/cache/*" \
-              -x "writable/logs/*" \
-              -x "writable/session/*" \
-              -x "*/.git*" \
-              -x "*/tests/*" \
-              -x "*/docs/*"
-          )
+          git diff --name-only --diff-filter=ACMR "$BASE_REF" HEAD > changed-files.txt
 
-          ls -lh "$WORKSPACE_DIR/deploy.zip"
+          # Exclure les fichiers sensibles/inutiles si présents dans le commit
+          grep -vE '^(\.env(\..*)?|htdocs/\.env(\..*)?|htdocs/writable/(cache|logs|session)/)' changed-files.txt > filtered-files.txt || true
+          mv filtered-files.txt changed-files.txt
+
+          echo "📄 Fichiers détectés dans le commit :"
+          cat changed-files.txt
+
+          if [ ! -s changed-files.txt ]; then
+            echo "ℹ️ Aucun fichier ajouté ou modifié à déployer."
+            exit 0
+          fi
+
+          rm -f deploy.zip
+          cat changed-files.txt | zip -@ deploy.zip
+          ls -lh deploy.zip
 
       - name: 📤 Envoi de deploy.zip sur ByetHost
         env:
@@ -76,15 +60,15 @@ jobs:
           import posixpath
           import time
 
+          local_zip = "deploy.zip"
+          if not os.path.isfile(local_zip):
+              print("ℹ️ Pas de deploy.zip à envoyer (aucun changement éligible).")
+              raise SystemExit(0)
+
           host = os.environ["FTP_SERVER"]
           user = os.environ["FTP_USERNAME"]
           passwd = os.environ["FTP_PASSWORD"]
           remote_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
-          local_zip = "deploy.zip"
-
-          if not os.path.isfile(local_zip):
-              raise SystemExit("❌ deploy.zip introuvable à la racine du workspace.")
-
           remote_path = posixpath.join(remote_dir, "deploy.zip") if remote_dir else "deploy.zip"
           size = os.path.getsize(local_zip)
           max_attempts = 4
@@ -113,9 +97,15 @@ jobs:
                       raise SystemExit(1)
                   time.sleep(3 * attempt)
           EOF
+
       - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
         run: |
           set -euo pipefail
+          if [ ! -f deploy.zip ]; then
+            echo "ℹ️ Pas d'extraction nécessaire."
+            exit 0
+          fi
+
           HTTP_CODE=$(curl -sS -o extract-response.json -w "%{http_code}" -X POST \
             -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" \
             "${{ secrets.DEPLOY_URL }}")
