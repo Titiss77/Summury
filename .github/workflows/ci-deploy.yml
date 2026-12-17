@@ -113,7 +113,6 @@ jobs:
                       raise SystemExit(1)
                   time.sleep(3 * attempt)
           EOF
-
       - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
         run: |
           set -euo pipefail
