@@ -33,7 +33,7 @@ jobs:
           git diff --name-only --diff-filter=ACMR "$BASE_REF" HEAD > changed-files.txt
 
           if [ ! -s changed-files.txt ]; then
-            echo "ℹ️ Aucun fichier ajouté ou modifié dans ce commit."
+            echo "Aucun fichier ajouté ou modifié dans ce commit."
             echo "has_zip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -43,9 +43,38 @@ jobs:
           ls -lh deploy.zip
           echo "has_zip=true" >> "$GITHUB_OUTPUT"
 
-      - name: ⬇️ Rendre deploy.zip téléchargeable
-        if: steps.zip_step.outputs.has_zip == 'true'
+      - name: 📁 Préparer le dossier des fichiers modifiés
+        id: pack
+        run: |
+          set -euo pipefail
+
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BASE_REF="HEAD~1"
+          else
+            BASE_REF="$(git hash-object -t tree /dev/null)"
+          fi
+
+          rm -rf deploy-files
+          mkdir -p deploy-files
+
+          git diff --name-only --diff-filter=ACMR "$BASE_REF" HEAD | while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            [ -e "$file" ] || continue
+            mkdir -p "deploy-files/$(dirname "$file")"
+            cp -p "$file" "deploy-files/$file"
+          done
+
+          if [ -z "$(ls -A deploy-files)" ]; then
+            echo "Aucun fichier ajouté ou modifié dans ce commit."
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "has_files=true" >> "$GITHUB_OUTPUT"
+
+      - name: ⬇️ Télécharger l'archive ZIP unique
+        if: steps.pack.outputs.has_files == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: deploy-zip
-          path: deploy.zip
+          name: deploy-diff
+          path: deploy-files/
