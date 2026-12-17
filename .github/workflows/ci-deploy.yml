@@ -62,6 +62,25 @@ jobs:
             cd - > /dev/null
           done < <(find . -maxdepth 3 -name "composer.json" -not -path "*/vendor/*")
 
+          - name: 🔍 Vérifier les fichiers vides (avant FTP)
+          run: |
+            echo "Recherche des fichiers vides (0 octet) dans le dépôt préparé..."
+            EMPTY_FILES=$(find . -type f -size 0 \
+              -not -path "./.git/*" \
+              -not -path "./.github/*" \
+              -not -path "*/writable/cache/*" \
+              -not -path "*/writable/logs/*" \
+              -not -path "*/writable/session/*" \
+              -not -name ".gitkeep" \
+              -not -name "index.html")
+  
+            if [ -n "$EMPTY_FILES" ]; then
+              echo "::warning::Fichiers vides détectés avant envoi FTP :"
+              echo "$EMPTY_FILES"
+            else
+              echo "✅ Aucun fichier vide détecté avant envoi."
+            fi
+
       - name: 💾 Sauvegarder le cache Composer
         if: ${{ !cancelled() && steps.cache-composer.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -110,3 +129,54 @@ jobs:
             **/vendor/**/doc/**
             **/vendor/**/examples/**
             **/vendor/**/example/**
+
+      - name: 🔍 Vérifier les fichiers vides sur ByetHost (après FTP)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          python3 - << 'EOF'
+          import ftplib
+          import os
+
+          host = os.environ["FTP_SERVER"]
+          user = os.environ["FTP_USERNAME"]
+          passwd = os.environ["FTP_PASSWORD"]
+          base_dir = os.environ.get("FTP_SERVER_DIR", "").rstrip("/")
+
+          empty_files = []
+          ignore_names = {".gitkeep", "index.html", ".ftp-deploy-sync-state.json"}
+
+          def scan(ftp, path):
+              try:
+                  entries = list(ftp.mlsd(path))
+              except Exception:
+                  return
+
+              for name, facts in entries:
+                  if name in (".", ".."):
+                      continue
+                  full_path = f"{path}/{name}" if path else name
+                  ftype = facts.get("type")
+                  if ftype == "dir":
+                      if any(s in full_path for s in ("writable/cache", "writable/logs", "writable/session")):
+                          continue
+                      scan(ftp, full_path)
+                  elif ftype == "file":
+                      size = int(facts.get("size", -1))
+                      if size == 0 and name not in ignore_names:
+                          empty_files.append(full_path)
+
+          with ftplib.FTP(host, timeout=60) as ftp:
+              ftp.login(user, passwd)
+              scan(ftp, base_dir or ".")
+
+          if empty_files:
+              print("⚠️ Fichiers vides (0 octet) trouvés sur le serveur ByetHost :")
+              for f in sorted(empty_files):
+                  print(f" - {f}")
+          else:
+              print("✅ Aucun fichier vide trouvé sur ByetHost.")
+          EOF
