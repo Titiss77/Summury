@@ -117,7 +117,11 @@ jobs:
       - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
         run: |
           set -euo pipefail
-          curl -fsS -X POST \
+          HTTP_CODE=$(curl -sS -o extract-response.json -w "%{http_code}" -X POST \
             -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" \
-            "${{ secrets.DEPLOY_URL }}" | tee extract-response.json
+            "${{ secrets.DEPLOY_URL }}")
+          echo "Code HTTP reçu : $HTTP_CODE"
+          cat extract-response.json
+          echo ""
+          test "$HTTP_CODE" -ge 200 -a "$HTTP_CODE" -lt 300
           grep -q '"ok":true' extract-response.json
