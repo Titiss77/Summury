@@ -8,3 +8,4 @@
 *.sql*
 /docs/*.txt
 *.zip
+.github
