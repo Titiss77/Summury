@@ -152,8 +152,8 @@ jobs:
           base_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
 
           ignore_names = {".gitkeep", "index.html", ".ftp-deploy-sync-state.json"}
-          # Cible les dossiers critiques en priorité pour éviter le timeout 421 de ByetHost
-          target_subdirs = ["app/Config", "app/Controllers"]
+          # Dossiers à traverser pour atteindre app/Config et app/Controllers sans scanner vendor/system/writable
+          allowed_dirs = {"htdocs", "app", "Config", "Controllers", "Boot"}
           empty_remote_files = []
 
           def connect_ftp():
@@ -163,19 +163,20 @@ jobs:
               return ftp
 
           def join_remote(a, b):
-              if not a:
+              if not a or a == ".":
                   return b.lstrip("/")
-              if not b:
+              if not b or b == ".":
                   return a.lstrip("/")
               return posixpath.normpath(f"{a}/{b}").lstrip("/")
 
-          def scan(ftp, path, depth=0, max_depth=4):
+          def scan(ftp, path, depth=0, max_depth=6):
               if depth > max_depth:
                   return
+              target = path if path else "."
               try:
-                  entries = list(ftp.mlsd(path or "."))
+                  entries = list(ftp.mlsd(target))
               except Exception as e:
-                  print(f"⚠️ Impossible de lister '{path or '.'}': {e}")
+                  print(f"⚠️ Impossible de lister '{target}': {e}")
                   return
 
               for name, facts in entries:
@@ -184,7 +185,8 @@ jobs:
                   full_path = join_remote(path, name)
                   ftype = facts.get("type")
                   if ftype == "dir":
-                      scan(ftp, full_path, depth + 1, max_depth)
+                      if name in allowed_dirs:
+                          scan(ftp, full_path, depth + 1, max_depth)
                   elif ftype == "file":
                       try:
                           size = int(facts.get("size", -1))
@@ -193,14 +195,26 @@ jobs:
                       if size == 0 and name not in ignore_names:
                           empty_remote_files.append(full_path)
 
-          def to_workspace_rel_path(remote_path):
+          def find_local_file(remote_path):
               rel = remote_path.lstrip("/")
+              candidates = [rel]
               if base_dir and (rel == base_dir or rel.startswith(base_dir + "/")):
-                  rel = rel[len(base_dir):].lstrip("/")
-              # Si le projet local est dans htdocs/app/... et que base_dir ne contient pas "htdocs"
-              if os.path.isfile(f"htdocs/{rel}"):
-                  return f"htdocs/{rel}"
-              return rel
+                  stripped = rel[len(base_dir):].lstrip("/")
+                  candidates.extend([stripped, f"htdocs/{stripped}"])
+              if "app/" in rel:
+                  after_app = "app/" + rel.split("app/", 1)[1]
+                  candidates.append(after_app)
+                  for root, dirs, files in os.walk("."):
+                      dirs[:] = [d for d in dirs if d not in (".git", ".github", "vendor", "system", "writable")]
+                      target_sub = after_app[len("app/"):]
+                      candidate_walk = os.path.normpath(os.path.join(root, "app", target_sub))
+                      if os.path.isfile(candidate_walk):
+                          candidates.append(candidate_walk)
+
+              for c in dict.fromkeys(candidates):
+                  if c and os.path.isfile(c):
+                      return c
+              return None
 
           def ensure_remote_dirs(ftp, remote_file_path):
               parent = posixpath.dirname(remote_file_path)
@@ -271,9 +285,12 @@ jobs:
 
                   targets = {}
                   for item in fixed_items:
-                      ws_rel = item["ws_rel"].lstrip("/")
-                      remote_rel = item["remote_path"].lstrip("/")
-                      for c in {ws_rel, remote_rel, f"./{ws_rel}", f"./{remote_rel}"}:
+                      for c in {
+                          item["local_path"].lstrip("./"),
+                          item["remote_path"].lstrip("./"),
+                          f"./{item['local_path'].lstrip('./')}",
+                          f"./{item['remote_path'].lstrip('./')}",
+                      }:
                           targets[c] = item
 
                   updated_count = 0
@@ -322,8 +339,7 @@ jobs:
                       print(f"ℹ️ Aucune entrée correspondante trouvée dans '{state_remote_path}'.")
 
           with connect_ftp() as ftp:
-              for sub in target_subdirs:
-                  scan(ftp, join_remote(base_dir, sub))
+              scan(ftp, base_dir)
 
           if not empty_remote_files:
               print("✅ Aucun fichier vide trouvé dans les dossiers ciblés sur ByetHost.")
@@ -337,11 +353,10 @@ jobs:
           still_empty = []
 
           for remote_path in sorted(empty_remote_files):
-              ws_rel = to_workspace_rel_path(remote_path)
-              local_path = ws_rel if os.path.isfile(ws_rel) else (remote_path if os.path.isfile(remote_path) else None)
+              local_path = find_local_file(remote_path)
 
               if not local_path:
-                  print(f"❌ Fichier local introuvable pour '{remote_path}' (cherché '{ws_rel}')")
+                  print(f"❌ Fichier local introuvable pour '{remote_path}'")
                   still_empty.append(remote_path)
                   continue
 
@@ -357,7 +372,7 @@ jobs:
               if remote_size is not None and remote_size > 0:
                   print(f"✅ Réparé : '{remote_path}' fait maintenant {remote_size} octets.")
                   fixed_items.append({
-                      "ws_rel": ws_rel,
+                      "local_path": local_path,
                       "remote_path": remote_path,
                       "size": local_size,
                       "md5": md5_file(local_path),
