@@ -1,4 +1,4 @@
-name: Deploiement vers ByetHost FTP
+name: Déploiement ByetHost via ZIP
 
 on:
   push:
@@ -7,12 +7,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-byethost
+  group: deploy-byethost-zip
   cancel-in-progress: true
 
 jobs:
-  web-deploy:
-    name: 🚀 Déploiement FTP
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: 🚚 Récupération du code
@@ -25,70 +24,41 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: 💾 Restaurer le cache Composer
-        id: cache-composer
-        uses: actions/cache/restore@v4
+      - name: 💾 Cache Composer
+        uses: actions/cache@v4
         with:
           path: ~/.cache/composer
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock', '**/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
-      - name: 📦 Préparation automatique des sites
+      - name: 📦 Installation des dépendances prod et création de deploy.zip
         run: |
-          set -eo pipefail
-
-          while IFS= read -r file; do
-            site=$(dirname "$file")
-            echo "Préparation de $site..."
-            cd "$site"
-
-            composer install \
-              --no-dev \
-              --optimize-autoloader \
-              --prefer-dist \
-              --no-progress \
-              --no-interaction
-
-            # Évite les conflits "Ambiguous class resolution" si system/ et vendor/codeigniter4/framework coexistent
-            if [ -d "vendor/codeigniter4/framework" ] && [ -d "system" ]; then
-              echo "Suppression de $site/system (doublon avec vendor/codeigniter4/framework)..."
-              rm -rf "system"
-            fi
-
-            # Nettoyage des caches et logs temporaires avant transfert
-            rm -rf writable/cache/* writable/logs/* writable/session/* 2>/dev/null || true
-
-            cd - > /dev/null
-          done < <(find . -maxdepth 3 -name "composer.json" -not -path "*/vendor/*")
-
-      - name: 🔍 Vérifier les fichiers vides (avant FTP)
-        run: |
-          echo "Recherche des fichiers vides (0 octet) dans le dépôt préparé..."
-          EMPTY_FILES=$(find . -type f -size 0 \
-            -not -path "./.git/*" \
-            -not -path "./.github/*" \
-            -not -path "*/writable/cache/*" \
-            -not -path "*/writable/logs/*" \
-            -not -path "*/writable/session/*" \
-            -not -name ".gitkeep" \
-            -not -name "index.html")
-
-          if [ -n "$EMPTY_FILES" ]; then
-            echo "::warning::Fichiers vides détectés avant envoi FTP :"
-            echo "$EMPTY_FILES"
-          else
-            echo "✅ Aucun fichier vide détecté avant envoi."
+          set -euo pipefail
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
+          if [ -d "vendor/codeigniter4/framework" ] && [ -d "system" ]; then
+            rm -rf "system"
           fi
+          rm -rf writable/cache/* writable/logs/* writable/session/* 2>/dev/null || true
 
-      - name: 💾 Sauvegarder le cache Composer
-        if: ${{ !cancelled() && steps.cache-composer.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock', '**/composer.json') }}
+          zip -r deploy.zip . \
+            -x ".git/*" \
+            -x ".github/*" \
+            -x ".env" \
+            -x ".env.*" \
+            -x "tests/*" \
+            -x "Tests/*" \
+            -x "docs/*" \
+            -x "user_guide_src/*" \
+            -x "sites_non_lances/*" \
+            -x "writable/cache/*" \
+            -x "writable/logs/*" \
+            -x "writable/session/*" \
+            -x "*/.git*" \
+            -x "*/tests/*" \
+            -x "*/docs/*"
 
-      - name: 📂 Synchronisation FTP Globale
+      - name: 📤 Envoi de deploy.zip sur ByetHost
         uses: SamKirkland/FTP-Deploy-Action@v4.3.4
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -96,339 +66,15 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftp
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          state-name: htdocs/.ftp-deploy-sync-state.json
+          dangerous-clean-slate: false
           timeout: 300000
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/.env
-            **/.env.*
-            **/spark
-            **/phpunit.xml.dist
-            **/README.md
-            **/LICENSE
-            **/composer.json
-            **/composer.lock
-            **/tests/**
-            **/Tests/**
-            **/docs/**
-            **/user_guide_src/**
-            **/sites_non_lances/**
-            **/writable/cache/**
-            **/writable/logs/**
-            **/writable/session/**
-            **/vendor/**/.git*
-            **/vendor/**/.git*/**
-            **/vendor/**/.github/**
-            **/vendor/**/tests/**
-            **/vendor/**/Tests/**
-            **/vendor/**/test/**
-            **/vendor/**/Test/**
-            **/vendor/**/docs/**
-            **/vendor/**/doc/**
-            **/vendor/**/examples/**
-            **/vendor/**/example/**
+          include: |
+            deploy.zip
 
-      - name: 🔍 Vérifier et réparer les fichiers vides sur ByetHost (après FTP)
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+      - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
         run: |
-          python3 - << 'EOF'
-          import ftplib
-          import hashlib
-          import io
-          import json
-          import os
-          import posixpath
-          import time
-
-          host = os.environ["FTP_SERVER"]
-          user = os.environ["FTP_USERNAME"]
-          passwd = os.environ["FTP_PASSWORD"]
-          base_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
-
-          ignore_names = {".gitkeep", "index.html", ".ftp-deploy-sync-state.json"}
-          allowed_dirs = {"htdocs", "app", "Config", "Controllers", "Boot"}
-          empty_remote_files = []
-          scan_errors = []
-
-          def connect_ftp():
-              ftp = ftplib.FTP(host, timeout=20)
-              ftp.login(user, passwd)
-              ftp.set_pasv(True)
-              return ftp
-
-          def join_remote(a, b):
-              if not a or a == ".":
-                  return b.lstrip("/")
-              if not b or b == ".":
-                  return a.lstrip("/")
-              return posixpath.normpath(f"{a}/{b}").lstrip("/")
-
-          def list_entries_fallback(ftp, target):
-              # Tente d'abord MLSD, puis repli sur NLST + SIZE si MLSD timeout
-              try:
-                  return [("mlsd", name, facts) for name, facts in ftp.mlsd(target) if name not in (".", "..")]
-              except Exception:
-                  pass
-
-              # Repli via CWD + NLST
-              ftp.cwd("/")
-              if target and target != ".":
-                  for part in target.strip("/").split("/"):
-                      ftp.cwd(part)
-
-              names = ftp.nlst()
-              result = []
-              for raw_name in names:
-                  name = posixpath.basename(raw_name.rstrip("/"))
-                  if not name or name in (".", ".."):
-                      continue
-                  # Teste si c'est un fichier via SIZE
-                  try:
-                      sz = ftp.size(name)
-                      result.append(("file", name, {"type": "file", "size": str(sz)}))
-                  except Exception:
-                      result.append(("unknown", name, {}))
-              return result
-
-          def scan(path, depth=0, max_depth=6):
-              if depth > max_depth:
-                  return
-              target = path if path else "."
-
-              entries = None
-              last_err = None
-              for attempt in range(1, 3):
-                  try:
-                      with connect_ftp() as ftp:
-                          entries = list_entries_fallback(ftp, target)
-                      break
-                  except Exception as e:
-                      last_err = e
-                      time.sleep(1.5)
-
-              if entries is None:
-                  msg = f"⚠️ Impossible de lister '{target}': {last_err}"
-                  print(msg)
-                  scan_errors.append(msg)
-                  return
-
-              for mode, name, facts in entries:
-                  full_path = join_remote(path, name)
-                  ftype = facts.get("type")
-
-                  if ftype == "file":
-                      try:
-                          size = int(facts.get("size", -1))
-                      except ValueError:
-                          size = -1
-                      if size == 0 and name not in ignore_names:
-                          empty_remote_files.append(full_path)
-                  elif ftype == "dir" or (mode == "unknown" and name in allowed_dirs):
-                      if name in allowed_dirs:
-                          scan(full_path, depth + 1, max_depth)
-
-          def find_local_file(remote_path):
-              rel = remote_path.lstrip("/")
-              candidates = [rel]
-              if base_dir and (rel == base_dir or rel.startswith(base_dir + "/")):
-                  stripped = rel[len(base_dir):].lstrip("/")
-                  candidates.extend([stripped, f"htdocs/{stripped}"])
-              if "app/" in rel:
-                  after_app = "app/" + rel.split("app/", 1)[1]
-                  candidates.append(after_app)
-                  for root, dirs, files in os.walk("."):
-                      dirs[:] = [d for d in dirs if d not in (".git", ".github", "vendor", "system", "writable")]
-                      target_sub = after_app[len("app/"):]
-                      candidate_walk = os.path.normpath(os.path.join(root, "app", target_sub))
-                      if os.path.isfile(candidate_walk):
-                          candidates.append(candidate_walk)
-
-              for c in dict.fromkeys(candidates):
-                  if c and os.path.isfile(c):
-                      return c
-              return None
-
-          def ensure_remote_dirs(ftp, remote_file_path):
-              parent = posixpath.dirname(remote_file_path)
-              if not parent:
-                  return
-              parts = parent.split("/")
-              cur = ""
-              for part in parts:
-                  cur = f"{cur}/{part}" if cur else part
-                  try:
-                      ftp.mkd(cur)
-                  except ftplib.error_perm:
-                      pass
-
-          def upload_file_fresh(local_path, remote_path):
-              for attempt in range(1, 3):
-                  try:
-                      with connect_ftp() as ftp:
-                          ensure_remote_dirs(ftp, remote_path)
-                          with open(local_path, "rb") as f:
-                              ftp.storbinary(f"STOR {remote_path}", f)
-                          try:
-                              return ftp.size(remote_path)
-                          except Exception:
-                              return -1
-                  except (EOFError, ftplib.Error, TimeoutError, OSError) as e:
-                      print(f"⚠️ Tentative {attempt} échouée pour '{remote_path}': {e}")
-                      time.sleep(1.5)
-              return None
-
-          def md5_file(local_path):
-              h = hashlib.md5()
-              with open(local_path, "rb") as f:
-                  for chunk in iter(lambda: f.read(65536), b""):
-                      h.update(chunk)
-              return h.hexdigest()
-
-          def update_sync_state(fixed_items):
-              state_candidates = [
-                  join_remote(base_dir, "htdocs/.ftp-deploy-sync-state.json"),
-                  join_remote(base_dir, ".ftp-deploy-sync-state.json"),
-                  "htdocs/.ftp-deploy-sync-state.json",
-              ]
-              with connect_ftp() as ftp:
-                  state_remote_path = None
-                  raw = ""
-                  for cand in dict.fromkeys(state_candidates):
-                      buf = io.BytesIO()
-                      try:
-                          ftp.retrbinary(f"RETR {cand}", buf.write)
-                          txt = buf.getvalue().decode("utf-8", errors="replace").strip()
-                          if txt:
-                              state_remote_path = cand
-                              raw = txt
-                              break
-                      except Exception:
-                          continue
-
-                  if not state_remote_path or not raw:
-                      print("ℹ️ Fichier .ftp-deploy-sync-state.json introuvable ou vide, mise à jour ignorée.")
-                      return
-
-                  try:
-                      data = json.loads(raw)
-                  except json.JSONDecodeError as e:
-                      print(f"ℹ️ JSON invalide dans '{state_remote_path}', mise à jour ignorée : {e}")
-                      return
-
-                  targets = {}
-                  for item in fixed_items:
-                      for c in {
-                          item["local_path"].lstrip("./"),
-                          item["remote_path"].lstrip("./"),
-                          f"./{item['local_path'].lstrip('./')}",
-                          f"./{item['remote_path'].lstrip('./')}",
-                      }:
-                          targets[c] = item
-
-                  updated_count = 0
-
-                  def patch_entry(entry):
-                      nonlocal updated_count
-                      if not isinstance(entry, dict):
-                          return
-                      entry_path = entry.get("name") or entry.get("path") or entry.get("file")
-                      if not isinstance(entry_path, str):
-                          return
-                      matched = targets.get(entry_path) or targets.get(entry_path.lstrip("./"))
-                      if not matched:
-                          return
-                      if "size" in entry:
-                          entry["size"] = matched["size"]
-                      if "md5" in entry:
-                          entry["md5"] = matched["md5"]
-                      if "hash" in entry:
-                          entry["hash"] = matched["md5"]
-                      if "mtime" in entry:
-                          entry["mtime"] = matched["mtime"]
-                      updated_count += 1
-
-                  if isinstance(data, list):
-                      for elem in data:
-                          if isinstance(elem, dict):
-                              patch_entry(elem)
-                              for sub_key in ("files", "children", "entries"):
-                                  if isinstance(elem.get(sub_key), list):
-                                      for sub in elem[sub_key]:
-                                          patch_entry(sub)
-                  elif isinstance(data, dict):
-                      for v in data.values():
-                          if isinstance(v, list):
-                              for sub in v:
-                                  patch_entry(sub)
-                          elif isinstance(v, dict):
-                              patch_entry(v)
-
-                  if updated_count > 0:
-                      payload = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
-                      ftp.storbinary(f"STOR {state_remote_path}", io.BytesIO(payload))
-                      print(f"📝 '{state_remote_path}' mis à jour ({updated_count} entrée(s)).")
-                  else:
-                      print(f"ℹ️ Aucune entrée correspondante trouvée dans '{state_remote_path}'.")
-
-          scan(base_dir)
-
-          if empty_remote_files:
-              print("⚠️ Fichiers vides (0 octet) trouvés sur ByetHost :")
-              for f in sorted(empty_remote_files):
-                  print(f" - {f}")
-
-              fixed_items = []
-              still_empty = []
-
-              for remote_path in sorted(empty_remote_files):
-                  local_path = find_local_file(remote_path)
-
-                  if not local_path:
-                      print(f"❌ Fichier local introuvable pour '{remote_path}'")
-                      still_empty.append(remote_path)
-                      continue
-
-                  local_size = os.path.getsize(local_path)
-                  if local_size == 0:
-                      print(f"⚠️ Le fichier local '{local_path}' fait 0 octet.")
-                      still_empty.append(remote_path)
-                      continue
-
-                  print(f"🔄 Ré-envoi de '{local_path}' ({local_size} octets) -> '{remote_path}'...")
-                  remote_size = upload_file_fresh(local_path, remote_path)
-
-                  if remote_size is not None and remote_size > 0:
-                      print(f"✅ Réparé : '{remote_path}' fait maintenant {remote_size} octets.")
-                      fixed_items.append({
-                          "local_path": local_path,
-                          "remote_path": remote_path,
-                          "size": local_size,
-                          "md5": md5_file(local_path),
-                          "mtime": int(os.path.getmtime(local_path)),
-                      })
-                  else:
-                      print(f"❌ Échec du ré-envoi pour '{remote_path}' (taille distante : {remote_size}).")
-                      still_empty.append(remote_path)
-
-              if fixed_items:
-                  update_sync_state(fixed_items)
-
-              if still_empty:
-                  print("❌ Fichiers encore vides après tentative de réparation :")
-                  for f in still_empty:
-                      print(f" - {f}")
-                  raise SystemExit(1)
-
-          if scan_errors:
-              print("⚠️ Des dossiers n'ont pas pu être vérifiés complètement.")
-              raise SystemExit(1)
-
-          if not empty_remote_files:
-              print("✅ Aucun fichier vide trouvé dans les dossiers ciblés sur ByetHost.")
-          EOF
+          set -euo pipefail
+          curl -fsS -X POST \
+            -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" \
+            "${{ secrets.DEPLOY_URL }}" | tee extract-response.json
+          grep -q '"ok":true' extract-response.json
