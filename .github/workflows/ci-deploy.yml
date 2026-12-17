@@ -62,24 +62,24 @@ jobs:
             cd - > /dev/null
           done < <(find . -maxdepth 3 -name "composer.json" -not -path "*/vendor/*")
 
-          - name: 🔍 Vérifier les fichiers vides (avant FTP)
-          run: |
-            echo "Recherche des fichiers vides (0 octet) dans le dépôt préparé..."
-            EMPTY_FILES=$(find . -type f -size 0 \
-              -not -path "./.git/*" \
-              -not -path "./.github/*" \
-              -not -path "*/writable/cache/*" \
-              -not -path "*/writable/logs/*" \
-              -not -path "*/writable/session/*" \
-              -not -name ".gitkeep" \
-              -not -name "index.html")
-  
-            if [ -n "$EMPTY_FILES" ]; then
-              echo "::warning::Fichiers vides détectés avant envoi FTP :"
-              echo "$EMPTY_FILES"
-            else
-              echo "✅ Aucun fichier vide détecté avant envoi."
-            fi
+      - name: 🔍 Vérifier les fichiers vides (avant FTP)
+        run: |
+          echo "Recherche des fichiers vides (0 octet) dans le dépôt préparé..."
+          EMPTY_FILES=$(find . -type f -size 0 \
+            -not -path "./.git/*" \
+            -not -path "./.github/*" \
+            -not -path "*/writable/cache/*" \
+            -not -path "*/writable/logs/*" \
+            -not -path "*/writable/session/*" \
+            -not -name ".gitkeep" \
+            -not -name "index.html")
+
+          if [ -n "$EMPTY_FILES" ]; then
+            echo "::warning::Fichiers vides détectés avant envoi FTP :"
+            echo "$EMPTY_FILES"
+          else
+            echo "✅ Aucun fichier vide détecté avant envoi."
+          fi
 
       - name: 💾 Sauvegarder le cache Composer
         if: ${{ !cancelled() && steps.cache-composer.outputs.cache-hit != 'true' }}
