@@ -1,4 +1,4 @@
-name: Déploiement ByetHost incrémental (ZIP du commit)
+name: Build ZIP des fichiers modifiés (téléchargement manuel)
 
 on:
   push:
@@ -7,19 +7,20 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-byethost-diff
+  group: build-zip-diff
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build-zip:
     runs-on: ubuntu-latest
     steps:
-      - name: 🚚 Récupération du code (historique minimal pour git diff)
+      - name: 🚚 Récupération du code
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      - name: 🔍 Détection des fichiers modifiés/ajoutés et création de deploy.zip
+      - name: 🔍 Détection des fichiers modifiés/ajoutés et création du ZIP
+        id: pack
         run: |
           set -euo pipefail
 
@@ -30,8 +31,6 @@ jobs:
           fi
 
           git diff --name-only --diff-filter=ACMR "$BASE_REF" HEAD > changed-files.txt
-
-          # Exclure les fichiers sensibles/inutiles si présents dans le commit
           grep -vE '^(\.env(\..*)?|htdocs/\.env(\..*)?|htdocs/writable/(cache|logs|session)/)' changed-files.txt > filtered-files.txt || true
           mv filtered-files.txt changed-files.txt
 
@@ -39,78 +38,21 @@ jobs:
           cat changed-files.txt
 
           if [ ! -s changed-files.txt ]; then
-            echo "ℹ️ Aucun fichier ajouté ou modifié à déployer."
+            echo "ℹ️ Aucun fichier ajouté ou modifié dans ce commit."
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          rm -f deploy.zip
-          cat changed-files.txt | zip -@ deploy.zip
-          ls -lh deploy.zip
+          ZIP_NAME="deploy-diff.zip"
+          rm -f "$ZIP_NAME"
+          cat changed-files.txt | zip -@ "$ZIP_NAME"
+          ls -lh "$ZIP_NAME"
+          echo "has_files=true" >> "$GITHUB_OUTPUT"
 
-      - name: 📤 Envoi de deploy.zip sur ByetHost
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: |
-          python3 - << 'EOF'
-          import ftplib
-          import os
-          import posixpath
-          import time
-
-          local_zip = "deploy.zip"
-          if not os.path.isfile(local_zip):
-              print("ℹ️ Pas de deploy.zip à envoyer (aucun changement éligible).")
-              raise SystemExit(0)
-
-          host = os.environ["FTP_SERVER"]
-          user = os.environ["FTP_USERNAME"]
-          passwd = os.environ["FTP_PASSWORD"]
-          remote_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
-          remote_path = posixpath.join(remote_dir, "deploy.zip") if remote_dir else "deploy.zip"
-          size = os.path.getsize(local_zip)
-          max_attempts = 4
-
-          for attempt in range(1, max_attempts + 1):
-              print(f"📤 Tentative {attempt}/{max_attempts} : envoi de '{local_zip}' ({size} octets) vers '{remote_path}'...")
-              try:
-                  with ftplib.FTP(host, timeout=120) as ftp:
-                      ftp.login(user, passwd)
-                      ftp.set_pasv(True)
-                      try:
-                          ftp.delete(remote_path)
-                      except Exception:
-                          pass
-                      with open(local_zip, "rb") as f:
-                          ftp.storbinary(f"STOR {remote_path}", f, blocksize=8192)
-                      try:
-                          remote_size = ftp.size(remote_path)
-                          print(f"✅ Upload terminé : '{remote_path}' fait {remote_size} octets sur le serveur.")
-                      except ftplib.error_perm as e:
-                          print(f"✅ Upload terminé ('STOR' OK), commande SIZE ignorée ({e}).")
-                  break
-              except (ConnectionResetError, BrokenPipeError, EOFError, TimeoutError, OSError, ftplib.Error) as e:
-                  print(f"⚠️ Coupure lors de la tentative {attempt}/{max_attempts} : {e}")
-                  if attempt == max_attempts:
-                      raise SystemExit(1)
-                  time.sleep(3 * attempt)
-          EOF
-
-      - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
-        run: |
-          set -euo pipefail
-          if [ ! -f deploy.zip ]; then
-            echo "ℹ️ Pas d'extraction nécessaire."
-            exit 0
-          fi
-
-          HTTP_CODE=$(curl -sS -o extract-response.json -w "%{http_code}" -X POST \
-            -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" \
-            "${{ secrets.DEPLOY_URL }}")
-          echo "Code HTTP reçu : $HTTP_CODE"
-          cat extract-response.json
-          echo ""
-          test "$HTTP_CODE" -ge 200 -a "$HTTP_CODE" -lt 300
-          grep -q '"ok":true' extract-response.json
+      - name: 📦 Publier le ZIP en artifact téléchargeable
+        if: steps.pack.outputs.has_files == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-diff
+          path: deploy-diff.zip
+          if-no-files-found: error
