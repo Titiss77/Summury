@@ -123,6 +123,7 @@ html[data-mode="dark"] .logo-footer {
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
 }
 
 .welcome-text {
@@ -905,6 +906,8 @@ details[open].division-section .division-title {
     font-weight: 600;
     font-size: 0.875rem;
     box-shadow: var(--shadow-xs);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .btn-register:hover {
