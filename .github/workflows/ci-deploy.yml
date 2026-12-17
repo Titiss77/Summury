@@ -76,7 +76,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftp
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}/htdocs/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
           state-name: .ftp-deploy-sync-state.json
           timeout: 300000
           exclude: |
