@@ -28,48 +28,75 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/composer
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock', '**/composer.json') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('htdocs/composer.lock', 'htdocs/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
-      - name: 📦 Installation des dépendances prod et création de deploy.zip
+      - name: 📦 Installation des dépendances dans htdocs/ et création de deploy.zip
         run: |
           set -euo pipefail
-          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
-          if [ -d "vendor/codeigniter4/framework" ] && [ -d "system" ]; then
-            rm -rf "system"
-          fi
-          rm -rf writable/cache/* writable/logs/* writable/session/* 2>/dev/null || true
+          WORKSPACE_DIR="$PWD"
 
-          zip -r deploy.zip . \
-            -x ".git/*" \
-            -x ".github/*" \
-            -x ".env" \
-            -x ".env.*" \
-            -x "tests/*" \
-            -x "Tests/*" \
-            -x "docs/*" \
-            -x "user_guide_src/*" \
-            -x "sites_non_lances/*" \
-            -x "writable/cache/*" \
-            -x "writable/logs/*" \
-            -x "writable/session/*" \
-            -x "*/.git*" \
-            -x "*/tests/*" \
-            -x "*/docs/*"
+          (
+            cd "$WORKSPACE_DIR/htdocs"
+            composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
+            if [ -d "vendor/codeigniter4/framework" ] && [ -d "system" ]; then
+              rm -rf "system"
+            fi
+            rm -rf writable/cache/* writable/logs/* writable/session/* 2>/dev/null || true
+
+            zip -r "$WORKSPACE_DIR/deploy.zip" . \
+              -x ".env" \
+              -x ".env.*" \
+              -x "tests/*" \
+              -x "Tests/*" \
+              -x "docs/*" \
+              -x "user_guide_src/*" \
+              -x "sites_non_lances/*" \
+              -x "writable/cache/*" \
+              -x "writable/logs/*" \
+              -x "writable/session/*" \
+              -x "*/.git*" \
+              -x "*/tests/*" \
+              -x "*/docs/*"
+          )
+
+          ls -lh "$WORKSPACE_DIR/deploy.zip"
 
       - name: 📤 Envoi de deploy.zip sur ByetHost
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          dangerous-clean-slate: false
-          timeout: 300000
-          include: |
-            deploy.zip
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          python3 - << 'EOF'
+          import ftplib
+          import os
+          import posixpath
+
+          host = os.environ["FTP_SERVER"]
+          user = os.environ["FTP_USERNAME"]
+          passwd = os.environ["FTP_PASSWORD"]
+          remote_dir = os.environ.get("FTP_SERVER_DIR", "").strip("/")
+          local_zip = "deploy.zip"
+
+          if not os.path.isfile(local_zip):
+              raise SystemExit("❌ deploy.zip introuvable à la racine du workspace.")
+
+          remote_path = posixpath.join(remote_dir, "deploy.zip") if remote_dir else "deploy.zip"
+          size = os.path.getsize(local_zip)
+          print(f"📤 Envoi de '{local_zip}' ({size} octets) vers '{remote_path}'...")
+
+          with ftplib.FTP(host, timeout=120) as ftp:
+              ftp.login(user, passwd)
+              ftp.set_pasv(True)
+              with open(local_zip, "rb") as f:
+                  ftp.storbinary(f"STOR {remote_path}", f)
+              remote_size = ftp.size(remote_path)
+
+          print(f"✅ Upload terminé : '{remote_path}' fait {remote_size} octets sur le serveur.")
+          EOF
 
       - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
         run: |

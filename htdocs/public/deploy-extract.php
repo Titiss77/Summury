@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 
-// À définir dans .env ou en variable d'environnement serveur (jamais en clair dans Git si possible)
 $expectedToken = getenv('DEPLOY_TOKEN') ?: ($_ENV['DEPLOY_TOKEN'] ?? 'CHANGE_ME_LONG_RANDOM_TOKEN');
 $providedToken = $_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? ($_GET['token'] ?? '');
 
@@ -19,12 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && ($_GET['action'] ?? '') !== 'extrac
     exit;
 }
 
-$baseDir = realpath(__DIR__ . '/..'); // Adapte selon l'emplacement de deploy-extract.php (ex: __DIR__ si à la racine du site)
-$zipPath = $baseDir . '/deploy.zip';
+// deploy-extract.php est dans htdocs/public/ -> __DIR__ . '/..' correspond à htdocs/
+$baseDir = realpath(__DIR__ . '/..');
+$zipPath = ($baseDir !== false) ? ($baseDir . '/deploy.zip') : false;
 
-if ($baseDir === false || !is_file($zipPath)) {
+if ($baseDir === false || $zipPath === false || !is_file($zipPath)) {
     http_response_code(404);
-    echo json_encode(['ok' => false, 'error' => 'Archive deploy.zip introuvable']);
+    echo json_encode(['ok' => false, 'error' => 'Archive deploy.zip introuvable dans ' . ($baseDir ?: 'baseDir')]);
     exit;
 }
 
@@ -50,7 +50,6 @@ for ($i = 0; $i < $zip->numFiles; $i++) {
         continue;
     }
 
-    // Protection contre Zip Slip (traversal de chemin)
     $normalized = str_replace('\\', '/', $entryName);
     if (str_contains($normalized, '../') || str_starts_with($normalized, '/')) {
         $zip->close();
