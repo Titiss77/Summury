@@ -99,3 +99,11 @@ jobs:
               except ftplib.error_perm as e:
                   print(f"✅ Upload terminé ('STOR' OK), commande SIZE ignorée par le serveur ({e}).")
           EOF
+
+      - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST \
+            -H "X-Deploy-Token: ${{ secrets.DEPLOY_TOKEN }}" \
+            "${{ secrets.DEPLOY_URL }}" | tee extract-response.json
+          grep -q '"ok":true' extract-response.json
