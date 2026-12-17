@@ -1,4 +1,4 @@
-name: Build ZIP des fichiers modifiés (téléchargement manuel)
+name: ZIP des fichiers modifiés à la racine
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: build-zip-diff
+  group: zip-root-diff
   cancel-in-progress: true
 
 jobs:
@@ -19,8 +19,8 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: 🔍 Détection des fichiers modifiés/ajoutés et création du ZIP
-        id: pack
+      - name: 📦 Création de deploy.zip à la racine avec les fichiers modifiés
+        id: zip_step
         run: |
           set -euo pipefail
 
@@ -31,28 +31,21 @@ jobs:
           fi
 
           git diff --name-only --diff-filter=ACMR "$BASE_REF" HEAD > changed-files.txt
-          grep -vE '^(\.env(\..*)?|htdocs/\.env(\..*)?|htdocs/writable/(cache|logs|session)/)' changed-files.txt > filtered-files.txt || true
-          mv filtered-files.txt changed-files.txt
-
-          echo "📄 Fichiers détectés dans le commit :"
-          cat changed-files.txt
 
           if [ ! -s changed-files.txt ]; then
             echo "ℹ️ Aucun fichier ajouté ou modifié dans ce commit."
-            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            echo "has_zip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          ZIP_NAME="deploy-diff.zip"
-          rm -f "$ZIP_NAME"
-          cat changed-files.txt | zip -@ "$ZIP_NAME"
-          ls -lh "$ZIP_NAME"
-          echo "has_files=true" >> "$GITHUB_OUTPUT"
+          rm -f deploy.zip
+          zip -@ deploy.zip < changed-files.txt
+          ls -lh deploy.zip
+          echo "has_zip=true" >> "$GITHUB_OUTPUT"
 
-      - name: 📦 Publier le ZIP en artifact téléchargeable
-        if: steps.pack.outputs.has_files == 'true'
+      - name: ⬇️ Rendre deploy.zip téléchargeable
+        if: steps.zip_step.outputs.has_zip == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: deploy-diff
-          path: deploy-diff.zip
-          if-no-files-found: error
+          name: deploy-zip
+          path: deploy.zip
