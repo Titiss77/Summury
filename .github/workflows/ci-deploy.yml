@@ -74,6 +74,7 @@ jobs:
           import ftplib
           import os
           import posixpath
+          import time
 
           host = os.environ["FTP_SERVER"]
           user = os.environ["FTP_USERNAME"]
@@ -86,18 +87,31 @@ jobs:
 
           remote_path = posixpath.join(remote_dir, "deploy.zip") if remote_dir else "deploy.zip"
           size = os.path.getsize(local_zip)
-          print(f"📤 Envoi de '{local_zip}' ({size} octets) vers '{remote_path}'...")
+          max_attempts = 4
 
-          with ftplib.FTP(host, timeout=120) as ftp:
-              ftp.login(user, passwd)
-              ftp.set_pasv(True)
-              with open(local_zip, "rb") as f:
-                  ftp.storbinary(f"STOR {remote_path}", f)
+          for attempt in range(1, max_attempts + 1):
+              print(f"📤 Tentative {attempt}/{max_attempts} : envoi de '{local_zip}' ({size} octets) vers '{remote_path}'...")
               try:
-                  remote_size = ftp.size(remote_path)
-                  print(f"✅ Upload terminé : '{remote_path}' fait {remote_size} octets sur le serveur.")
-              except ftplib.error_perm as e:
-                  print(f"✅ Upload terminé ('STOR' OK), commande SIZE ignorée par le serveur ({e}).")
+                  with ftplib.FTP(host, timeout=120) as ftp:
+                      ftp.login(user, passwd)
+                      ftp.set_pasv(True)
+                      try:
+                          ftp.delete(remote_path)
+                      except Exception:
+                          pass
+                      with open(local_zip, "rb") as f:
+                          ftp.storbinary(f"STOR {remote_path}", f, blocksize=8192)
+                      try:
+                          remote_size = ftp.size(remote_path)
+                          print(f"✅ Upload terminé : '{remote_path}' fait {remote_size} octets sur le serveur.")
+                      except ftplib.error_perm as e:
+                          print(f"✅ Upload terminé ('STOR' OK), commande SIZE ignorée ({e}).")
+                  break
+              except (ConnectionResetError, BrokenPipeError, EOFError, TimeoutError, OSError, ftplib.Error) as e:
+                  print(f"⚠️ Coupure lors de la tentative {attempt}/{max_attempts} : {e}")
+                  if attempt == max_attempts:
+                      raise SystemExit(1)
+                  time.sleep(3 * attempt)
           EOF
 
       - name: 🚀 Déclencher l'extraction sécurisée sur le serveur
