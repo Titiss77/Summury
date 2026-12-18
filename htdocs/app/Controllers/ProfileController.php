@@ -461,6 +461,14 @@ class ProfileController extends BaseController
         $revisionModel = new ItemRevisionModel();
         $revisionModel->where('id_user', $userId)->delete();
 
+        // Nettoie les abonnements pour éviter les références orphelines après suppression du compte.
+        db_connect()->table('community_follows')
+            ->groupStart()
+                ->where('follower_id', $userId)
+                ->orWhere('followed_id', $userId)
+            ->groupEnd()
+            ->delete();
+
         $audit = new AuditLogModel();
         $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
 
