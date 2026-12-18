@@ -48,8 +48,10 @@ jobs:
         working-directory: htdocs
         shell: bash
         run: |
+          set -euo pipefail
+
           find app public system -type f -name "*.php" -print0 |
-          xargs -0 -n1 php -l
+            xargs -0 -n1 php -l
 
       - name: Run PHPUnit
         working-directory: htdocs
@@ -74,7 +76,6 @@ jobs:
             --exclude='.phpunit.cache' \
             --exclude='.php-cs-fixer.cache'
 
-          # Réinstaller uniquement les dépendances de production.
           composer install \
             --working-dir=release \
             --no-dev \
@@ -83,13 +84,11 @@ jobs:
             --no-progress \
             --optimize-autoloader
 
-          # Vérifier les fichiers indispensables.
           test -f release/app/Config/Paths.php
           test -f release/public/index.php
           test -f release/vendor/autoload.php
           test -f release/.htaccess
 
-          # L'archive contient directement app/, public/, system/, etc.
           cd release
           zip -qr ../deploy.zip .
           cd ..
@@ -97,14 +96,10 @@ jobs:
           mkdir -p upload
           mv deploy.zip upload/deploy.zip
 
-          echo "Archive générée :"
+          echo "Archive de production :"
           ls -lh upload/deploy.zip
 
-          SHA256=$(sha256sum upload/deploy.zip | cut -d ' ' -f1)
-          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
-        id: package
-
-      - name: Upload production package
+      - name: Upload production artifact
         uses: actions/upload-artifact@v4
         with:
           name: summury-production
@@ -112,11 +107,13 @@ jobs:
           retention-days: 3
 
   deploy:
-    name: Deploy to ByetHost
+    name: HTTPS deployment to ByetHost
     needs: tests
     runs-on: ubuntu-latest
 
-    if: github.event_name != 'pull_request'
+    if: >
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
 
     steps:
       - name: Download production package
@@ -125,82 +122,84 @@ jobs:
           name: summury-production
           path: upload
 
-      - name: Calculate archive SHA256
+      - name: Calculate SHA256
         id: hash
         shell: bash
         run: |
-          SHA256=$(sha256sum upload/deploy.zip | cut -d ' ' -f1)
-          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
 
-          
-      - name: Upload ZIP to ByetHost
-        timeout-minutes: 10
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          local-dir: upload/
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}/htdocs/
-          dangerous-clean-slate: false
-          timeout: 180000
-          security: loose
-          log-level: verbose
-    
-          
-      - name: Extract deployment on server
+          SHA256=$(sha256sum upload/deploy.zip | cut -d ' ' -f1)
+
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "Archive SHA256: $SHA256"
+
+      - name: Send archive and deploy over HTTPS
         env:
           DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           DEPLOY_SHA256: ${{ steps.hash.outputs.sha256 }}
         shell: bash
         run: |
-          set -uo pipefail
+          set -euo pipefail
 
-          echo "Testing deployment endpoint..."
+          if [ -z "$DEPLOY_URL" ] || [ -z "$DEPLOY_TOKEN" ]; then
+            echo "DEPLOY_URL ou DEPLOY_TOKEN manquant."
+            exit 1
+          fi
 
           RESPONSE=$(mktemp)
+          trap 'rm -f "$RESPONSE"' EXIT
+
+          echo "Taille de l'archive :"
+          ls -lh upload/deploy.zip
+
+          echo "Envoi HTTPS vers ByetHost..."
+
           HTTP_CODE=$(curl \
             --silent \
             --show-error \
             --connect-timeout 20 \
-            --max-time 180 \
+            --max-time 240 \
             --request POST \
+            --header "Content-Type: application/zip" \
             --header "X-Deploy-Token: ${DEPLOY_TOKEN}" \
             --header "X-Deploy-SHA256: ${DEPLOY_SHA256}" \
+            --data-binary "@upload/deploy.zip" \
             --output "$RESPONSE" \
             --write-out "%{http_code}" \
-            "${DEPLOY_URL}") || CURL_CODE=$?
+            "$DEPLOY_URL") || {
+              CURL_CODE=$?
+              echo "Erreur de connexion CURL : $CURL_CODE"
+              echo "Réponse éventuelle du serveur :"
+              cat "$RESPONSE"
+              exit 1
+            }
 
-          CURL_CODE=${CURL_CODE:-0}
-
-          echo "Curl exit code: ${CURL_CODE}"
-          echo "HTTP status: ${HTTP_CODE:-unknown}"
-          echo "Server response:"
+          echo "HTTP status : $HTTP_CODE"
+          echo "Réponse du serveur :"
           cat "$RESPONSE"
-          rm -f "$RESPONSE"
 
-          if [ "$CURL_CODE" -ne 0 ] || [ "$HTTP_CODE" != "200" ]; then
-            echo "Deployment extraction failed."
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Échec du déploiement."
             exit 1
           fi
 
-          echo "Deployment extraction successful."
-    
+          echo "Déploiement terminé."
 
       - name: Check website
         continue-on-error: true
         env:
           SITE_URL: ${{ vars.SITE_URL }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           if [ -z "$SITE_URL" ]; then
             echo "SITE_URL non configurée : contrôle ignoré."
             exit 0
           fi
 
-          echo "Vérification de ${SITE_URL}"
+          echo "Vérification de $SITE_URL"
 
           curl \
             --location \
