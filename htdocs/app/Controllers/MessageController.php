@@ -186,6 +186,16 @@ class MessageController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Le message ne peut pas dépasser 4 000 caractères.');
         }
 
+        // Limite simple anti-spam : 20 envois maximum par minute et par compte.
+        $recentMessages = db_connect()->table('private_messages')
+            ->where('sender_id', $this->currentUserId())
+            ->where('created_at >=', date('Y-m-d H:i:s', time() - 60))
+            ->countAllResults();
+
+        if ($recentMessages >= 20) {
+            return redirect()->back()->with('error', 'Trop de messages envoyés. Réessaie dans une minute.');
+        }
+
         if ($itemId > 0) {
             $item = db_connect()->table('item i')
                 ->select('i.id, i.titre, i.titre_original, i.image, i.description, i.status, i.saison, i.total_saisons, i.episode, i.total_episodes, i.date_sortie, i.lien, d.nom AS division_nom')
