@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Entities\Item;
 use App\Models\CronLogModel;
 use App\Models\ItemModel;
 use App\Models\ItemRevisionModel;
@@ -77,24 +78,54 @@ class HomeController extends BaseController
     }
 
     /**
-     * Page d'accueil par défaut. Redirige vers la première catégorie disponible.
+     * Accueil : présentation publique ou tableau de bord personnel.
      */
     public function index()
     {
         $model = new ItemModel();
         $isLoggedIn = auth()->loggedIn();
-        $userId = $isLoggedIn ? auth()->id() : null;
+        $userId = $isLoggedIn ? (int) auth()->id() : null;
         $this->response->noCache();
 
         $headersWithLogin = $isLoggedIn ? $model->getHeaders() : [];
         $headersWithNoLogin = $isLoggedIn ? $headersWithLogin : $model->getActiveHeaders(null);
 
-        if (!empty($headersWithNoLogin) && !$this->request->getGet('i')) {
-            return redirect()->to('c/' . $headersWithNoLogin[0]['id']);
+        if ($isLoggedIn) {
+            $now = date('Y-m-d H:i:s');
+            $dashboardItems = db_connect()->table('item i')
+                ->select('i.*, d.nom AS division_nom')
+                ->join('division d', 'd.id = i.id_division', 'left')
+                ->where('i.id_user', $userId)
+                ->where('i.deleted_at IS NULL', null, false)
+                ->where('i.status', 'En cours')
+                ->orderBy('i.updated_at', 'DESC')
+                ->limit(6)
+                ->get()
+                ->getCustomResultObject(Item::class);
+
+            $upcomingReleases = db_connect()->table('item i')
+                ->select('i.id, i.titre, i.date_sortie, d.nom AS division_nom')
+                ->join('division d', 'd.id = i.id_division', 'left')
+                ->where('i.id_user', $userId)
+                ->where('i.deleted_at IS NULL', null, false)
+                ->where('i.date_sortie >', $now)
+                ->orderBy('i.date_sortie', 'ASC')
+                ->limit(5)
+                ->get()
+                ->getResult();
+
+            return view('dashboard', [
+                'headersWithNoLogin' => $headersWithNoLogin,
+                'headersWithLogin' => $headersWithLogin,
+                'dashboardItems' => $dashboardItems,
+                'upcomingReleases' => $upcomingReleases,
+                'dashboardStats' => $model->getUserProfileStats($userId),
+                'dashboardUsername' => auth()->user()->username ?? 'Membre',
+            ]);
         }
 
         $headerId = !empty($headersWithNoLogin) ? $headersWithNoLogin[0]['id'] : null;
-        $groupedItems = $headerId ? $model->getItemsGroupedByHeaderAndDivision($userId, $headerId) : [];
+        $groupedItems = $headerId ? $model->getItemsGroupedByHeaderAndDivision(null, $headerId) : [];
 
         return view('home', [
             'isAjax' => false,
@@ -153,7 +184,6 @@ class HomeController extends BaseController
                 ->where('item.date_sortie >=', date('Y-m-d H:i:s', strtotime('-7 days')))
                 ->findAll();
 
-            // Les compteurs d'administration ne servent que dans le header (layout.php)
             if (!$isAjax && auth()->user()->inGroup('admin', 'superadmin')) {
                 $pendingItemsCount = $model->where('is_public', 2)->countAllResults();
                 $pendingRevisionsCount = $revModel->where('revision_status', 'pending')->countAllResults();
