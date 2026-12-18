@@ -49,6 +49,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('messages/(:num)', 'MessageController::show/$1');
     $routes->post('messages/start/(:num)', 'MessageController::start/$1');
     $routes->post('messages/(:num)/send', 'MessageController::send/$1');
+    $routes->post('messages/cards/(:num)/duplicate', 'MessageController::duplicateSharedCard/$1');
     $routes->get('messages/(:num)/updates', 'MessageController::updates/$1');
 
     $routes->get('p', 'ProfileController::index');
