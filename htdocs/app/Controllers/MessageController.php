@@ -14,6 +14,23 @@ class MessageController extends BaseController
         return (int) auth()->id();
     }
 
+    private function isAdminUser(int $userId): bool
+    {
+        if ($userId === 1) {
+            return true;
+        }
+
+        $db = db_connect();
+        if (!$db->tableExists('auth_groups_users')) {
+            return false;
+        }
+
+        return $db->table('auth_groups_users')
+            ->where('user_id', $userId)
+            ->whereIn('group', ['admin', 'superadmin'])
+            ->countAllResults() > 0;
+    }
+
     private function messagingTablesAvailable(): bool
     {
         $db = db_connect();
@@ -196,7 +213,7 @@ class MessageController extends BaseController
         $messages = array_reverse($messages);
 
         $adminLimit = null;
-        if ($otherId === 1) {
+        if ($this->isAdminUser($otherId)) {
             $windowStart = date('Y-m-d H:i:s', time() - 86400);
             $adminMessages = $db->table('private_messages')
                 ->select('created_at')
@@ -374,7 +391,7 @@ class MessageController extends BaseController
         }
 
         $now = date('Y-m-d H:i:s');
-        if ($otherId !== 1) {
+        if (!$this->isAdminUser($otherId)) {
             $db->transBegin();
         }
 
