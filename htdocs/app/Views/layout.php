@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo env('SITENAME'); ?> test</title>
+    <title><?php echo env('SITENAME'); ?></title>
     <meta name="description"
         content="Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres préférées.">
     <meta property="og:title" content="<?php echo env('SITENAME'); ?>">
