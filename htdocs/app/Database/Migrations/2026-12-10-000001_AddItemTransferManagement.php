@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace App\Database\Migrations;
 
@@ -8,26 +6,30 @@ use CodeIgniter\Database\Migration;
 
 class AddItemTransferManagement extends Migration
 {
-    public function up(): void
+    public function up() : void
     {
-        $this->forge->addColumn('item', [
-            'transfer_original_owner_id' => [
-                'type' => 'INT',
-                'constraint' => 10,
-                'unsigned' => true,
-                'null' => true,
-                'default' => null,
-            ],
-            'transfer_ignored' => [
-                'type' => 'TINYINT',
-                'constraint' => 1,
-                'unsigned' => true,
-                'null' => false,
-                'default' => 0,
-            ],
-        ]);
+        if (!$this->db->fieldExists('transfer_original_owner_id', 'item')) {
+            $this->forge->addColumn('item', [
+                'transfer_original_owner_id' => [
+                    'type' => 'INT',
+                    'constraint' => 10,
+                    'unsigned' => true,
+                    'null' => true,
+                    'default' => null,
+                ],
+            ]);
+        }
 
-        $this->db->query('CREATE INDEX idx_item_transfer_owner ON item (id_user, transfer_original_owner_id)');
+        if (!$this->db->fieldExists('transfer_ignored', 'item')) {
+            $this->forge->addColumn('item', [
+                'transfer_ignored' => [
+                    'type' => 'TINYINT',
+                    'constraint' => 1,
+                    'unsigned' => true,
+                    'default' => 0,
+                ],
+            ]);
+        }
     }
 
     public function down(): void
