@@ -88,23 +88,17 @@ class MessageController extends BaseController
 
         if (!$existing) {
             $now = date('Y-m-d H:i:s');
-            $db->table('private_conversations')->insert([
-                'user_one_id' => $one,
-                'user_two_id' => $two,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-            $conversationId = (int) $db->insertID();
-
-            // En cas de création simultanée par les deux membres, récupérer la conversation unique.
-            if ($conversationId <= 0) {
-                $existing = $db->table('private_conversations')
-                    ->where('user_one_id', $one)
-                    ->where('user_two_id', $two)
-                    ->get()
-                    ->getRow();
-                $conversationId = (int) ($existing->id ?? 0);
-            }
+            // INSERT IGNORE évite une erreur SQL si les deux membres ouvrent la conversation simultanément.
+            $db->query(
+                'INSERT IGNORE INTO private_conversations (user_one_id, user_two_id, created_at, updated_at) VALUES (?, ?, ?, ?)',
+                [$one, $two, $now, $now]
+            );
+            $existing = $db->table('private_conversations')
+                ->where('user_one_id', $one)
+                ->where('user_two_id', $two)
+                ->get()
+                ->getRow();
+            $conversationId = (int) ($existing->id ?? 0);
         } else {
             $conversationId = (int) $existing->id;
         }
@@ -126,7 +120,7 @@ class MessageController extends BaseController
         }
 
         $userId = $this->currentUserId();
-        $otherId = (int) ($conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
+        $otherId = (int) ((int) $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
         $db = db_connect();
 
         $other = $db->table('users')
