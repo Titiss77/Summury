@@ -104,6 +104,7 @@ class CreatePrivateMessaging extends Migration
     }
 
     public function down(): void
+    {
         $this->forge->dropTable('private_messages', true);
         $this->forge->dropTable('private_conversations', true);
     }
