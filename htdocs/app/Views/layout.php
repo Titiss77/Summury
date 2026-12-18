@@ -275,7 +275,7 @@
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
-                    <span class="header-alert-badge" style="background:#dc3545;color:#fff" title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
+                    <span class="header-alert-badge" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800" title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
                     <?php } ?>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
                     <span class="header-alert-badge"
@@ -310,7 +310,7 @@
                             </svg>
                             <span>Messagerie</span>
                             <?php if ($navUnreadMessagesCount > 0) { ?>
-                            <span class="header-alert-badge" style="margin-left:auto;background:#dc3545;color:#fff"><?php echo $navUnreadMessagesCount; ?></span>
+                            <span class="header-alert-badge" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"><?php echo $navUnreadMessagesCount; ?></span>
                             <?php } ?>
                         </a>
                         <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
