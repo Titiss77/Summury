@@ -494,6 +494,25 @@ class ProfileController extends BaseController
             );
 
             if ($conversationIds !== []) {
+                if ($db->tableExists('private_message_item_copies')) {
+                    $messageRows = $db->table('private_messages')
+                        ->select('id')
+                        ->whereIn('conversation_id', $conversationIds)
+                        ->get()
+                        ->getResultArray();
+
+                    $messageIds = array_map(
+                        static fn (array $row): int => (int) $row['id'],
+                        $messageRows
+                    );
+
+                    if ($messageIds !== []) {
+                        $db->table('private_message_item_copies')
+                            ->whereIn('message_id', $messageIds)
+                            ->delete();
+                    }
+                }
+
                 $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
                 $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
             }
