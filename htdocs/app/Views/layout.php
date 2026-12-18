@@ -287,6 +287,12 @@
                     <div class="profile-dropdown-divider"></div>
 
                     <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('messages'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M2 2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2v3l4-3h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 4h10v1H3V6zm0 3h7v1H3V9z"/>
+                            </svg>
+                            <span>Messagerie</span>
+                        </a>
                         <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 14s-1 0-1-1 1-4 7-4 7 3 7 4-1 1-1 1z"/>
