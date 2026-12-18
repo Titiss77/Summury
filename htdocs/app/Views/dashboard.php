@@ -62,6 +62,7 @@ $total = (int) ($stats['total_items'] ?? 0);
         <div class="dashboard-quick-actions">
             <a class="dashboard-primary-action" href="<?= base_url('m') ?>">＋ Ajouter une œuvre</a>
             <a class="dashboard-secondary-action" href="<?= base_url('p') ?>">Voir mon profil</a>
+            <a class="dashboard-secondary-action" href="<?= base_url('community') ?>">Communauté</a>
         </div>
     </section>
 
