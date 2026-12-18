@@ -50,7 +50,6 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->post('messages/start/(:num)', 'MessageController::start/$1');
     $routes->post('messages/(:num)/send', 'MessageController::send/$1');
     $routes->post('messages/cards/(:num)/duplicate', 'MessageController::duplicateSharedCard/$1');
-    $routes->get('messages/(:num)/updates', 'MessageController::updates/$1');
 
     $routes->get('p', 'ProfileController::index');
     $routes->post('p/avatar', 'ProfileController::updateAvatar');
@@ -75,6 +74,10 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('profile', static fn () => redirect()->to('p'));
     $routes->post('profile/update-password', 'ProfileController::updatePassword');
 });
+
+// Endpoint de polling volontairement hors du filtre session :
+// une requête AJAX expirée ne doit pas devenir l'URL de redirection après connexion.
+$routes->get('messages/(:num)/updates', 'MessageController::updates/$1');
 
 // Administration : filtres de rôle inchangés, actions modificatrices en POST.
 $routes->group('a', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
