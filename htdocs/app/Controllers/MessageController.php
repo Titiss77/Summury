@@ -446,18 +446,18 @@ class MessageController extends BaseController
                 ->with('message', 'Cette carte est déjà présente dans votre collection.');
         }
 
-        $itemModel = new \\App\\Models\\ItemModel();
+        $itemModel = new \App\Models\ItemModel();
         $maxPosition = $db->table('item')
             ->selectMax('position')
             ->where('id_user', $userId)
-            ->where('id_division', \\App\\Models\\ItemModel::PERSONAL_DIVISION_ID)
+            ->where('id_division', \App\Models\ItemModel::PERSONAL_DIVISION_ID)
             ->get()
             ->getRow();
         $position = $maxPosition && $maxPosition->position !== null ? (int) $maxPosition->position + 1 : 0;
 
         $itemData = [
             'id_user' => $userId,
-            'id_division' => \\App\\Models\\ItemModel::PERSONAL_DIVISION_ID,
+            'id_division' => \App\Models\ItemModel::PERSONAL_DIVISION_ID,
             'sous_categorie' => $snapshot['sous_categorie'] ?? null,
             'titre' => mb_substr((string) $snapshot['titre'], 0, 100),
             'titre_original' => $snapshot['titre_original'] ?? null,
