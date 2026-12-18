@@ -33,13 +33,12 @@ class CommunityController extends BaseController
             ->get()
             ->getResult();
 
-        $followingIds = array_map('intval', $db->table('community_follows')
+        $followingRows = $db->table('community_follows')
             ->select('followed_id')
             ->where('follower_id', $userId)
             ->get()
-            ->getResultArray()
-        );
-        $followingIds = array_column($followingIds, 'followed_id');
+            ->getResultArray();
+        $followingIds = array_map(static fn (array $row): int => (int) $row['followed_id'], $followingRows);
 
         $activity = $db->table('item i')
             ->select('i.id, i.titre, i.image, i.status, i.episode, i.total_episodes, i.saison, i.total_saisons, i.updated_at, u.id AS user_id, u.username, u.avatar, d.nom AS division_nom')
