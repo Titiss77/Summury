@@ -428,6 +428,11 @@ class ProfileController extends BaseController
         $user = auth()->user();
         $userId = (int) $user->id;
 
+        // L'identifiant 1 est réservé au compte propriétaire des contenus transférés à l'administration.
+        if ($userId === 1) {
+            return redirect()->to('p?tab=danger')->with('error', 'Le compte administrateur principal ne peut pas être supprimé.');
+        }
+
         $rules = [
             'password_for_deletion' => 'required',
         ];
