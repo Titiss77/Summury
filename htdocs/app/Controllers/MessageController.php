@@ -195,6 +195,28 @@ class MessageController extends BaseController
             ->getResult();
         $messages = array_reverse($messages);
 
+        $adminLimit = null;
+        if ($otherId === 1) {
+            $windowStart = date('Y-m-d H:i:s', time() - 86400);
+            $adminMessages = $db->table('private_messages')
+                ->select('created_at')
+                ->where('conversation_id', $conversationId)
+                ->where('sender_id', $userId)
+                ->where('created_at >=', $windowStart)
+                ->orderBy('created_at', 'ASC')
+                ->limit(3)
+                ->get()
+                ->getResultArray();
+
+            $adminLimit = [
+                'sent' => count($adminMessages),
+                'limit' => 3,
+                'unlockAt' => count($adminMessages) >= 3
+                    ? strtotime((string) $adminMessages[0]['created_at']) + 86400
+                    : null,
+            ];
+        }
+
         $shareableItems = $db->table('item')
             ->select('id, titre, image, description, status, saison, total_saisons, episode, total_episodes, date_sortie, lien')
             ->where('id_user', $userId)
@@ -212,6 +234,7 @@ class MessageController extends BaseController
             'messages' => $messages,
             'shareableItems' => $shareableItems,
             'currentUserId' => $userId,
+            'adminLimit' => $adminLimit,
         ]);
     }
 
@@ -237,14 +260,48 @@ class MessageController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Le message ne peut pas dépasser 4 000 caractères.');
         }
 
-        // Limite simple anti-spam : 20 envois maximum par minute et par compte.
-        $recentMessages = db_connect()->table('private_messages')
+        // Limite générale anti-spam : 20 messages par minute.
+        $db = db_connect();
+        $recentMessages = $db->table('private_messages')
             ->where('sender_id', $this->currentUserId())
             ->where('created_at >=', date('Y-m-d H:i:s', time() - 60))
             ->countAllResults();
 
         if ($recentMessages >= 20) {
             return redirect()->back()->with('error', 'Trop de messages envoyés. Réessaie dans une minute.');
+        }
+
+        $userId = $this->currentUserId();
+        $otherId = (int) ((int) $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
+        $adminUnlockAt = null;
+        if ($otherId === 1) {
+            // Le verrou sur la conversation sérialise les envois concurrents.
+            $db->query('SELECT id FROM private_conversations WHERE id = ? FOR UPDATE', [$conversationId]);
+            $windowStart = date('Y-m-d H:i:s', time() - 86400);
+            $adminMessages = $db->table('private_messages')
+                ->select('created_at')
+                ->where('conversation_id', $conversationId)
+                ->where('sender_id', $userId)
+                ->where('created_at >=', $windowStart)
+                ->orderBy('created_at', 'ASC')
+                ->limit(3)
+                ->get()
+                ->getResultArray();
+
+            if (count($adminMessages) >= 3) {
+                $adminUnlockAt = strtotime((string) $adminMessages[0]['created_at']) + 86400;
+                $remaining = max(1, $adminUnlockAt - time());
+                $hours = intdiv($remaining, 3600);
+                $minutes = intdiv($remaining % 3600, 60);
+                $seconds = $remaining % 60;
+                $db->transRollback();
+                return redirect()->back()->with('error', sprintf(
+                    'Limite atteinte : 3 messages maximum à l’administration sur 24 h. Réouverture dans %02dh %02dm %02ds.',
+                    $hours,
+                    $minutes,
+                    $seconds
+                ));
+            }
         }
 
         if ($itemId > 0) {
@@ -316,7 +373,6 @@ class MessageController extends BaseController
         }
 
         $now = date('Y-m-d H:i:s');
-        $db = db_connect();
         $db->transStart();
         $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
@@ -336,6 +392,108 @@ class MessageController extends BaseController
         }
 
         return redirect()->to('messages/' . $conversationId . '#messages-end');
+    }
+
+    /**
+     * Copie dans la collection du destinataire une carte reçue dans la conversation.
+     */
+    public function duplicateSharedCard(string $messageId)
+    {
+        $messageId = (int) $messageId;
+        $userId = $this->currentUserId();
+        $db = db_connect();
+
+        if (!$db->tableExists('private_message_item_copies')) {
+            return redirect()->back()->with('error', 'La fonction de copie des cartes n’est pas encore initialisée. Exécute les migrations.');
+        }
+
+        $message = $db->table('private_messages pm')
+            ->select('pm.*, pc.user_one_id, pc.user_two_id')
+            ->join('private_conversations pc', 'pc.id = pm.conversation_id')
+            ->where('pm.id', $messageId)
+            ->groupStart()
+                ->where('pc.user_one_id', $userId)
+                ->orWhere('pc.user_two_id', $userId)
+            ->groupEnd()
+            ->get()
+            ->getRow();
+
+        if (!$message || (int) $message->sender_id === $userId || empty($message->shared_item_snapshot)) {
+            throw PageNotFoundException::forPageNotFound('Carte partagée introuvable.');
+        }
+
+        $snapshot = json_decode((string) $message->shared_item_snapshot, true);
+        if (!is_array($snapshot) || trim((string) ($snapshot['titre'] ?? '')) === '') {
+            return redirect()->back()->with('error', 'Les données de cette carte partagée sont invalides.');
+        }
+
+        $db->transBegin();
+        // Verrouille le message afin d'éviter deux duplications simultanées du même partage.
+        $db->query('SELECT id FROM private_messages WHERE id = ? FOR UPDATE', [$messageId]);
+        $existingCopy = $db->table('private_message_item_copies')
+            ->where('message_id', $messageId)
+            ->where('recipient_id', $userId)
+            ->get()
+            ->getRow();
+
+        if ($existingCopy) {
+            $db->transRollback();
+            return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
+                ->with('message', 'Cette carte est déjà présente dans votre collection.');
+        }
+
+        $itemModel = new \\App\\Models\\ItemModel();
+        $maxPosition = $db->table('item')
+            ->selectMax('position')
+            ->where('id_user', $userId)
+            ->where('id_division', \\App\\Models\\ItemModel::PERSONAL_DIVISION_ID)
+            ->get()
+            ->getRow();
+        $position = $maxPosition && $maxPosition->position !== null ? (int) $maxPosition->position + 1 : 0;
+
+        $itemData = [
+            'id_user' => $userId,
+            'id_division' => \\App\\Models\\ItemModel::PERSONAL_DIVISION_ID,
+            'sous_categorie' => $snapshot['sous_categorie'] ?? null,
+            'titre' => mb_substr((string) $snapshot['titre'], 0, 100),
+            'titre_original' => $snapshot['titre_original'] ?? null,
+            'status' => $snapshot['status'] ?? 'À voir',
+            'is_public' => 0,
+            'description' => $snapshot['description'] ?? null,
+            'date_sortie' => $snapshot['date_sortie'] ?? null,
+            'image' => $snapshot['image'] ?? null,
+            'lien' => $snapshot['lien'] ?? null,
+            'saison' => $snapshot['saison'] ?? null,
+            'total_saisons' => $snapshot['total_saisons'] ?? null,
+            'episode' => $snapshot['episode'] ?? null,
+            'total_episodes' => $snapshot['total_episodes'] ?? null,
+            'episode_global' => $snapshot['episode_global'] ?? null,
+            'total_episodes_global' => $snapshot['total_episodes_global'] ?? null,
+            'position' => $position,
+        ];
+
+        if (!$itemModel->save($itemData)) {
+            $db->transRollback();
+            return redirect()->back()->with('error', 'Impossible d’ajouter cette carte à votre collection.');
+        }
+
+        $newItemId = (int) $itemModel->getInsertID();
+        $db->table('private_message_item_copies')->insert([
+            'message_id' => $messageId,
+            'recipient_id' => $userId,
+            'item_id' => $newItemId,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        if (!$db->transStatus()) {
+            $db->transRollback();
+            return redirect()->back()->with('error', 'La copie de la carte n’a pas pu être enregistrée.');
+        }
+
+        $db->transCommit();
+
+        return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
+            ->with('success', 'Carte ajoutée à votre collection personnelle.');
     }
 
     public function updates(string $conversationId): ResponseInterface
