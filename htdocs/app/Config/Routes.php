@@ -41,6 +41,11 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->post('rd/(:num)', 'ItemController::permanentDelete/$1');
     $routes->post('ra', 'ItemController::restoreAll');
     $routes->post('re', 'ItemController::emptyTrash');
+    $routes->get('community', 'CommunityController::index');
+    $routes->get('community/u/(:num)', 'CommunityController::profile/$1');
+    $routes->post('community/follow/(:num)', 'CommunityController::follow/$1');
+    $routes->post('community/unfollow/(:num)', 'CommunityController::unfollow/$1');
+
     $routes->get('p', 'ProfileController::index');
     $routes->post('p/avatar', 'ProfileController::updateAvatar');
     $routes->post('p/theme', 'ProfileController::updateTheme');
