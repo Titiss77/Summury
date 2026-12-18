@@ -376,7 +376,9 @@ class MessageController extends BaseController
         $now = date('Y-m-d H:i:s');
         if ($otherId !== 1) {
             $db->transBegin();
-        }        $db->table('private_messages')->insert([
+        }
+
+        $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_id' => $this->currentUserId(),
             'body' => $body !== '' ? $body : null,
@@ -459,7 +461,7 @@ class MessageController extends BaseController
             'sous_categorie' => $snapshot['sous_categorie'] ?? null,
             'titre' => mb_substr((string) $snapshot['titre'], 0, 100),
             'titre_original' => $snapshot['titre_original'] ?? null,
-            'status' => $snapshot['status'] ?? 'À voir',
+            'status' => (($snapshot['status'] ?? '') === 'Public') ? 'Aucun' : ($snapshot['status'] ?? 'À voir'),
             'is_public' => 0,
             'description' => $snapshot['description'] ?? null,
             'date_sortie' => $snapshot['date_sortie'] ?? null,
