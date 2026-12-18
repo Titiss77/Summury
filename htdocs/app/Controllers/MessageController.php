@@ -14,6 +14,14 @@ class MessageController extends BaseController
         return (int) auth()->id();
     }
 
+    private function messagingTablesAvailable(): bool
+    {
+        $db = db_connect();
+
+        return $db->tableExists('private_conversations')
+            && $db->tableExists('private_messages');
+    }
+
     private function findConversation(int $conversationId): ?object
     {
         $userId = $this->currentUserId();
@@ -31,9 +39,18 @@ class MessageController extends BaseController
     public function index()
     {
         $userId = $this->currentUserId();
+        $db = db_connect();
 
-        $conversations = db_connect()->query(
-            'SELECT c.id, other.id AS other_id, other.username AS other_username, other.avatar AS other_avatar,
+        if (!$this->messagingTablesAvailable()) {
+            log_message('error', '[Messaging] Tables absentes. Exécuter php spark migrate.');
+            return view('messages/index', [
+                'conversations' => [],
+                'messagingUnavailable' => true,
+            ]);
+        }
+
+        $query = $db->query(
+            'SELECT c.id, c.updated_at AS conversation_updated_at, other.id AS other_id, other.username AS other_username, other.avatar AS other_avatar,
                 (SELECT pm.body FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_message,
                 (SELECT pm.shared_item_snapshot FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_shared_item,
                 (SELECT pm.created_at FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_message_at,
@@ -43,7 +60,21 @@ class MessageController extends BaseController
              WHERE (c.user_one_id = ? OR c.user_two_id = ?) AND other.deleted_at IS NULL
              ORDER BY COALESCE(last_message_at, c.updated_at) DESC, c.id DESC',
             [$userId, $userId, $userId, $userId]
-        )->getResult();
+        );
+
+        if ($query === false) {
+            $error = $db->error();
+            log_message('error', '[Messaging] Échec du chargement des conversations : {message}', [
+                'message' => $error['message'] ?? 'Erreur SQL inconnue',
+            ]);
+
+            return view('messages/index', [
+                'conversations' => [],
+                'messagingUnavailable' => false,
+            ]);
+        }
+
+        $conversations = $query->getResult();
 
         foreach ($conversations as $conversation) {
             $conversation->avatar_url = \App\Libraries\AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
@@ -67,6 +98,11 @@ class MessageController extends BaseController
         }
 
         $db = db_connect();
+
+        if (!$this->messagingTablesAvailable()) {
+            return redirect()->to('messages')->with('error', 'La messagerie n’est pas encore initialisée. Exécute la migration de la base de données.');
+        }
+
         $recipient = $db->table('users')
             ->select('id')
             ->where('id', $userId)
@@ -113,6 +149,11 @@ class MessageController extends BaseController
     public function show(string $conversationId)
     {
         $conversationId = (int) $conversationId;
+
+        if (!$this->messagingTablesAvailable()) {
+            return redirect()->to('messages')->with('error', 'La messagerie n’est pas encore initialisée. Exécute la migration de la base de données.');
+        }
+
         $conversation = $this->findConversation($conversationId);
 
         if (!$conversation) {
@@ -173,6 +214,11 @@ class MessageController extends BaseController
     public function send(string $conversationId)
     {
         $conversationId = (int) $conversationId;
+
+        if (!$this->messagingTablesAvailable()) {
+            return redirect()->to('messages')->with('error', 'La messagerie n’est pas encore initialisée. Exécute la migration de la base de données.');
+        }
+
         $conversation = $this->findConversation($conversationId);
 
         if (!$conversation) {
@@ -265,6 +311,11 @@ class MessageController extends BaseController
     public function updates(string $conversationId): ResponseInterface
     {
         $conversationId = (int) $conversationId;
+
+        if (!$this->messagingTablesAvailable()) {
+            return $this->response->setStatusCode(503)->setJSON(['error' => 'Messagerie non initialisée.']);
+        }
+
         if (!$this->findConversation($conversationId)) {
             return $this->response->setStatusCode(404)->setJSON(['error' => 'Conversation introuvable.']);
         }
