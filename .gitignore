@@ -35,3 +35,5 @@ Thumbs.db
 *.tar.gz
 *.sql
 *.sql.gz
+
+/.github
