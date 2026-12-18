@@ -14,21 +14,29 @@ class MessageController extends BaseController
         return (int) auth()->id();
     }
 
+    private function adminUserIds(): array
+    {
+        $ids = [1];
+        $db = db_connect();
+
+        if ($db->tableExists('auth_groups_users')) {
+            $rows = $db->table('auth_groups_users')
+                ->select('user_id')
+                ->whereIn('group', ['admin', 'superadmin'])
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $ids[] = (int) $row['user_id'];
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+    }
+
     private function isAdminUser(int $userId): bool
     {
-        if ($userId === 1) {
-            return true;
-        }
-
-        $db = db_connect();
-        if (!$db->tableExists('auth_groups_users')) {
-            return false;
-        }
-
-        return $db->table('auth_groups_users')
-            ->where('user_id', $userId)
-            ->whereIn('group', ['admin', 'superadmin'])
-            ->countAllResults() > 0;
+        return in_array($userId, $this->adminUserIds(), true);
     }
 
     private function messagingTablesAvailable(): bool
@@ -215,12 +223,23 @@ class MessageController extends BaseController
         $adminLimit = null;
         if ($this->isAdminUser($otherId)) {
             $windowStart = date('Y-m-d H:i:s', time() - 86400);
-            $adminMessages = $db->table('private_messages')
-                ->select('created_at')
-                ->where('conversation_id', $conversationId)
-                ->where('sender_id', $userId)
-                ->where('created_at >=', $windowStart)
-                ->orderBy('created_at', 'ASC')
+            $adminIds = $this->adminUserIds();
+            $adminMessages = $db->table('private_messages pm')
+                ->select('pm.created_at')
+                ->join('private_conversations pc', 'pc.id = pm.conversation_id')
+                ->where('pm.sender_id', $userId)
+                ->where('pm.created_at >=', $windowStart)
+                ->groupStart()
+                    ->groupStart()
+                        ->where('pc.user_one_id', $userId)
+                        ->whereIn('pc.user_two_id', $adminIds)
+                    ->groupEnd()
+                    ->orGroupStart()
+                        ->where('pc.user_two_id', $userId)
+                        ->whereIn('pc.user_one_id', $adminIds)
+                    ->groupEnd()
+                ->groupEnd()
+                ->orderBy('pm.created_at', 'ASC')
                 ->limit(3)
                 ->get()
                 ->getResultArray();
@@ -361,15 +380,26 @@ class MessageController extends BaseController
         $adminUnlockAt = null;
         if ($otherId === 1) {
             $db->transBegin();
-            // Le verrou sérialise les envois simultanés dans cette conversation.
-            $db->query('SELECT id FROM private_conversations WHERE id = ? FOR UPDATE', [$conversationId]);
+            // Verrouille le compte expéditeur : le quota est global à tous les administrateurs.
+            $db->query('SELECT id FROM users WHERE id = ? FOR UPDATE', [$userId]);
             $windowStart = date('Y-m-d H:i:s', time() - 86400);
-            $adminMessages = $db->table('private_messages')
-                ->select('created_at')
-                ->where('conversation_id', $conversationId)
-                ->where('sender_id', $userId)
-                ->where('created_at >=', $windowStart)
-                ->orderBy('created_at', 'ASC')
+            $adminIds = $this->adminUserIds();
+            $adminMessages = $db->table('private_messages pm')
+                ->select('pm.created_at')
+                ->join('private_conversations pc', 'pc.id = pm.conversation_id')
+                ->where('pm.sender_id', $userId)
+                ->where('pm.created_at >=', $windowStart)
+                ->groupStart()
+                    ->groupStart()
+                        ->where('pc.user_one_id', $userId)
+                        ->whereIn('pc.user_two_id', $adminIds)
+                    ->groupEnd()
+                    ->orGroupStart()
+                        ->where('pc.user_two_id', $userId)
+                        ->whereIn('pc.user_one_id', $adminIds)
+                    ->groupEnd()
+                ->groupEnd()
+                ->orderBy('pm.created_at', 'ASC')
                 ->limit(3)
                 ->get()
                 ->getResultArray();
