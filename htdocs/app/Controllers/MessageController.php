@@ -107,9 +107,9 @@ class MessageController extends BaseController
 
         foreach ($conversations as $conversation) {
             $conversation->avatar_url = \App\Libraries\AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
-            $conversation->preview = trim((string) ($conversation->last_message ?? ''));
+            $conversation->preview = trim((string) (\\App\\Libraries\\MessageCipher::decrypt($conversation->last_message ?? null) ?? ''));
             if ($conversation->preview === '' && !empty($conversation->last_shared_item)) {
-                $snapshot = json_decode((string) $conversation->last_shared_item, true);
+                $snapshot = json_decode((string) \\App\\Libraries\\MessageCipher::decrypt((string) $conversation->last_shared_item), true);
                 $conversation->preview = 'Carte partagée : ' . (string) ($snapshot['titre'] ?? 'Œuvre');
             }
         }
@@ -219,6 +219,11 @@ class MessageController extends BaseController
             ->get()
             ->getResult();
         $messages = array_reverse($messages);
+
+        foreach ($messages as $message) {
+            $message->body = \\App\\Libraries\\MessageCipher::decrypt($message->body);
+            $message->shared_item_snapshot = \\App\\Libraries\\MessageCipher::decrypt($message->shared_item_snapshot);
+        }
 
         $adminLimit = null;
         if ($this->isAdminUser($otherId)) {
@@ -378,7 +383,7 @@ class MessageController extends BaseController
         $userId = $this->currentUserId();
         $otherId = (int) ((int) $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
         $adminUnlockAt = null;
-        if ($otherId === 1) {
+        if ($this->isAdminUser($otherId)) {
             $db->transBegin();
             // Verrouille le compte expéditeur : le quota est global à tous les administrateurs.
             $db->query('SELECT id FROM users WHERE id = ? FOR UPDATE', [$userId]);
@@ -428,8 +433,8 @@ class MessageController extends BaseController
         $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_id' => $this->currentUserId(),
-            'body' => $body !== '' ? $body : null,
-            'shared_item_snapshot' => $snapshotJson,
+            'body' => \\App\\Libraries\\MessageCipher::encrypt($body !== '' ? $body : null),
+            'shared_item_snapshot' => \\App\\Libraries\\MessageCipher::encrypt($snapshotJson),
             'created_at' => $now,
             'read_at' => null,
         ]);
@@ -473,7 +478,8 @@ class MessageController extends BaseController
             throw PageNotFoundException::forPageNotFound('Carte partagée introuvable.');
         }
 
-        $snapshot = json_decode((string) $message->shared_item_snapshot, true);
+        $snapshotJson = \\App\\Libraries\\MessageCipher::decrypt($message->shared_item_snapshot);
+        $snapshot = json_decode((string) $snapshotJson, true);
         if (!is_array($snapshot) || trim((string) ($snapshot['titre'] ?? '')) === '') {
             return redirect()->back()->with('error', 'Les données de cette carte partagée sont invalides.');
         }
@@ -590,6 +596,12 @@ class MessageController extends BaseController
             ->where('read_at IS NULL', null, false)
             ->where('id <=', !empty($rows) ? (int) end($rows)['id'] : $afterId)
             ->update(['read_at' => date('Y-m-d H:i:s')]);
+
+        foreach ($rows as &$row) {
+            $row['body'] = \\App\\Libraries\\MessageCipher::decrypt($row['body']);
+            $row['shared_item_snapshot'] = \\App\\Libraries\\MessageCipher::decrypt($row['shared_item_snapshot']);
+        }
+        unset($row);
 
         return $this->response->setJSON(['messages' => $rows]);
     }
