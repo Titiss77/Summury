@@ -223,7 +223,6 @@ class MessageController extends BaseController
             ->where('deleted_at IS NULL', null, false)
             ->where('id_division !=', 12)
             ->orderBy('titre', 'ASC')
-            ->limit(200)
             ->get()
             ->getResult();
 
