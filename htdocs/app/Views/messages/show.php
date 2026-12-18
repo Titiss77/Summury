@@ -283,7 +283,7 @@ echo $this->section('content');
                 return;
             }
             var imageUrl = option.getAttribute('data-image') || '';
-            if (/^(https?:\\/\\/|\\/(?!\\/))/i.test(imageUrl)) {
+            if (/^(https?:\/\/|\/(?!\/))/i.test(imageUrl)) {
                 var image = document.createElement('img');
                 image.src = imageUrl;
                 image.alt = '';
