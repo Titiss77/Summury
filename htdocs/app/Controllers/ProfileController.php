@@ -466,30 +466,35 @@ class ProfileController extends BaseController
         $revisionModel = new ItemRevisionModel();
         $revisionModel->where('id_user', $userId)->delete();
 
-        // Nettoie les abonnements pour éviter les références orphelines après suppression du compte.
-        db_connect()->table('community_follows')
-            ->groupStart()
-                ->where('follower_id', $userId)
-                ->orWhere('followed_id', $userId)
-            ->groupEnd()
-            ->delete();
-
-        // Supprime les conversations et leurs messages pour éviter de conserver des données privées orphelines.
-        // Les tables peuvent être absentes si la migration de messagerie n'a pas encore été exécutée.
+        // Nettoie les abonnements si le système communautaire est installé.
         $db = db_connect();
+        if ($db->tableExists('community_follows')) {
+            $db->table('community_follows')
+                ->groupStart()
+                    ->where('follower_id', $userId)
+                    ->orWhere('followed_id', $userId)
+                ->groupEnd()
+                ->delete();
+        }
+
+        // Supprime les conversations et leurs messages si la messagerie est installée.
         if ($db->tableExists('private_conversations') && $db->tableExists('private_messages')) {
             $conversationRows = $db->table('private_conversations')
-            ->select('id')
-            ->groupStart()
-                ->where('user_one_id', $userId)
-                ->orWhere('user_two_id', $userId)
-            ->groupEnd()
-            ->get()
-            ->getResultArray();
-        $conversationIds = array_map(static fn (array $row): int => (int) $row['id'], $conversationRows);
+                ->select('id')
+                ->groupStart()
+                    ->where('user_one_id', $userId)
+                    ->orWhere('user_two_id', $userId)
+                ->groupEnd()
+                ->get()
+                ->getResultArray();
 
-        if ($conversationIds !== []) {
-            $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
+            $conversationIds = array_map(
+                static fn (array $row): int => (int) $row['id'],
+                $conversationRows
+            );
+
+            if ($conversationIds !== []) {
+                $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
                 $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
             }
         }
