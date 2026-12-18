@@ -107,9 +107,9 @@ class MessageController extends BaseController
 
         foreach ($conversations as $conversation) {
             $conversation->avatar_url = \App\Libraries\AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
-            $conversation->preview = trim((string) (\\App\\Libraries\\MessageCipher::decrypt($conversation->last_message ?? null) ?? ''));
+            $conversation->preview = trim((string) (\App\Libraries\MessageCipher::decrypt($conversation->last_message ?? null) ?? ''));
             if ($conversation->preview === '' && !empty($conversation->last_shared_item)) {
-                $snapshot = json_decode((string) \\App\\Libraries\\MessageCipher::decrypt((string) $conversation->last_shared_item), true);
+                $snapshot = json_decode((string) \App\Libraries\MessageCipher::decrypt((string) $conversation->last_shared_item), true);
                 $conversation->preview = 'Carte partagée : ' . (string) ($snapshot['titre'] ?? 'Œuvre');
             }
         }
@@ -221,8 +221,8 @@ class MessageController extends BaseController
         $messages = array_reverse($messages);
 
         foreach ($messages as $message) {
-            $message->body = \\App\\Libraries\\MessageCipher::decrypt($message->body);
-            $message->shared_item_snapshot = \\App\\Libraries\\MessageCipher::decrypt($message->shared_item_snapshot);
+            $message->body = \App\Libraries\MessageCipher::decrypt($message->body);
+            $message->shared_item_snapshot = \App\Libraries\MessageCipher::decrypt($message->shared_item_snapshot);
         }
 
         $adminLimit = null;
@@ -433,8 +433,8 @@ class MessageController extends BaseController
         $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_id' => $this->currentUserId(),
-            'body' => \\App\\Libraries\\MessageCipher::encrypt($body !== '' ? $body : null),
-            'shared_item_snapshot' => \\App\\Libraries\\MessageCipher::encrypt($snapshotJson),
+            'body' => \App\Libraries\MessageCipher::encrypt($body !== '' ? $body : null),
+            'shared_item_snapshot' => \App\Libraries\MessageCipher::encrypt($snapshotJson),
             'created_at' => $now,
             'read_at' => null,
         ]);
@@ -478,7 +478,7 @@ class MessageController extends BaseController
             throw PageNotFoundException::forPageNotFound('Carte partagée introuvable.');
         }
 
-        $snapshotJson = \\App\\Libraries\\MessageCipher::decrypt($message->shared_item_snapshot);
+        $snapshotJson = \App\Libraries\MessageCipher::decrypt($message->shared_item_snapshot);
         $snapshot = json_decode((string) $snapshotJson, true);
         if (!is_array($snapshot) || trim((string) ($snapshot['titre'] ?? '')) === '') {
             return redirect()->back()->with('error', 'Les données de cette carte partagée sont invalides.');
@@ -598,8 +598,8 @@ class MessageController extends BaseController
             ->update(['read_at' => date('Y-m-d H:i:s')]);
 
         foreach ($rows as &$row) {
-            $row['body'] = \\App\\Libraries\\MessageCipher::decrypt($row['body']);
-            $row['shared_item_snapshot'] = \\App\\Libraries\\MessageCipher::decrypt($row['shared_item_snapshot']);
+            $row['body'] = \App\Libraries\MessageCipher::decrypt($row['body']);
+            $row['shared_item_snapshot'] = \App\Libraries\MessageCipher::decrypt($row['shared_item_snapshot']);
         }
         unset($row);
 
