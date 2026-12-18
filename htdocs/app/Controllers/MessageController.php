@@ -1,0 +1,286 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use CodeIgniter\HTTP\ResponseInterface;
+use CodeIgniter\Exceptions\PageNotFoundException;
+
+class MessageController extends BaseController
+{
+    private function currentUserId(): int
+    {
+        return (int) auth()->id();
+    }
+
+    private function findConversation(int $conversationId): ?object
+    {
+        $userId = $this->currentUserId();
+
+        return db_connect()->table('private_conversations')
+            ->groupStart()
+                ->where('user_one_id', $userId)
+                ->orWhere('user_two_id', $userId)
+            ->groupEnd()
+            ->where('id', $conversationId)
+            ->get()
+            ->getRow();
+    }
+
+    public function index()
+    {
+        $userId = $this->currentUserId();
+
+        $conversations = db_connect()->query(
+            'SELECT c.id, other.id AS other_id, other.username AS other_username, other.avatar AS other_avatar,
+                (SELECT pm.body FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_message,
+                (SELECT pm.shared_item_snapshot FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_shared_item,
+                (SELECT pm.created_at FROM private_messages pm WHERE pm.conversation_id = c.id ORDER BY pm.id DESC LIMIT 1) AS last_message_at,
+                (SELECT COUNT(*) FROM private_messages unread WHERE unread.conversation_id = c.id AND unread.sender_id != ? AND unread.read_at IS NULL) AS unread_count
+             FROM private_conversations c
+             INNER JOIN users other ON other.id = CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END
+             WHERE (c.user_one_id = ? OR c.user_two_id = ?) AND other.deleted_at IS NULL
+             ORDER BY COALESCE(last_message_at, c.updated_at) DESC, c.id DESC',
+            [$userId, $userId, $userId, $userId]
+        )->getResult();
+
+        foreach ($conversations as $conversation) {
+            $conversation->avatar_url = \App\Libraries\AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
+            $conversation->preview = trim((string) ($conversation->last_message ?? ''));
+            if ($conversation->preview === '' && !empty($conversation->last_shared_item)) {
+                $snapshot = json_decode((string) $conversation->last_shared_item, true);
+                $conversation->preview = 'Carte partagée : ' . (string) ($snapshot['titre'] ?? 'Œuvre');
+            }
+        }
+
+        return view('messages/index', ['conversations' => $conversations]);
+    }
+
+    public function start(string $userId)
+    {
+        $userId = (int) $userId;
+        $currentUserId = $this->currentUserId();
+
+        if ($userId <= 0 || $userId === $currentUserId) {
+            return redirect()->back()->with('error', 'Destinataire invalide.');
+        }
+
+        $db = db_connect();
+        $recipient = $db->table('users')
+            ->select('id')
+            ->where('id', $userId)
+            ->where('deleted_at IS NULL', null, false)
+            ->get()
+            ->getRow();
+
+        if (!$recipient) {
+            throw PageNotFoundException::forPageNotFound('Ce membre est introuvable.');
+        }
+
+        $one = min($currentUserId, $userId);
+        $two = max($currentUserId, $userId);
+        $existing = $db->table('private_conversations')
+            ->where('user_one_id', $one)
+            ->where('user_two_id', $two)
+            ->get()
+            ->getRow();
+
+        if (!$existing) {
+            $now = date('Y-m-d H:i:s');
+            $db->table('private_conversations')->insert([
+                'user_one_id' => $one,
+                'user_two_id' => $two,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $conversationId = (int) $db->insertID();
+
+            // En cas de création simultanée par les deux membres, récupérer la conversation unique.
+            if ($conversationId <= 0) {
+                $existing = $db->table('private_conversations')
+                    ->where('user_one_id', $one)
+                    ->where('user_two_id', $two)
+                    ->get()
+                    ->getRow();
+                $conversationId = (int) ($existing->id ?? 0);
+            }
+        } else {
+            $conversationId = (int) $existing->id;
+        }
+
+        if ($conversationId <= 0) {
+            return redirect()->to('messages')->with('error', 'Impossible de créer la conversation.');
+        }
+
+        return redirect()->to('messages/' . $conversationId);
+    }
+
+    public function show(string $conversationId)
+    {
+        $conversationId = (int) $conversationId;
+        $conversation = $this->findConversation($conversationId);
+
+        if (!$conversation) {
+            throw PageNotFoundException::forPageNotFound('Conversation introuvable.');
+        }
+
+        $userId = $this->currentUserId();
+        $otherId = (int) ($conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
+        $db = db_connect();
+
+        $other = $db->table('users')
+            ->select('id, username, avatar')
+            ->where('id', $otherId)
+            ->where('deleted_at IS NULL', null, false)
+            ->get()
+            ->getRow();
+
+        if (!$other) {
+            throw PageNotFoundException::forPageNotFound('Ce membre n’est plus disponible.');
+        }
+
+        $db->table('private_messages')
+            ->where('conversation_id', $conversationId)
+            ->where('sender_id !=', $userId)
+            ->where('read_at IS NULL', null, false)
+            ->update(['read_at' => date('Y-m-d H:i:s')]);
+
+        $messages = $db->table('private_messages pm')
+            ->select('pm.*, u.username AS sender_username')
+            ->join('users u', 'u.id = pm.sender_id')
+            ->where('pm.conversation_id', $conversationId)
+            ->orderBy('pm.id', 'ASC')
+            ->limit(300)
+            ->get()
+            ->getResult();
+
+        $shareableItems = $db->table('item')
+            ->select('id, titre, image, description, status, saison, total_saisons, episode, total_episodes, date_sortie, lien')
+            ->where('id_user', $userId)
+            ->where('deleted_at IS NULL', null, false)
+            ->where('id_division !=', 12)
+            ->orderBy('titre', 'ASC')
+            ->limit(200)
+            ->get()
+            ->getResult();
+
+        return view('messages/show', [
+            'conversation' => $conversation,
+            'other' => $other,
+            'otherAvatarUrl' => \App\Libraries\AvatarCatalog::getUrlById($other->avatar ?? null),
+            'messages' => $messages,
+            'shareableItems' => $shareableItems,
+            'currentUserId' => $userId,
+        ]);
+    }
+
+    public function send(string $conversationId)
+    {
+        $conversationId = (int) $conversationId;
+        $conversation = $this->findConversation($conversationId);
+
+        if (!$conversation) {
+            throw PageNotFoundException::forPageNotFound('Conversation introuvable.');
+        }
+
+        $body = trim((string) $this->request->getPost('body'));
+        $itemId = (int) $this->request->getPost('item_id');
+        $snapshotJson = null;
+
+        if (mb_strlen($body) > 4000) {
+            return redirect()->back()->withInput()->with('error', 'Le message ne peut pas dépasser 4 000 caractères.');
+        }
+
+        if ($itemId > 0) {
+            $item = db_connect()->table('item i')
+                ->select('i.id, i.titre, i.titre_original, i.image, i.description, i.status, i.saison, i.total_saisons, i.episode, i.total_episodes, i.date_sortie, i.lien, d.nom AS division_nom')
+                ->join('division d', 'd.id = i.id_division', 'left')
+                ->where('i.id', $itemId)
+                ->where('i.id_user', $this->currentUserId())
+                ->where('i.deleted_at IS NULL', null, false)
+                ->where('i.id_division !=', 12)
+                ->get()
+                ->getRowArray();
+
+            if (!$item) {
+                return redirect()->back()->withInput()->with('error', 'Cette carte ne peut pas être partagée.');
+            }
+
+            // Snapshot : la carte partagée reste consultable même si l’original est ensuite modifié.
+            $snapshot = [
+                'titre' => (string) ($item['titre'] ?? ''),
+                'titre_original' => (string) ($item['titre_original'] ?? ''),
+                'image' => (string) ($item['image'] ?? ''),
+                'description' => (string) ($item['description'] ?? ''),
+                'status' => (string) ($item['status'] ?? ''),
+                'saison' => $item['saison'] ?? null,
+                'total_saisons' => $item['total_saisons'] ?? null,
+                'episode' => $item['episode'] ?? null,
+                'total_episodes' => $item['total_episodes'] ?? null,
+                'date_sortie' => $item['date_sortie'] ?? null,
+                'lien' => (string) ($item['lien'] ?? ''),
+                'division_nom' => (string) ($item['division_nom'] ?? 'Collection'),
+                'shared_at' => date(DATE_ATOM),
+            ];
+            $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        if ($body === '' && $snapshotJson === null) {
+            return redirect()->back()->with('error', 'Écris un message ou sélectionne une carte à partager.');
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $db = db_connect();
+        $db->transStart();
+        $db->table('private_messages')->insert([
+            'conversation_id' => $conversationId,
+            'sender_id' => $this->currentUserId(),
+            'body' => $body !== '' ? $body : null,
+            'shared_item_snapshot' => $snapshotJson,
+            'created_at' => $now,
+            'read_at' => null,
+        ]);
+        $db->table('private_conversations')
+            ->where('id', $conversationId)
+            ->update(['updated_at' => $now]);
+        $db->transComplete();
+
+        if (!$db->transStatus()) {
+            return redirect()->back()->with('error', 'Le message n’a pas pu être envoyé.');
+        }
+
+        return redirect()->to('messages/' . $conversationId . '#messages-end');
+    }
+
+    public function updates(string $conversationId): ResponseInterface
+    {
+        $conversationId = (int) $conversationId;
+        if (!$this->findConversation($conversationId)) {
+            return $this->response->setStatusCode(404)->setJSON(['error' => 'Conversation introuvable.']);
+        }
+
+        $afterId = max(0, (int) $this->request->getGet('after'));
+        $userId = $this->currentUserId();
+        $db = db_connect();
+
+        $rows = $db->table('private_messages pm')
+            ->select('pm.id, pm.sender_id, pm.body, pm.shared_item_snapshot, pm.created_at, u.username AS sender_username')
+            ->join('users u', 'u.id = pm.sender_id')
+            ->where('pm.conversation_id', $conversationId)
+            ->where('pm.id >', $afterId)
+            ->orderBy('pm.id', 'ASC')
+            ->limit(50)
+            ->get()
+            ->getResultArray();
+
+        $db->table('private_messages')
+            ->where('conversation_id', $conversationId)
+            ->where('sender_id !=', $userId)
+            ->where('read_at IS NULL', null, false)
+            ->where('id <=', !empty($rows) ? (int) end($rows)['id'] : $afterId)
+            ->update(['read_at' => date('Y-m-d H:i:s')]);
+
+        return $this->response->setJSON(['messages' => $rows]);
+    }
+}
