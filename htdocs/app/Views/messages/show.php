@@ -18,7 +18,7 @@ echo $this->section('content');
 .chat-share-card{display:flex;gap:.75rem;margin-top:.55rem;padding:.65rem;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card)}
 .chat-share-card img{width:74px;height:100px;object-fit:cover;border-radius:7px;background:var(--bg-body);flex-shrink:0}
 .chat-share-content{min-width:0}
-.chat-share-content strong{display:block;font-size:.9rem}
+.chat-share-content strong,.chat-share-title{display:block;font-size:.9rem;font-weight:800}
 .chat-share-content small{display:block;color:var(--text-muted);margin:.2rem 0;font-size:.72rem}
 .chat-share-content p{font-size:.78rem;margin:.35rem 0;white-space:pre-wrap}
 .chat-share-content a{font-size:.78rem;color:var(--primary)}
@@ -47,9 +47,12 @@ echo $this->section('content');
         <article class="chat-message <?= $mine ? 'mine' : '' ?>" data-message-id="<?= (int) $message->id ?>">
             <div class="chat-message-author"><?= $mine ? 'Vous' : esc($message->sender_username) ?></div>
             <?php if (!empty($message->body)) : ?><div class="chat-message-body"><?= esc($message->body) ?></div><?php endif; ?>
-            <?php if (is_array($shared)) : ?>
+            <?php if (is_array($shared)) :
+                $sharedImage = trim((string) ($shared['image'] ?? ''));
+                $safeSharedImage = preg_match('~^(https?://|/(?!/))~i', $sharedImage) === 1;
+            ?>
             <div class="chat-share-card">
-                <?php if (!empty($shared['image'])) : ?><img src="<?= esc($shared['image']) ?>" alt="" loading="lazy"><?php endif; ?>
+                <?php if ($safeSharedImage) : ?><img src="<?= esc($sharedImage) ?>" alt="" loading="lazy"><?php endif; ?>
                 <div class="chat-share-content">
                     <strong><?= esc($shared['titre'] ?? 'Œuvre partagée') ?></strong>
                     <?php if (!empty($shared['titre_original'])) : ?><small><?= esc($shared['titre_original']) ?></small><?php endif; ?>
@@ -127,12 +130,18 @@ echo $this->section('content');
                 }
                 var content = document.createElement('div');
                 content.className = 'chat-share-content';
-                appendText(content, '', card.titre || 'Œuvre partagée');
+                appendText(content, 'chat-share-title', card.titre || 'Œuvre partagée');
                 if (card.titre_original) appendText(content, 'chat-share-content small', card.titre_original);
                 appendText(content, 'chat-share-content small', (card.division_nom || 'Collection') + ' · ' + (card.status || ''));
                 if (card.sous_categorie) appendText(content, 'chat-share-content small', card.sous_categorie);
-                if (card.episode_global || card.total_episodes_global) appendText(content, 'chat-share-content small', 'Progression globale : ' + (card.episode_global || '—') + ' / ' + (card.total_episodes_global || '—'));
+                if (card.saison || card.episode) {
+                    appendText(content, 'chat-share-content small', 'Saison ' + (card.saison || '—') + ' · Épisode ' + (card.episode || '—') + ' / ' + (card.total_episodes || '—'));
+                }
+                if (card.episode_global || card.total_episodes_global) {
+                    appendText(content, 'chat-share-content small', 'Progression globale : ' + (card.episode_global || '—') + ' / ' + (card.total_episodes_global || '—'));
+                }
                 if (card.description) appendText(content, 'chat-share-content p', card.description);
+                if (card.date_sortie) appendText(content, 'chat-share-content small', 'Sortie : ' + card.date_sortie);
                 if (card.lien && /^https?:\/\//i.test(card.lien)) {
                     var link = document.createElement('a');
                     link.href = card.lien;
@@ -154,7 +163,12 @@ echo $this->section('content');
         latestId = Math.max(latestId, Number(message.id) || 0);
     }
 
+    var refreshInProgress = false;
+
     async function refreshMessages() {
+        if (refreshInProgress) return;
+        refreshInProgress = true;
+
         try {
             var response = await fetch(updatesUrl + '?after=' + latestId, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -167,7 +181,11 @@ echo $this->section('content');
                 data.messages.forEach(appendMessage);
                 if (nearBottom) box.scrollTop = box.scrollHeight;
             }
-        } catch (_) {}
+        } catch (_) {
+            // Une erreur réseau ponctuelle ne doit pas interrompre les prochains rafraîchissements.
+        } finally {
+            refreshInProgress = false;
+        }
     }
 
     window.setInterval(refreshMessages, 5000);
