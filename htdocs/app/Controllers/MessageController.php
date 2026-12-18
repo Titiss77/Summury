@@ -58,7 +58,10 @@ class MessageController extends BaseController
              FROM private_conversations c
              INNER JOIN users other ON other.id = CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END
              WHERE (c.user_one_id = ? OR c.user_two_id = ?) AND other.deleted_at IS NULL
-             ORDER BY COALESCE(last_message_at, c.updated_at) DESC, c.id DESC',
+             ORDER BY COALESCE(
+                (SELECT latest.created_at FROM private_messages latest WHERE latest.conversation_id = c.id ORDER BY latest.id DESC LIMIT 1),
+                c.updated_at
+             ) DESC, c.id DESC',
             [$userId, $userId, $userId, $userId]
         );
 
@@ -71,6 +74,7 @@ class MessageController extends BaseController
             return view('messages/index', [
                 'conversations' => [],
                 'messagingUnavailable' => false,
+                'messagingError' => true,
             ]);
         }
 
@@ -279,6 +283,11 @@ class MessageController extends BaseController
                 'shared_at' => date(DATE_ATOM),
             ];
             $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            if ($snapshotJson === false) {
+                log_message('error', '[Messaging] Impossible d’encoder la carte {id} en JSON.', ['id' => $itemId]);
+                return redirect()->back()->withInput()->with('error', 'La carte contient des données qui ne peuvent pas être partagées.');
+            }
         }
 
         if ($body === '' && $snapshotJson === null) {
