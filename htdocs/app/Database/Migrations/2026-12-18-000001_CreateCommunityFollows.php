@@ -51,12 +51,9 @@ class CreateCommunityFollows extends Migration
             return;
         }
 
-        foreach ($this->db->getFieldData('migrations') as $field) {
-            if ($field->name === 'id' && !str_contains(strtolower((string) ($field->extra ?? '')), 'auto_increment')) {
-                $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
-                break;
-            }
-        }
+        // getFieldData() n'expose pas l'attribut EXTRA sur MySQLi.
+        // La modification est idempotente et conserve les identifiants existants.
+        $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
     }
 
     public function down(): void
