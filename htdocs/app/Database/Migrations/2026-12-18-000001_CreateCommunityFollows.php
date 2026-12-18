@@ -60,6 +60,7 @@ class CreateCommunityFollows extends Migration
     }
 
     public function down(): void
+    {
         $this->forge->dropTable('community_follows', true);
     }
 }
