@@ -26,6 +26,8 @@ echo $this->section('content');
     <section class="messages-panel">
         <?php if (!empty($messagingUnavailable)) : ?>
             <div class="messages-warning">La messagerie n’est pas encore initialisée. La migration de la base de données doit être exécutée.</div>
+        <?php elseif (!empty($messagingError)) : ?>
+            <div class="messages-warning">Impossible de charger les conversations pour le moment. Consulte les journaux de l’application.</div>
         <?php endif; ?>
         <?php if (!empty(session('error'))) : ?>
             <div class="messages-warning"><?= esc(session('error')) ?></div>
