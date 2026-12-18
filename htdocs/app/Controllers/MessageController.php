@@ -271,38 +271,6 @@ class MessageController extends BaseController
             return redirect()->back()->with('error', 'Trop de messages envoyés. Réessaie dans une minute.');
         }
 
-        $userId = $this->currentUserId();
-        $otherId = (int) ((int) $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
-        $adminUnlockAt = null;
-        if ($otherId === 1) {
-            // Le verrou sur la conversation sérialise les envois concurrents.
-            $db->query('SELECT id FROM private_conversations WHERE id = ? FOR UPDATE', [$conversationId]);
-            $windowStart = date('Y-m-d H:i:s', time() - 86400);
-            $adminMessages = $db->table('private_messages')
-                ->select('created_at')
-                ->where('conversation_id', $conversationId)
-                ->where('sender_id', $userId)
-                ->where('created_at >=', $windowStart)
-                ->orderBy('created_at', 'ASC')
-                ->limit(3)
-                ->get()
-                ->getResultArray();
-
-            if (count($adminMessages) >= 3) {
-                $adminUnlockAt = strtotime((string) $adminMessages[0]['created_at']) + 86400;
-                $remaining = max(1, $adminUnlockAt - time());
-                $hours = intdiv($remaining, 3600);
-                $minutes = intdiv($remaining % 3600, 60);
-                $seconds = $remaining % 60;
-                $db->transRollback();
-                return redirect()->back()->with('error', sprintf(
-                    'Limite atteinte : 3 messages maximum à l’administration sur 24 h. Réouverture dans %02dh %02dm %02ds.',
-                    $hours,
-                    $minutes,
-                    $seconds
-                ));
-            }
-        }
 
         if ($itemId > 0) {
             $db = db_connect();
@@ -372,9 +340,44 @@ class MessageController extends BaseController
             return redirect()->back()->with('error', 'Écris un message ou sélectionne une carte à partager.');
         }
 
+        $userId = $this->currentUserId();
+        $otherId = (int) ((int) $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id);
+        $adminUnlockAt = null;
+        if ($otherId === 1) {
+            $db->transBegin();
+            // Le verrou sérialise les envois simultanés dans cette conversation.
+            $db->query('SELECT id FROM private_conversations WHERE id = ? FOR UPDATE', [$conversationId]);
+            $windowStart = date('Y-m-d H:i:s', time() - 86400);
+            $adminMessages = $db->table('private_messages')
+                ->select('created_at')
+                ->where('conversation_id', $conversationId)
+                ->where('sender_id', $userId)
+                ->where('created_at >=', $windowStart)
+                ->orderBy('created_at', 'ASC')
+                ->limit(3)
+                ->get()
+                ->getResultArray();
+
+            if (count($adminMessages) >= 3) {
+                $adminUnlockAt = strtotime((string) $adminMessages[0]['created_at']) + 86400;
+                $remaining = max(1, $adminUnlockAt - time());
+                $hours = intdiv($remaining, 3600);
+                $minutes = intdiv($remaining % 3600, 60);
+                $seconds = $remaining % 60;
+                $db->transRollback();
+                return redirect()->back()->with('error', sprintf(
+                    'Limite atteinte : 3 messages maximum à l’administration sur 24 h. Réouverture dans %02dh %02dm %02ds.',
+                    $hours,
+                    $minutes,
+                    $seconds
+                ));
+            }
+        }
+
         $now = date('Y-m-d H:i:s');
-        $db->transStart();
-        $db->table('private_messages')->insert([
+        if ($otherId !== 1) {
+            $db->transBegin();
+        }        $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_id' => $this->currentUserId(),
             'body' => $body !== '' ? $body : null,
