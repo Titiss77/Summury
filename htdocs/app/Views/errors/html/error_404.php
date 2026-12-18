@@ -57,7 +57,7 @@
                 <?php echo lang('Errors.sorryCannotFind'); ?>
             <?php } ?>
         </p>
-        <a class="btn" href="<?php echo base_url(); ?>"><?php echo lang('Errors.backToHome') ?? 'Retour à l’accueil'; ?></a>
+        <a class="btn" href="<?php echo base_url(); ?>">Retour à l’accueil</a>
     </main>
 </body>
 </html>
