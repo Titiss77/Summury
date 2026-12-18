@@ -248,19 +248,41 @@ class MessageController extends BaseController
         }
 
         if ($itemId > 0) {
-            $item = db_connect()->table('item i')
-                ->select('i.id, i.titre, i.titre_original, i.image, i.description, i.status, i.saison, i.total_saisons, i.episode, i.total_episodes, i.episode_global, i.total_episodes_global, i.sous_categorie, i.date_sortie, i.lien, d.nom AS division_nom')
-                ->join('division d', 'd.id = i.id_division', 'left')
-                ->where('i.id', $itemId)
-                ->where('i.id_user', $this->currentUserId())
-                ->where('i.deleted_at IS NULL', null, false)
-                ->where('i.id_division !=', 12)
-                ->get()
-                ->getRowArray();
+            $db = db_connect();
+
+            // Charger la carte sans jointure : les champs optionnels et la table division
+            // ne doivent pas empêcher le partage d'une carte appartenant bien à l'utilisateur.
+            $itemQuery = $db->table('item')
+                ->where('id', $itemId)
+                ->where('id_user', $this->currentUserId())
+                ->where('deleted_at IS NULL', null, false)
+                ->where('id_division !=', 12)
+                ->get();
+
+            if ($itemQuery === false) {
+                $error = $db->error();
+                log_message('error', '[Messaging] Échec du chargement de la carte {id} : {message}', [
+                    'id' => $itemId,
+                    'message' => $error['message'] ?? 'Erreur SQL inconnue',
+                ]);
+
+                return redirect()->back()->withInput()->with('error', 'Impossible de charger cette carte. Vérifie les journaux de l’application.');
+            }
+
+            $item = $itemQuery->getRowArray();
 
             if (!$item) {
                 return redirect()->back()->withInput()->with('error', 'Cette carte ne peut pas être partagée.');
             }
+
+            $division = $db->table('division')
+                ->select('nom')
+                ->where('id', (int) ($item['id_division'] ?? 0))
+                ->get();
+
+            $divisionName = $division !== false
+                ? (string) ($division->getRow('nom') ?? 'Collection')
+                : 'Collection';
 
             // Snapshot : la carte partagée reste consultable même si l’original est ensuite modifié.
             $snapshot = [
@@ -279,7 +301,7 @@ class MessageController extends BaseController
                 'sous_categorie' => (string) ($item['sous_categorie'] ?? ''),
                 'date_sortie' => $item['date_sortie'] ?? null,
                 'lien' => (string) ($item['lien'] ?? ''),
-                'division_nom' => (string) ($item['division_nom'] ?? 'Collection'),
+                'division_nom' => $divisionName,
                 'shared_at' => date(DATE_ATOM),
             ];
             $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
