@@ -54,7 +54,9 @@ echo $this->section('content');
                     <strong><?= esc($shared['titre'] ?? 'Œuvre partagée') ?></strong>
                     <?php if (!empty($shared['titre_original'])) : ?><small><?= esc($shared['titre_original']) ?></small><?php endif; ?>
                     <small><?= esc($shared['division_nom'] ?? 'Collection') ?> · <?= esc($shared['status'] ?? '') ?></small>
+                    <?php if (!empty($shared['sous_categorie'])) : ?><small><?= esc($shared['sous_categorie']) ?></small><?php endif; ?>
                     <?php if (!empty($shared['saison']) || !empty($shared['episode'])) : ?><small>Saison <?= esc($shared['saison'] ?? '—') ?> · Épisode <?= esc($shared['episode'] ?? '—') ?> / <?= esc($shared['total_episodes'] ?? '—') ?></small><?php endif; ?>
+                    <?php if (!empty($shared['episode_global']) || !empty($shared['total_episodes_global'])) : ?><small>Progression globale : <?= esc($shared['episode_global'] ?? '—') ?> / <?= esc($shared['total_episodes_global'] ?? '—') ?></small><?php endif; ?>
                     <?php if (!empty($shared['description'])) : ?><p><?= esc($shared['description']) ?></p><?php endif; ?>
                     <?php if (!empty($shared['date_sortie'])) : ?><small>Sortie : <?= esc($shared['date_sortie']) ?></small><?php endif; ?>
                     <?php if (!empty($shared['lien']) && preg_match('~^https?://~i', (string) $shared['lien'])) : ?><a href="<?= esc($shared['lien']) ?>" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a><?php endif; ?>
@@ -128,6 +130,8 @@ echo $this->section('content');
                 appendText(content, '', card.titre || 'Œuvre partagée');
                 if (card.titre_original) appendText(content, 'chat-share-content small', card.titre_original);
                 appendText(content, 'chat-share-content small', (card.division_nom || 'Collection') + ' · ' + (card.status || ''));
+                if (card.sous_categorie) appendText(content, 'chat-share-content small', card.sous_categorie);
+                if (card.episode_global || card.total_episodes_global) appendText(content, 'chat-share-content small', 'Progression globale : ' + (card.episode_global || '—') + ' / ' + (card.total_episodes_global || '—'));
                 if (card.description) appendText(content, 'chat-share-content p', card.description);
                 if (card.lien && /^https?:\/\//i.test(card.lien)) {
                     var link = document.createElement('a');
