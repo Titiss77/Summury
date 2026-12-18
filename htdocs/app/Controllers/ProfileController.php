@@ -474,6 +474,23 @@ class ProfileController extends BaseController
             ->groupEnd()
             ->delete();
 
+        // Supprime les conversations et leurs messages pour éviter de conserver des données privées orphelines.
+        $db = db_connect();
+        $conversationRows = $db->table('private_conversations')
+            ->select('id')
+            ->groupStart()
+                ->where('user_one_id', $userId)
+                ->orWhere('user_two_id', $userId)
+            ->groupEnd()
+            ->get()
+            ->getResultArray();
+        $conversationIds = array_map(static fn (array $row): int => (int) $row['id'], $conversationRows);
+
+        if ($conversationIds !== []) {
+            $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
+            $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
+        }
+
         $audit = new AuditLogModel();
         $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
 
