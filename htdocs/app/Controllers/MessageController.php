@@ -144,10 +144,11 @@ class MessageController extends BaseController
             ->select('pm.*, u.username AS sender_username')
             ->join('users u', 'u.id = pm.sender_id')
             ->where('pm.conversation_id', $conversationId)
-            ->orderBy('pm.id', 'ASC')
+            ->orderBy('pm.id', 'DESC')
             ->limit(300)
             ->get()
             ->getResult();
+        $messages = array_reverse($messages);
 
         $shareableItems = $db->table('item')
             ->select('id, titre, image, description, status, saison, total_saisons, episode, total_episodes, date_sortie, lien')
@@ -198,7 +199,7 @@ class MessageController extends BaseController
 
         if ($itemId > 0) {
             $item = db_connect()->table('item i')
-                ->select('i.id, i.titre, i.titre_original, i.image, i.description, i.status, i.saison, i.total_saisons, i.episode, i.total_episodes, i.date_sortie, i.lien, d.nom AS division_nom')
+                ->select('i.id, i.titre, i.titre_original, i.image, i.description, i.status, i.saison, i.total_saisons, i.episode, i.total_episodes, i.episode_global, i.total_episodes_global, i.sous_categorie, i.date_sortie, i.lien, d.nom AS division_nom')
                 ->join('division d', 'd.id = i.id_division', 'left')
                 ->where('i.id', $itemId)
                 ->where('i.id_user', $this->currentUserId())
@@ -213,6 +214,7 @@ class MessageController extends BaseController
 
             // Snapshot : la carte partagée reste consultable même si l’original est ensuite modifié.
             $snapshot = [
+                'id' => (int) ($item['id'] ?? 0),
                 'titre' => (string) ($item['titre'] ?? ''),
                 'titre_original' => (string) ($item['titre_original'] ?? ''),
                 'image' => (string) ($item['image'] ?? ''),
@@ -222,6 +224,9 @@ class MessageController extends BaseController
                 'total_saisons' => $item['total_saisons'] ?? null,
                 'episode' => $item['episode'] ?? null,
                 'total_episodes' => $item['total_episodes'] ?? null,
+                'episode_global' => $item['episode_global'] ?? null,
+                'total_episodes_global' => $item['total_episodes_global'] ?? null,
+                'sous_categorie' => (string) ($item['sous_categorie'] ?? ''),
                 'date_sortie' => $item['date_sortie'] ?? null,
                 'lien' => (string) ($item['lien'] ?? ''),
                 'division_nom' => (string) ($item['division_nom'] ?? 'Collection'),
