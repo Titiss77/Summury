@@ -149,6 +149,7 @@ jobs:
           security: loose
           log-level: verbose
     
+          
       - name: Extract deployment on server
         env:
           DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
@@ -156,25 +157,38 @@ jobs:
           DEPLOY_SHA256: ${{ steps.hash.outputs.sha256 }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
 
-          if [ -z "$DEPLOY_URL" ] || [ -z "$DEPLOY_TOKEN" ]; then
-            echo "DEPLOY_URL ou DEPLOY_TOKEN manquant."
+          echo "Testing deployment endpoint..."
+
+          RESPONSE=$(mktemp)
+          HTTP_CODE=$(curl \
+            --silent \
+            --show-error \
+            --connect-timeout 20 \
+            --max-time 180 \
+            --request POST \
+            --header "X-Deploy-Token: ${DEPLOY_TOKEN}" \
+            --header "X-Deploy-SHA256: ${DEPLOY_SHA256}" \
+            --output "$RESPONSE" \
+            --write-out "%{http_code}" \
+            "${DEPLOY_URL}") || CURL_CODE=$?
+
+          CURL_CODE=${CURL_CODE:-0}
+
+          echo "Curl exit code: ${CURL_CODE}"
+          echo "HTTP status: ${HTTP_CODE:-unknown}"
+          echo "Server response:"
+          cat "$RESPONSE"
+          rm -f "$RESPONSE"
+
+          if [ "$CURL_CODE" -ne 0 ] || [ "$HTTP_CODE" != "200" ]; then
+            echo "Deployment extraction failed."
             exit 1
           fi
 
-          curl \
-            --fail-with-body \
-            --silent \
-            --show-error \
-            --retry 3 \
-            --retry-delay 5 \
-            --connect-timeout 20 \
-            --max-time 300 \
-            -X POST \
-            -H "X-Deploy-Token: ${DEPLOY_TOKEN}" \
-            -H "X-Deploy-SHA256: ${DEPLOY_SHA256}" \
-            "${DEPLOY_URL}"
+          echo "Deployment extraction successful."
+    
 
       - name: Check website
         continue-on-error: true
