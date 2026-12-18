@@ -85,7 +85,88 @@ echo $this->section('content');
 <script>
 (function () {
     var box = document.getElementById('chat-window');
-    if (box) box.scrollTop = box.scrollHeight;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+
+    var latestId = 0;
+    box.querySelectorAll('[data-message-id]').forEach(function (node) {
+        latestId = Math.max(latestId, Number(node.getAttribute('data-message-id')) || 0);
+    });
+
+    var updatesUrl = <?= json_encode(base_url('messages/' . (int) $conversation->id . '/updates')) ?>;
+
+    function appendText(parent, className, value) {
+        var node = document.createElement('div');
+        node.className = className;
+        node.textContent = value || '';
+        parent.appendChild(node);
+        return node;
+    }
+
+    function appendMessage(message) {
+        var article = document.createElement('article');
+        article.className = 'chat-message' + (Number(message.sender_id) === <?= $currentUserId ?> ? ' mine' : '');
+        article.setAttribute('data-message-id', message.id);
+        appendText(article, 'chat-message-author', Number(message.sender_id) === <?= $currentUserId ?> ? 'Vous' : message.sender_username);
+
+        if (message.body) appendText(article, 'chat-message-body', message.body);
+
+        if (message.shared_item_snapshot) {
+            try {
+                var card = JSON.parse(message.shared_item_snapshot);
+                var wrapper = document.createElement('div');
+                wrapper.className = 'chat-share-card';
+                if (card.image && /^(https?:\/\/|\/)/i.test(card.image) && !/^\/\//.test(card.image)) {
+                    var image = document.createElement('img');
+                    image.src = card.image;
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    wrapper.appendChild(image);
+                }
+                var content = document.createElement('div');
+                content.className = 'chat-share-content';
+                appendText(content, '', card.titre || 'Œuvre partagée');
+                if (card.titre_original) appendText(content, 'chat-share-content small', card.titre_original);
+                appendText(content, 'chat-share-content small', (card.division_nom || 'Collection') + ' · ' + (card.status || ''));
+                if (card.description) appendText(content, 'chat-share-content p', card.description);
+                if (card.lien && /^https?:\/\//i.test(card.lien)) {
+                    var link = document.createElement('a');
+                    link.href = card.lien;
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.textContent = 'Ouvrir le lien';
+                    content.appendChild(link);
+                }
+                wrapper.appendChild(content);
+                article.appendChild(wrapper);
+            } catch (_) {}
+        }
+
+        var time = document.createElement('time');
+        time.className = 'chat-time';
+        time.textContent = message.created_at || '';
+        article.appendChild(time);
+        box.appendChild(article);
+        latestId = Math.max(latestId, Number(message.id) || 0);
+    }
+
+    async function refreshMessages() {
+        try {
+            var response = await fetch(updatesUrl + '?after=' + latestId, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            });
+            if (!response.ok) return;
+            var data = await response.json();
+            if (Array.isArray(data.messages) && data.messages.length) {
+                var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+                data.messages.forEach(appendMessage);
+                if (nearBottom) box.scrollTop = box.scrollHeight;
+            }
+        } catch (_) {}
+    }
+
+    window.setInterval(refreshMessages, 5000);
 })();
 </script>
 <?php echo $this->endSection(); ?>
