@@ -38,10 +38,16 @@ echo $this->section('content');
             </div>
         </div>
         <?php if (!$isOwnProfile) : ?>
-        <form class="community-profile-follow" method="post" action="<?= base_url('community/' . ($isFollowing ? 'unfollow' : 'follow') . '/' . (int) $member->id) ?>">
+        <div class="community-profile-follow" style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <form method="post" action="<?= base_url('messages/start/' . (int) $member->id) ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="secondary">Envoyer un message</button>
+        </form>
+        <form method="post" action="<?= base_url('community/' . ($isFollowing ? 'unfollow' : 'follow') . '/' . (int) $member->id) ?>">
             <?= csrf_field() ?>
             <button type="submit" class="<?= $isFollowing ? 'secondary' : '' ?>"><?= $isFollowing ? 'Ne plus suivre' : 'Suivre ce membre' ?></button>
         </form>
+        </div>
         <?php endif; ?>
     </section>
 
