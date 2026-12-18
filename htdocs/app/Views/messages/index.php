@@ -18,11 +18,18 @@ echo $this->section('content');
 .messages-row-meta{text-align:right;color:var(--text-muted);font-size:.72rem;white-space:nowrap}
 .messages-unread{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 .35rem;margin-top:.3rem;border-radius:20px;background:var(--primary);color:var(--bg-body);font-weight:850}
 .messages-empty{padding:2rem;text-align:center;color:var(--text-muted)}
+.messages-warning{padding:1rem 1.2rem;background:var(--bg-body);border-bottom:1px solid var(--border-color);color:var(--text-muted);font-size:.88rem}
 @media(max-width:600px){.messages-page{padding:.5rem .2rem 2rem}.messages-heading h1{font-size:1.45rem}.messages-row{padding:.85rem}.messages-row-meta{font-size:.65rem}}
 </style>
 <main class="messages-page">
     <div class="messages-heading"><h1>Messagerie</h1><a class="btn" href="<?= base_url('community') ?>">Trouver un membre</a></div>
     <section class="messages-panel">
+        <?php if (!empty($messagingUnavailable)) : ?>
+            <div class="messages-warning">La messagerie n’est pas encore initialisée. La migration de la base de données doit être exécutée.</div>
+        <?php endif; ?>
+        <?php if (!empty(session('error'))) : ?>
+            <div class="messages-warning"><?= esc(session('error')) ?></div>
+        <?php endif; ?>
         <?php if (!empty($conversations)) : ?>
             <?php foreach ($conversations as $conversation) : ?>
             <a class="messages-row" href="<?= base_url('messages/' . (int) $conversation->id) ?>">
@@ -36,7 +43,8 @@ echo $this->section('content');
                     <span class="messages-row-preview"><?= esc($conversation->preview !== '' ? $conversation->preview : 'Aucun message') ?></span>
                 </span>
                 <span class="messages-row-meta">
-                    <?= !empty($conversation->last_message_at) ? esc(date('d/m/Y H:i', strtotime($conversation->last_message_at))) : 'Nouvelle' ?>
+                    <?php $activityAt = $conversation->last_message_at ?: ($conversation->conversation_updated_at ?? null); ?>
+                    <?= !empty($activityAt) ? esc(date('d/m/Y H:i', strtotime($activityAt))) : 'Nouvelle' ?>
                     <?php if ((int) $conversation->unread_count > 0) : ?><span class="messages-unread"><?= (int) $conversation->unread_count ?></span><?php endif; ?>
                 </span>
             </a>
