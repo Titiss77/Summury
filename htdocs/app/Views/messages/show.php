@@ -120,7 +120,7 @@ echo $this->section('content');
             </div>
             <button type="submit" <?= !empty($adminLimit['unlockAt']) ? 'disabled' : '' ?>>Envoyer</button>
         </div>
-        <p class="chat-security-note">Seuls les deux membres de cette conversation peuvent consulter les messages. Les cartes partagées sont envoyées sous forme d’instantané et ne modifient pas votre collection.</p>
+        <p class="chat-security-note">Les messages et cartes partagées sont chiffrés en AES-256-GCM dans la base de données. Seuls les deux membres peuvent consulter la conversation depuis l’application. Les cartes sont envoyées sous forme d’instantané et ne modifient pas votre collection.</p>
     </form>
 </main>
 <script>
