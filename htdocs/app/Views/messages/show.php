@@ -58,7 +58,7 @@ echo $this->section('content');
                     <?php if (!empty($shared['titre_original'])) : ?><small><?= esc($shared['titre_original']) ?></small><?php endif; ?>
                     <small><?= esc($shared['division_nom'] ?? 'Collection') ?> · <?= esc($shared['status'] ?? '') ?></small>
                     <?php if (!empty($shared['sous_categorie'])) : ?><small><?= esc($shared['sous_categorie']) ?></small><?php endif; ?>
-                    <?php if (!empty($shared['saison']) || !empty($shared['episode'])) : ?><small>Saison <?= esc($shared['saison'] ?? '—') ?> · Épisode <?= esc($shared['episode'] ?? '—') ?> / <?= esc($shared['total_episodes'] ?? '—') ?></small><?php endif; ?>
+                    <?php if (!empty($shared['saison']) || !empty($shared['episode'])) : ?><small>Saison <?= esc($shared['saison'] ?? '—') ?> / <?= esc($shared['total_saisons'] ?? '—') ?> · Épisode <?= esc($shared['episode'] ?? '—') ?> / <?= esc($shared['total_episodes'] ?? '—') ?></small><?php endif; ?>
                     <?php if (!empty($shared['episode_global']) || !empty($shared['total_episodes_global'])) : ?><small>Progression globale : <?= esc($shared['episode_global'] ?? '—') ?> / <?= esc($shared['total_episodes_global'] ?? '—') ?></small><?php endif; ?>
                     <?php if (!empty($shared['description'])) : ?><p><?= esc($shared['description']) ?></p><?php endif; ?>
                     <?php if (!empty($shared['date_sortie'])) : ?><small>Sortie : <?= esc($shared['date_sortie']) ?></small><?php endif; ?>
@@ -135,7 +135,7 @@ echo $this->section('content');
                 appendText(content, 'chat-share-content small', (card.division_nom || 'Collection') + ' · ' + (card.status || ''));
                 if (card.sous_categorie) appendText(content, 'chat-share-content small', card.sous_categorie);
                 if (card.saison || card.episode) {
-                    appendText(content, 'chat-share-content small', 'Saison ' + (card.saison || '—') + ' · Épisode ' + (card.episode || '—') + ' / ' + (card.total_episodes || '—'));
+                    appendText(content, 'chat-share-content small', 'Saison ' + (card.saison || '—') + ' / ' + (card.total_saisons || '—') + ' · Épisode ' + (card.episode || '—') + ' / ' + (card.total_episodes || '—'));
                 }
                 if (card.episode_global || card.total_episodes_global) {
                     appendText(content, 'chat-share-content small', 'Progression globale : ' + (card.episode_global || '—') + ' / ' + (card.total_episodes_global || '—'));
@@ -157,7 +157,11 @@ echo $this->section('content');
 
         var time = document.createElement('time');
         time.className = 'chat-time';
-        time.textContent = message.created_at || '';
+        var createdAt = String(message.created_at || '').replace(' ', 'T');
+        var parsedDate = new Date(createdAt);
+        time.textContent = Number.isNaN(parsedDate.getTime())
+            ? (message.created_at || '')
+            : parsedDate.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
         article.appendChild(time);
         box.appendChild(article);
         latestId = Math.max(latestId, Number(message.id) || 0);
