@@ -210,6 +210,20 @@
                 $navPendingTotal = 0;
                 $navToAdminCount = 0;
                 $navDeadLinksCount = 0;
+                $navUnreadMessagesCount = 0;
+
+                $navDb = db_connect();
+                if ($navDb->tableExists('private_conversations') && $navDb->tableExists('private_messages')) {
+                    $navUnreadMessagesCount = $navDb->table('private_messages pm')
+                        ->join('private_conversations pc', 'pc.id = pm.conversation_id')
+                        ->where('pm.sender_id !=', (int) $navUser->id)
+                        ->where('pm.read_at IS NULL', null, false)
+                        ->groupStart()
+                            ->where('pc.user_one_id', (int) $navUser->id)
+                            ->orWhere('pc.user_two_id', (int) $navUser->id)
+                        ->groupEnd()
+                        ->countAllResults();
+                }
 
                 if ($navIsAdmin) {
                     $navDb = db_connect();
@@ -260,6 +274,9 @@
                         <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
+                    <?php if ($navUnreadMessagesCount > 0) { ?>
+                    <span class="header-alert-badge" style="background:#dc3545;color:#fff" title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
+                    <?php } ?>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
                     <span class="header-alert-badge"
                         title="<?php echo $navAlertCount; ?> élément(s) en attente"><?php echo $navAlertCount; ?></span>
@@ -292,6 +309,9 @@
                                 <path d="M2 2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2v3l4-3h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 4h10v1H3V6zm0 3h7v1H3V9z"/>
                             </svg>
                             <span>Messagerie</span>
+                            <?php if ($navUnreadMessagesCount > 0) { ?>
+                            <span class="header-alert-badge" style="margin-left:auto;background:#dc3545;color:#fff"><?php echo $navUnreadMessagesCount; ?></span>
+                            <?php } ?>
                         </a>
                         <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
