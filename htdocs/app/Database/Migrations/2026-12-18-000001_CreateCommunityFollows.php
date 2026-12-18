@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Database\Migrations;
+
+use CodeIgniter\Database\Migration;
+
+class CreateCommunityFollows extends Migration
+{
+    public function up(): void
+    {
+        $this->forge->addField([
+            'id' => [
+                'type' => 'INT',
+                'constraint' => 10,
+                'unsigned' => true,
+                'auto_increment' => true,
+            ],
+            'follower_id' => [
+                'type' => 'INT',
+                'constraint' => 10,
+                'unsigned' => true,
+            ],
+            'followed_id' => [
+                'type' => 'INT',
+                'constraint' => 10,
+                'unsigned' => true,
+            ],
+            'created_at' => [
+                'type' => 'DATETIME',
+                'null' => false,
+            ],
+        ]);
+        $this->forge->addKey('id', true);
+        $this->forge->addUniqueKey(['follower_id', 'followed_id'], 'uq_community_follow');
+        $this->forge->addKey('follower_id', false, false, 'idx_community_follower');
+        $this->forge->addKey('followed_id', false, false, 'idx_community_followed');
+        $this->forge->createTable('community_follows', true);
+    }
+
+    public function down(): void
+    {
+        $this->forge->dropTable('community_follows', true);
+    }
+}
