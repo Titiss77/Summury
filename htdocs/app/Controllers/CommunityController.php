@@ -75,8 +75,9 @@ class CommunityController extends BaseController
         ]);
     }
 
-    public function profile(int $userId)
+    public function profile(string $userId)
     {
+        $userId = (int) $userId;
         $currentUserId = (int) auth()->id();
         $db = db_connect();
 
@@ -120,8 +121,9 @@ class CommunityController extends BaseController
         ]);
     }
 
-    public function follow(int $userId)
+    public function follow(string $userId)
     {
+        $userId = (int) $userId;
         $currentUserId = (int) auth()->id();
         if ($currentUserId === $userId) {
             return redirect()->back()->with('error', 'Vous ne pouvez pas vous suivre vous-même.');
@@ -153,8 +155,10 @@ class CommunityController extends BaseController
         return redirect()->back()->with('message', 'Vous suivez maintenant ce membre.');
     }
 
-    public function unfollow(int $userId)
+    public function unfollow(string $userId)
     {
+        $userId = (int) $userId;
+
         db_connect()->table('community_follows')
             ->where('follower_id', (int) auth()->id())
             ->where('followed_id', $userId)
