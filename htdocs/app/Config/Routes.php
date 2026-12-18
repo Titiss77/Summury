@@ -45,6 +45,11 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->get('community/u/(:num)', 'CommunityController::profile/$1');
     $routes->post('community/follow/(:num)', 'CommunityController::follow/$1');
     $routes->post('community/unfollow/(:num)', 'CommunityController::unfollow/$1');
+    $routes->get('messages', 'MessageController::index');
+    $routes->get('messages/(:num)', 'MessageController::show/$1');
+    $routes->post('messages/start/(:num)', 'MessageController::start/$1');
+    $routes->post('messages/(:num)/send', 'MessageController::send/$1');
+    $routes->get('messages/(:num)/updates', 'MessageController::updates/$1');
 
     $routes->get('p', 'ProfileController::index');
     $routes->post('p/avatar', 'ProfileController::updateAvatar');
