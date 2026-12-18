@@ -1,6 +1,12 @@
 <?php
 
-declare(strict_types=1);
+file_put_contents(
+    __DIR__ . '/deploy-debug.log',
+    date('Y-m-d H:i:s') . ' | METHOD=' . ($_SERVER['REQUEST_METHOD'] ?? 'UNKNOWN')
+    . ' | SIZE=' . ($_SERVER['CONTENT_LENGTH'] ?? 'UNKNOWN')
+    . PHP_EOL,
+    FILE_APPEND
+);
 
 header('Content-Type: application/json; charset=utf-8');
 
