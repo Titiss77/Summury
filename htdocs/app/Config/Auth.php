@@ -30,20 +30,6 @@ use CodeIgniter\Shield\Models\UserModel;
 class Auth extends ShieldAuth
 {
     /**
-     * Force une destination stable après connexion.
-     *
-     * Shield peut mémoriser l'URL demandée avant l'authentification
-     * (beforeLoginUrl). Un ancien appel AJAX de la messagerie peut donc
-     * rester en mémoire et devenir la destination après connexion.
-     */
-    public function loginRedirect(): string
-    {
-        session()->removeTempdata('beforeLoginUrl');
-
-        return $this->getUrl(setting('Auth.redirects')['login']);
-    }
-
-    /**
      * ////////////////////////////////////////////////////////////////////
      * AUTHENTICATION.
      * ////////////////////////////////////////////////////////////////////
@@ -452,13 +438,14 @@ class Auth extends ShieldAuth
     /**
      * Returns the URL that a user should be redirected
      * to after a successful login.
+     *
+     * Ignore stale URLs saved by AJAX requests before authentication.
      */
     public function loginRedirect(): string
     {
-        $session = session();
-        $url = $session->getTempdata('beforeLoginUrl') ?? setting('Auth.redirects')['login'];
+        session()->removeTempdata('beforeLoginUrl');
 
-        return $this->getUrl($url);
+        return $this->getUrl(setting('Auth.redirects')['login']);
     }
 
     /**
