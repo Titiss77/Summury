@@ -549,6 +549,17 @@ class MessageController extends BaseController
 
     public function updates(string $conversationId): ResponseInterface
     {
+        // Le polling est appelé toutes les 5 secondes. S'il reste ouvert après
+        // expiration de session, il ne doit jamais alimenter la redirection Shield
+        // destinée aux pages consultées manuellement avant authentification.
+        if (! auth()->loggedIn()) {
+            session()->remove('redirect_url');
+
+            return $this->response->setStatusCode(401)->setJSON([
+                'error' => 'Session expirée. Veuillez vous reconnecter.',
+            ]);
+        }
+
         $conversationId = (int) $conversationId;
 
         if (!$this->messagingTablesAvailable()) {
