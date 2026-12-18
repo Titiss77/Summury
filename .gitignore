@@ -1,40 +1,37 @@
-# Fichiers système
+# Configuration locale
+.env
+.env.*
+!.env.example
+
+# Dépendances Composer
+/vendor/
+
+# Runtime CodeIgniter
+writable/cache/*
+!writable/cache/.gitkeep
+
+writable/logs/*
+!writable/logs/.gitkeep
+
+writable/session/*
+!writable/session/.gitkeep
+
+writable/debugbar/*
+!writable/debugbar/.gitkeep
+
+writable/uploads/*
+!writable/uploads/.gitkeep
+!writable/uploads/index.html
+
+# Outils
+.php-cs-fixer.cache
+.phpunit.cache
 .DS_Store
 Thumbs.db
-*.log
 
-# Configuration et données de production
-/htdocs/.env
-/htdocs/.env.*
-!/htdocs/.env.example
-
-# Données runtime CodeIgniter
-/htdocs/writable/cache/*
-!/htdocs/writable/cache/.gitkeep
-
-/htdocs/writable/logs/*
-!/htdocs/writable/logs/.gitkeep
-
-/htdocs/writable/session/*
-!/htdocs/writable/session/.gitkeep
-
-/htdocs/writable/debugbar/*
-!/htdocs/writable/debugbar/.gitkeep
-
-/htdocs/writable/uploads/*
-!/htdocs/writable/uploads/.gitkeep
-!/htdocs/writable/uploads/index.html
-
-# Dépendances Composer : reconstruites par GitHub Actions
-/htdocs/vendor/
-
-# Fichiers temporaires et sauvegardes
+# Archives et sauvegardes
 *.zip
-*.sql
-*.sql.gz
 *.tar
 *.tar.gz
-
-# Outils locaux
-/htdocs/.php-cs-fixer.cache
-/htdocs/.phpunit.cache
+*.sql
+*.sql.gz
