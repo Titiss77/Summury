@@ -286,6 +286,16 @@
 
                     <div class="profile-dropdown-divider"></div>
 
+                    <div class="profile-dropdown-group">
+                        <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 14s-1 0-1-1 1-4 7-4 7 3 7 4-1 1-1 1z"/>
+                            </svg>
+                            <span>Communauté</span>
+                        </a>
+                    </div>
+                    <div class="profile-dropdown-divider"></div>
+
                     <!-- Section Compte & Paramètres -->
                     <div class="profile-dropdown-group">
                         <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-item" role="menuitem">
