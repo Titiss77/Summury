@@ -100,10 +100,30 @@ $total = (int) ($stats['total_items'] ?? 0);
         <?php if (!empty($dashboardItems)) : ?>
         <div class="dashboard-items">
             <?php foreach ($dashboardItems as $item) :
-                $currentEpisode = (int) ($item->episode_global ?? $item->episode ?? 0);
-                $totalEpisodes = (int) ($item->total_episodes_global ?? $item->total_episodes ?? 0);
-                $progress = $totalEpisodes > 0 ? min(100, max(0, (($currentEpisode - 1) / $totalEpisodes) * 100)) : null;
-                $episodeLabel = $currentEpisode > 0 ? 'Épisode ' . $currentEpisode : 'Progression non renseignée';
+                $divisionName = mb_strtolower((string) ($item->division_nom ?? ''));
+                $isManga = str_contains($divisionName, 'manga');
+                // Les mangas utilisent le compteur de chapitres local : episode_global concerne les séries synchronisées.
+                $currentProgress = max(0, (int) ($item->episode ?? 0));
+                $totalProgress = max(0, (int) ($item->total_episodes ?? 0));
+                $progress = $totalProgress > 0
+                    ? min(100, max(0, ((($currentProgress - 1) / $totalProgress) * 100)))
+                    : null;
+                if ('Terminé' === (string) $item->status) {
+                    $progress = 100;
+                }
+                if ($isManga) {
+                    $progressLabel = $currentProgress > 0
+                        ? 'Chapitre ' . $currentProgress . ($totalProgress > 0 ? ' / ' . $totalProgress : '')
+                        : 'Progression non renseignée';
+                } else {
+                    $season = trim((string) ($item->saison ?? ''));
+                    $seasonLabel = $season !== ''
+                        ? 'S' . (ctype_digit($season) ? str_pad($season, 2, '0', STR_PAD_LEFT) : $season)
+                        : 'S--';
+                    $progressLabel = $currentProgress > 0
+                        ? $seasonLabel . ' · EP ' . $currentProgress . ($totalProgress > 0 ? ' / ' . $totalProgress : '')
+                        : ($seasonLabel . ' · Progression non renseignée');
+                }
             ?>
             <article class="dashboard-item">
                 <?php if (!empty($item->image)) : ?>
@@ -115,8 +135,7 @@ $total = (int) ($stats['total_items'] ?? 0);
                     <span class="dashboard-item-category"><?= esc($item->division_nom ?? 'Collection') ?></span>
                     <h4 class="dashboard-item-title"><?= esc($item->titre) ?></h4>
                     <p class="dashboard-item-meta">
-                        <?= esc($episodeLabel) ?>
-                        <?php if ($totalEpisodes > 0) : ?> / <?= number_format($totalEpisodes, 0, ',', ' ') ?><?php endif; ?>
+                        <?= esc($progressLabel) ?>
                     </p>
                     <?php if ($progress !== null) : ?>
                     <div class="dashboard-item-progress" role="progressbar" aria-label="Progression de <?= esc($item->titre) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= (int) round($progress) ?>">
