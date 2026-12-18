@@ -280,9 +280,8 @@ class MessageController extends BaseController
                 ->where('id', (int) ($item['id_division'] ?? 0))
                 ->get();
 
-            $divisionName = $division !== false
-                ? (string) ($division->getRow('nom') ?? 'Collection')
-                : 'Collection';
+            $divisionRow = $division !== false ? $division->getRow() : null;
+            $divisionName = (string) ($divisionRow->nom ?? 'Collection');
 
             // Snapshot : la carte partagée reste consultable même si l’original est ensuite modifié.
             $snapshot = [
