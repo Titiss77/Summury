@@ -8,6 +8,14 @@ class AddItemTransferManagement extends Migration
 {
     public function up() : void
     {
+        // Répare la clé primaire de l'historique des migrations si elle a été créée sans AUTO_INCREMENT.
+        // CodeIgniter insère une nouvelle ligne sans fournir la valeur de "id".
+        if ($this->db->tableExists('migrations') && $this->db->fieldExists('id', 'migrations')) {
+            $this->db->query(
+                'ALTER TABLE `migrations` MODIFY `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT'
+            );
+        }
+
         if (!$this->db->fieldExists('transfer_original_owner_id', 'item')) {
             $this->forge->addColumn('item', [
                 'transfer_original_owner_id' => [
