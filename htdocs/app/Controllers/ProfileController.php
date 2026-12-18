@@ -475,8 +475,10 @@ class ProfileController extends BaseController
             ->delete();
 
         // Supprime les conversations et leurs messages pour éviter de conserver des données privées orphelines.
+        // Les tables peuvent être absentes si la migration de messagerie n'a pas encore été exécutée.
         $db = db_connect();
-        $conversationRows = $db->table('private_conversations')
+        if ($db->tableExists('private_conversations') && $db->tableExists('private_messages')) {
+            $conversationRows = $db->table('private_conversations')
             ->select('id')
             ->groupStart()
                 ->where('user_one_id', $userId)
@@ -488,7 +490,8 @@ class ProfileController extends BaseController
 
         if ($conversationIds !== []) {
             $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
-            $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
+                $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
+            }
         }
 
         $audit = new AuditLogModel();
