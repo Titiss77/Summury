@@ -58,7 +58,7 @@
                                     class="btn-action btn-edit">Modifier</a>
                                 <?php if ($user->isBanned()) { ?>
                                 <form action="<?php echo base_url('a/u/' . $user->id . '/b'); ?>" method="post"
-                                    style="display: inline; margin: 0;">
+                                    class="php-css-cucers">
                                     <?php echo csrf_field(); ?>
                                     <button type="submit" class="btn-action btn-unban php-css-1a9swb9"
                                        
@@ -66,7 +66,7 @@
                                 </form>
                                 <?php } else { ?>
                                 <form action="<?php echo base_url('a/u/' . $user->id . '/x'); ?>" method="post"
-                                    style="display: inline; margin: 0;">
+                                    class="php-css-cucers">
                                     <?php echo csrf_field(); ?>
                                     <button type="submit" class="btn-action btn-ban php-css-1a9swb9"
                                        
