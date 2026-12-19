@@ -845,6 +845,7 @@ class ItemController extends BaseController
         if ($item && ((int) $item->id_user === (int) auth()->id() || $isSuperAdmin)) {
             $titre = $item->titre;
             $this->model->delete($id, true);
+            (new ItemRevisionModel())->where('original_item_id', $id)->delete();
             (new CronLogModel())->where('item_id', $id)->delete();
             (new AuditLogModel())->logAction('Suppression Définitive', "La carte ID {$id} ('{$titre}') a été détruite définitivement.");
 
@@ -883,6 +884,7 @@ class ItemController extends BaseController
         if (!empty($itemsToDelete)) {
             $itemIds = array_map(static fn (Item $item): int => (int) $item->id, $itemsToDelete);
             (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
+            (new ItemRevisionModel())->whereIn('original_item_id', $itemIds)->delete();
             $this->model->builder()->whereIn('id', $itemIds)->delete();
 
             (new AuditLogModel())->logAction('Vidage Corbeille', 'La corbeille a été vidée définitivement (' . count($itemIds) . ' cartes détruites).');
