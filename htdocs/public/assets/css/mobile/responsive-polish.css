@@ -596,3 +596,111 @@
         transition-duration: .01ms !important;
     }
 }
+
+
+/* Le bouton de profil utilise aussi la classe historique .welcome-text,
+   masquée sur téléphone. On réactive uniquement le contrôle du profil. */
+@media (max-width: 820px) {
+    .user-nav {
+        display: flex !important;
+        align-items: center;
+        flex: 0 0 auto;
+        min-width: max-content;
+        overflow: visible;
+    }
+
+    .header-profile-btn {
+        display: inline-flex !important;
+        align-items: center;
+        min-width: 42px;
+        min-height: 42px;
+    }
+
+    .profile-dropdown {
+        position: relative;
+        z-index: 1200;
+    }
+
+    .profile-dropdown-menu {
+        position: fixed;
+        top: max(58px, env(safe-area-inset-top));
+        right: 12px;
+        left: auto;
+        bottom: auto;
+        width: min(360px, calc(100vw - 24px));
+        max-width: none;
+        max-height: calc(100dvh - 76px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        z-index: 1201;
+    }
+}
+
+@media (max-width: 576px) {
+    .profile-dropdown-menu {
+        right: 8px;
+        left: 8px;
+        width: auto;
+        max-height: calc(100dvh - 72px);
+    }
+}
+
+/* Assistant de création des modèles d’URL */
+.url-template-helper {
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-body);
+}
+
+.url-template-helper > summary {
+    color: var(--primary);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.url-template-helper-content {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.url-template-helper-content p,
+.url-template-helper-content small {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.url-template-token-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.url-template-token-actions .btn {
+    min-height: 36px;
+}
+
+.url-template-preview {
+    display: grid;
+    grid-template-columns: auto minmax(70px, 100px) auto minmax(70px, 100px);
+    align-items: center;
+    gap: 8px;
+}
+
+.url-template-preview label {
+    color: var(--text-muted);
+    font-size: .85rem;
+}
+
+.url-template-preview-result {
+    overflow-wrap: anywhere;
+    padding: 9px 10px;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    font-family: monospace;
+    font-size: .82rem;
+}
