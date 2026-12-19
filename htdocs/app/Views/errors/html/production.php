@@ -9,13 +9,11 @@
 
     <?php
     $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $styleCssVersion = file_exists(FCPATH . 'assets/css/laptop/style.css') ? filemtime(FCPATH . 'assets/css/laptop/style.css') : '1';
-    $mobileCssVersion = file_exists(FCPATH . 'assets/css/mobile/style.css') ? filemtime(FCPATH . 'assets/css/mobile/style.css') : '1';
+    $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
     $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/php-views.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1';
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/mobile/style.css?v=' . $mobileCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
 
     <script>
