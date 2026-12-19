@@ -6,9 +6,9 @@
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
-<div class="container fade-in" style="max-width: 1120px; margin: 0 auto;">
-    <h2 class="header-title" style="margin-bottom: 0.5rem;">Gestion des Avatars</h2>
-    <p style="color: var(--text-muted); margin-top: 0; margin-bottom: 2rem;">
+<div class="container fade-in php-css-1oldvzr">
+    <h2 class="header-title php-css-15dw8th">Gestion des Avatars</h2>
+    <p class="php-css-9vn10s">
         Recherchez une œuvre, comparez les packs proposés par chaque source et importez le lot complet en un clic.
     </p>
 
@@ -20,25 +20,25 @@
     <?php } ?>
 
     <!-- FORMULAIRE DE RECHERCHE -->
-    <div class="card shadow-card" style="margin-bottom: 2rem;">
+    <div class="card shadow-card php-css-mj9jwi">
         <div class="card-body">
-            <h3 style="margin-top: 0; margin-bottom: 1rem;">Rechercher un pack de personnages</h3>
+            <h3 class="php-css-y1pdpc">Rechercher un pack de personnages</h3>
             <form action="<?php echo base_url('a/av/search'); ?>" method="POST"
                 style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
                 <?php echo csrf_field(); ?>
-                <div style="flex: 2; min-width: 240px;">
+                <div class="php-css-15dpll7">
                     <label for="query" class="form-label">Nom de l'œuvre (animé, série, cartoon)</label>
                     <input type="text" id="query" name="query" class="form-control"
                         placeholder="ex: One Piece, South Park, Frieren..." value="<?php echo esc($query ?? ''); ?>"
                         required>
                 </div>
-                <div style="width: 130px;">
+                <div class="php-css-1ji15bw">
                     <label for="limit" class="form-label">Limite (1-20)</label>
                     <input type="number" id="limit" name="limit" class="form-control" min="1" max="20"
                         value="<?php echo esc((string) ($limit ?? 7)); ?>" required>
                 </div>
                 <div>
-                    <button type="submit" class="btn btn-primary" style="height: 48px;">Rechercher</button>
+                    <button type="submit" class="btn btn-primary php-css-1o8co4l">Rechercher</button>
                 </div>
             </form>
         </div>
@@ -46,11 +46,11 @@
 
     <!-- RÉSULTATS DE LA RECHERCHE PAR SOURCE -->
     <?php if (is_array($searchResults)) { ?>
-    <div style="margin-bottom: 2.5rem;">
-        <h3 style="margin-bottom: 1rem;">Résultats pour « <?php echo esc($query); ?> » (limite :
+    <div class="php-css-11kxckb">
+        <h3 class="php-css-72wa23">Résultats pour « <?php echo esc($query); ?> » (limite :
             <?php echo esc((string) $limit); ?>)</h3>
 
-        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <div class="php-css-1fg3eso">
             <?php foreach ($searchResults as $pack) {
                 $count = count($pack['items']);
                 $urls  = array_column($pack['items'], 'url');
@@ -58,16 +58,16 @@
             <div class="card shadow-card">
                 <div class="card-body">
                     <div
-                        style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 1rem;">
+                        class="php-css-1ncf04g">
                         <div>
-                            <strong style="font-size: 1.1rem; color: var(--text-main);">
+                            <strong class="php-css-13u1jee">
                                 <?php echo esc($pack['source']); ?>
                             </strong>
-                            <span class="badge badge-episode" style="margin-left: 8px;">
+                            <span class="badge badge-episode php-css-1s5kf3g">
                                 <?php echo $count; ?> personnage(s)
                             </span>
                             <?php if ($count > 0) { ?>
-                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">
+                            <div class="php-css-1gbefx4">
                                 Catégorie détectée : <strong><?php echo esc($pack['categorie']); ?></strong>
                             </div>
                             <?php } ?>
@@ -92,21 +92,21 @@
                     </div>
 
                     <?php if ($count > 0) { ?>
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <div class="php-css-1htza64">
                         <?php foreach ($pack['items'] as $char) { ?>
-                        <div style="width: 72px; text-align: center;" title="<?php echo esc($char['name'], 'attr'); ?>">
+                        <div class="php-css-y3czag" title="<?php echo esc($char['name'], 'attr'); ?>">
                             <img src="<?php echo esc($char['url'], 'attr'); ?>"
                                 alt="<?php echo esc($char['name'], 'attr'); ?>" loading="lazy" decoding="async"
                                 style="width: 68px; height: 68px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: block; margin: 0 auto;">
                             <small
-                                style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                class="php-css-1fbctgd">
                                 <?php echo esc($char['name']); ?>
                             </small>
                         </div>
                         <?php } ?>
                     </div>
                     <?php } else { ?>
-                    <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">
+                    <p class="php-css-19c10q6">
                         <?php echo esc($pack['error'] ?? 'Aucun portrait de personnage trouvé sur cette source.'); ?>
                     </p>
                     <?php } ?>
@@ -118,7 +118,7 @@
     <?php } ?>
 
     <!-- CATÉGORIES EXISTANTES EN BASE -->
-    <h3 style="margin-bottom: 1rem;">Catégories existantes (<?php echo count($categories); ?>)</h3>
+    <h3 class="php-css-72wa23">Catégories existantes (<?php echo count($categories); ?>)</h3>
 
     <?php if (empty($categories)) { ?>
     <div class="empty-state">
@@ -140,7 +140,7 @@
                 <tr>
                     <td><strong><?php echo esc($cat['name']); ?></strong></td>
                     <td>
-                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <div class="php-css-5x93x9">
                             <?php foreach ($cat['previews'] as $av) { ?>
                             <img src="<?php echo esc($av['url'], 'attr'); ?>" alt="" width="36" height="36"
                                 loading="lazy" decoding="async"
@@ -156,7 +156,7 @@
                             onsubmit="return confirm('Supprimer la catégorie « <?php echo esc($cat['name'], 'js'); ?> » et ses <?php echo (int) $cat['count']; ?> image(s) ?');">
                             <?php echo csrf_field(); ?>
                             <input type="hidden" name="categorie" value="<?php echo esc($cat['name'], 'attr'); ?>">
-                            <button type="submit" class="btn-action btn-ban" style="border: none; cursor: pointer;">
+                            <button type="submit" class="btn-action btn-ban php-css-nq67q">
                                 Supprimer la catégorie
                             </button>
                         </form>
