@@ -273,8 +273,8 @@
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
-                    <span class="header-alert-badge"
-                        style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"
+                    <span class="header-alert-badge php-css-1iznyu5"
+                       
                         title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
                     <?php } ?>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
@@ -312,8 +312,8 @@
                             </svg>
                             <span>Messagerie</span>
                             <?php if ($navUnreadMessagesCount > 0) { ?>
-                            <span class="header-alert-badge"
-                                style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"><?php echo $navUnreadMessagesCount; ?></span>
+                            <span class="header-alert-badge php-css-17er5t1"
+                               ><?php echo $navUnreadMessagesCount; ?></span>
                             <?php } ?>
                         </a>
                         <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
@@ -578,24 +578,24 @@
         <?php echo $this->renderSection('content'); ?>
     </main>
 
-    <footer class="main-footer"
-        style="margin-top: 4rem; padding: 3rem 0 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color);">
-        <div class="container"
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
+    <footer class="main-footer php-css-1kxcrv9"
+       >
+        <div class="container php-css-k5cc7w"
+           >
             <div>
                 <h3
-                    style="color: var(--text-main); font-size: 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;">
+                    class="php-css-1axu8az">
                     <img src="<?php echo base_url('favicon.ico?v=2'); ?>" alt="Logo" class="logo-footer">
                     <?php echo env('SITENAME'); ?>
                 </h3>
-                <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;">
+                <p class="php-css-u8x9cz">
                     Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres
                     préférées.
                 </p>
             </div>
             <div>
-                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Navigation</h4>
-                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
+                <h4 class="php-css-1l32vf1">Navigation</h4>
+                <ul class="php-css-1vyy47e"
                     class="footer-links">
                     <li><a href="<?php echo base_url('/'); ?>">Accueil</a></li>
                     <?php if (auth()->loggedIn()) { ?>
@@ -610,8 +610,8 @@
                 </ul>
             </div>
             <div>
-                <h4 style="color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;">Informations</h4>
-                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;"
+                <h4 class="php-css-1l32vf1">Informations</h4>
+                <ul class="php-css-1vyy47e"
                     class="footer-links">
                     <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
                     <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
@@ -620,8 +620,8 @@
                 </ul>
             </div>
         </div>
-        <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border-color);">
-            <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0;">
+        <div class="php-css-2sypah">
+            <p class="php-css-3y59hu">
                 &copy; <?php echo date('Y'); ?> <?php echo env('SITENAME'); ?>. Tous droits réservés.
             </p>
         </div>
@@ -629,14 +629,14 @@
 
     <!-- Bannière de consentement pour les cookies essentiels -->
     <div id="site-consent-box"
-        style="display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid var(--border-color); padding: 15px 25px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 9999; flex-direction: row; align-items: center; gap: 20px; width: 90%; max-width: 600px;">
-        <p style="margin: 0; font-size: 0.9rem; color: var(--text-main);">
+        class="php-css-4sl1p5">
+        <p class="php-css-f9erj8">
             Nous utilisons des cookies techniques strictement nécessaires au fonctionnement du site. En continuant, vous
             acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" style="color: var(--primary);">En
                 savoir plus</a>.
         </p>
-        <button id="btn-understand-consent" class="btn btn-primary"
-            style="padding: 8px 16px; white-space: nowrap;">Compris</button>
+        <button id="btn-understand-consent" class="btn btn-primary php-css-1pllprs"
+           >Compris</button>
     </div>
 
     <!-- Script du menu déroulant de profil -->
