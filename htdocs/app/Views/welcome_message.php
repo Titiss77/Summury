@@ -9,8 +9,12 @@
     <link rel="shortcut icon" type="image/png" href="/favicon.ico">
 
     <!-- STYLES -->
-    <?php $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/welcome-message.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1'; ?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
+    <?php
+    $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
+    $welcomeCssVersion = file_exists(FCPATH . 'assets/css/global/welcome-message.css') ? filemtime(FCPATH . 'assets/css/global/welcome-message.css') : '1';
+    ?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/welcome-message.css?v=' . $welcomeCssVersion); ?>">
 
     
 </head>
