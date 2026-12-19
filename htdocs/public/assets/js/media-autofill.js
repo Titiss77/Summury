@@ -46,6 +46,87 @@
         }
     }
 
+    let seasonDataPromise = null;
+    let seasonDataRequestTitle = '';
+
+    // En mode édition, les données de saisons ne sont pas présentes en mémoire
+    // (elles ne sont normalement chargées qu'après sélection d'une suggestion).
+    // On les récupère donc discrètement à partir du titre existant.
+    async function loadSeasonData() {
+        const titleInput = document.getElementById('titre');
+        const seasonInput = document.getElementById('saison');
+        if (!titleInput || !seasonInput) return;
+
+        const title = titleInput.value.trim();
+        if (!title || !seasonInput.value.trim()) return;
+
+        if (window.currentSeasonsData && Object.keys(window.currentSeasonsData).length) {
+            updateSeasonEpisodeTotal();
+            return;
+        }
+
+        if (seasonDataPromise && seasonDataRequestTitle === title) {
+            await seasonDataPromise;
+            return;
+        }
+
+        const mediaType = detectType();
+        if (!['serie', 'anime'].includes(mediaType)) return;
+
+        seasonDataRequestTitle = title;
+        seasonDataPromise = (async () => {
+            try {
+                const baseUrl = window.siteConfig.baseUrl.endsWith('/')
+                    ? window.siteConfig.baseUrl
+                    : window.siteConfig.baseUrl + '/';
+                const url = `${baseUrl}f?q=${encodeURIComponent(title)}&type=${encodeURIComponent(mediaType)}`;
+                const response = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const data = await response.json();
+                // Ne pas appliquer une réponse devenue obsolète si le titre a changé.
+                if (titleInput.value.trim() !== title) return;
+
+                const candidates = (Array.isArray(data.unified) ? data.unified : [])
+                    .filter(result => result.seasons_data && typeof result.seasons_data === 'object'
+                        && Object.keys(result.seasons_data).length > 0)
+                    .sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
+
+                const normalizeTitle = value => String(value || '')
+                    .normalize('NFD')
+                    .replace(/[\\u0300-\\u036f]/g, '')
+                    .toLocaleLowerCase()
+                    .replace(/[^a-z0-9]+/g, ' ')
+                    .trim();
+
+                const exactMatch = candidates.find(result =>
+                    normalizeTitle(result.titre) === normalizeTitle(title)
+                );
+                const bestMatch = exactMatch || candidates.find(result => Number(result.score || 0) >= 80);
+
+                if (!bestMatch) return;
+
+                window.currentSeasonsData = bestMatch.seasons_data;
+                currentSeriesTotalEpisodes = bestMatch.total_episodes !== ''
+                    && bestMatch.total_episodes !== null
+                    && bestMatch.total_episodes !== undefined
+                    ? Number(bestMatch.total_episodes)
+                    : null;
+
+                updateSeasonEpisodeTotal();
+            } catch (error) {
+                console.warn('Impossible de récupérer automatiquement les épisodes de la saison :', error);
+            } finally {
+                seasonDataPromise = null;
+            }
+        })();
+
+        await seasonDataPromise;
+    }
+
     function escapeHtml(value) {
         return String(value ?? '')
             .replaceAll('&', '&amp;')
@@ -276,8 +357,20 @@
         if (!button || !container) return;
         const clearButton = document.getElementById('clear-api-search');
         const seasonInput = document.getElementById('saison');
-        seasonInput?.addEventListener('input', updateSeasonEpisodeTotal);
-        seasonInput?.addEventListener('change', updateSeasonEpisodeTotal);
+        const refreshSeasonTotal = () => {
+            if (window.currentSeasonsData) {
+                updateSeasonEpisodeTotal();
+            } else {
+                loadSeasonData();
+            }
+        };
+        seasonInput?.addEventListener('input', refreshSeasonTotal);
+        seasonInput?.addEventListener('change', refreshSeasonTotal);
+
+        // En édition, corrige aussi le total déjà affiché dès l'ouverture du formulaire.
+        if (seasonInput?.value.trim() && ['serie', 'anime'].includes(detectType())) {
+            loadSeasonData();
+        }
 
         clearButton?.addEventListener('click', () => {
             activeSearchId++;
