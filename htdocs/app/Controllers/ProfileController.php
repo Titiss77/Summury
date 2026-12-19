@@ -375,7 +375,9 @@ class ProfileController extends BaseController
         }
 
         $user->password = $this->request->getPost('new_password');
-        $users->save($user);
+        if (!$users->save($user)) {
+            return redirect()->to('p?tab=security')->with('error', "Impossible d'enregistrer le nouveau mot de passe. Réessayez.");
+        }
 
         $audit = new AuditLogModel();
         $audit->logAction('Modification Profil', "L'utilisateur ID {$user->id} a modifié son mot de passe.");
@@ -415,7 +417,9 @@ class ProfileController extends BaseController
 
         $oldEmail = $user->email;
         $user->fill(['email' => $newEmail]);
-        $users->save($user);
+        if (!$users->save($user)) {
+            return redirect()->to('p?tab=security')->with('error', "Impossible d'enregistrer la nouvelle adresse e-mail. Réessayez.");
+        }
 
         $audit = new AuditLogModel();
         $audit->logAction('Modification Profil', "L'utilisateur ID {$user->id} a modifié son adresse e-mail ('{$oldEmail}' -> '{$newEmail}').");
