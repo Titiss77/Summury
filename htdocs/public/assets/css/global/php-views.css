@@ -653,3 +653,57 @@ html[data-mode="dark"] .dataTable-table>tbody>tr:hover {
 .php-css-9buk6p{text-align: center; margin-top: 2rem; margin-bottom: 0; color: var(--text-muted); font-size: 0.95rem;}
 
 .php-css-1skv11g{width: 100%; max-width: 480px; margin: 0; padding: 2.5rem 2rem;}
+
+.php-css-1uysjbc{color: var(--text-muted); margin-bottom: 1.5rem; text-align: center;}
+
+.php-css-aorz3y{text-align: center; font-size: 1.5rem; letter-spacing: 0.5rem;}
+
+.php-css-aggskf{text-align: right; margin-bottom: 10px;}
+
+.php-css-1u0zozr{display:none; color: var(--success);}
+
+.php-css-1p6sxll{position: relative;}
+
+.php-css-1n38ou9{display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); max-height: 350px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 5px;}
+
+.php-css-gpry13{font-weight: bold; color: var(--primary);}
+
+.php-css-f4fqby{display: none; margin-top: 10px;}
+
+.php-css-fmjpd6{display:inline; margin-left: 8px;}
+
+.php-css-1vqrj9h{display: block; margin-top: 5px;}
+
+.php-css-1imlfss{cursor:pointer}
+
+.php-css-fab961{display: block; text-align: right; margin-top: 5px; font-weight: bold;}
+
+.php-css-dluzdw{display: grid; gap: 10px;}
+
+.php-css-1babu24{display: block; margin-bottom: 10px; color: var(--text-muted);}
+
+.php-css-1t2kkaq{color: var(--primary); text-decoration: underline; font-weight: 500;}
+
+.php-css-1xxusjz{display: flex; gap: 15px; align-items: flex-start;}
+
+.php-css-jy1l0g{flex-grow: 1;}
+
+.php-css-qlegso{flex-shrink: 0; width: 80px; height: 120px; border: 2px dashed var(--border-color); border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--bg-body); transition: var(--transition);}
+
+.php-css-lbao6p{user-select: text;}
+
+.php-css-p2bsb{border:0;padding:0;margin:0;}
+
+.php-css-f0leug{gap: 15px;}
+
+.php-css-r3rkw{flex: 1;}
+
+.php-css-1e9x38h{display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; background-color: var(--bg-body); color: var(--text-main); font-family: var(--font-family);}
+
+.php-css-nkhf87{width: 100%; max-width: 500px; padding: 3rem; text-align: center;}
+
+.php-css-1s3501r{font-family: var(--title-font-family); font-size: 5rem; margin: 0; color: var(--primary); line-height: 1;}
+
+.php-css-1f4w9hr{margin-top: 10px;}
+
+.php-css-qjkf3v{color: var(--text-muted); margin-bottom: 2rem; font-size: 1.05rem;}
