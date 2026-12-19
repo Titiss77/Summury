@@ -38,7 +38,11 @@ jobs:
         working-directory: htdocs
         shell: bash
         run: |
-          find app tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          find . -path './vendor' -prune -o -path './system' -prune -o -path './writable' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Analyse statique PHP
+        working-directory: htdocs
+        run: vendor/bin/phpstan analyse app --no-progress --level=1 --memory-limit=1G
 
       - name: Exécuter PHPUnit
         working-directory: htdocs
