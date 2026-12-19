@@ -50,7 +50,7 @@
                     <div class="form-group mb-3">
                         <label class="form-label">Adresse e-mail</label>
                         <input type="text" class="form-control" value="<?php echo esc($user->email); ?>" disabled
-                            style="background: var(--bg-body); cursor: not-allowed; opacity: 0.7;">
+                            class="php-css-5o4lga">
                         <small class="php-css-83ae2r">L'adresse e-mail n'est
                             pas modifiable par l'administration.</small>
                     </div>
