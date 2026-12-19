@@ -85,9 +85,9 @@
                         <?php if (!empty($item->total_saisons) && !empty($item->saison)) {
                             $saisons_restantes = max(0, $item->total_saisons - $item->saison);
                             if ($saisons_restantes > 0) {
-                                echo "<span class="php-css-1kok0w1">({$saisons_restantes} restantes)</span>";
+                                echo '<span class="php-css-1kok0w1">(' . $saisons_restantes . ' restantes)</span>';
                             } else {
-                                echo "<span class="php-css-3s0s19">Terminée</span>";
+                                echo '<span class="php-css-3s0s19">Terminée</span>';
                             }
                         } ?>
                     </div>
@@ -111,9 +111,9 @@
                         <?php if (!empty($item->total_episodes) && !empty($item->episode)) {
                             $restants = max(0, $item->total_episodes - $item->episode);
                             if ($restants > 0) {
-                                echo "<span class="php-css-1kok0w1">({$restants} restants)</span>";
+                                echo '<span class="php-css-1kok0w1">(' . $restants . ' restants)</span>';
                             } else {
-                                echo "<span class="php-css-3s0s19">Terminé</span>";
+                                echo '<span class="php-css-3s0s19">Terminé</span>';
                             }
                         } ?>
                     </div>
