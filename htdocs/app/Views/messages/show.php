@@ -2,46 +2,7 @@
 echo $this->extend('layout');
 echo $this->section('content');
 ?>
-<style>
-.chat-page{max-width:1050px;margin:0 auto 2rem;padding:1rem 0 2rem;color:var(--text-main)}
-.chat-header{display:flex;align-items:center;gap:.8rem;padding:1rem 1.2rem;background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-lg) var(--radius-lg) 0 0}
-.chat-header a{color:var(--text-muted);text-decoration:none;font-size:.85rem}
-.chat-header img,.chat-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--bg-body)}
-.chat-header strong{font-size:1rem}
-.chat-subtitle{display:block;color:var(--text-muted);font-size:.75rem;margin-top:.15rem}
-.chat-window{height:min(62vh,680px);min-height:360px;overflow-y:auto;padding:1.1rem;background:var(--bg-body);border:1px solid var(--border-color);border-top:0;border-bottom:0}
-.chat-message{max-width:min(78%,650px);margin:.65rem 0;padding:.75rem .9rem;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);overflow-wrap:anywhere}
-.chat-message.mine{margin-left:auto;background:var(--primary-light);border-color:transparent}
-.chat-message-author{font-size:.72rem;font-weight:800;color:var(--text-muted);margin-bottom:.25rem}
-.chat-message-body{white-space:pre-wrap;line-height:1.5;font-size:.9rem}
-.chat-time{display:block;text-align:right;font-size:.65rem;color:var(--text-muted);margin-top:.35rem}
-.chat-share-card{display:flex;gap:.75rem;margin-top:.55rem;padding:.65rem;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card)}
-.chat-share-card img{width:74px;height:100px;object-fit:cover;border-radius:7px;background:var(--bg-body);flex-shrink:0}
-.chat-share-content{min-width:0}
-.chat-share-content strong,.chat-share-title{display:block;font-size:.9rem;font-weight:800}
-.chat-share-content small{display:block;color:var(--text-muted);margin:.2rem 0;font-size:.72rem}
-.chat-share-content p{font-size:.78rem;margin:.35rem 0;white-space:pre-wrap}
-.chat-share-content a{font-size:.78rem;color:var(--primary)}
-.chat-compose{padding:1rem;background:var(--bg-card);border:1px solid var(--border-color);border-radius:0 0 var(--radius-lg) var(--radius-lg)}
-.chat-compose textarea{display:block;width:100%;min-height:82px;resize:vertical;padding:.8rem;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-body);color:var(--text-main);font:inherit}
-.chat-compose-bottom{display:flex;align-items:center;gap:.7rem;margin-top:.65rem}
-.chat-compose select{min-width:0;flex:1;padding:.7rem;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-body);color:var(--text-main)}
-.chat-card-search{display:grid;grid-template-columns:1fr;gap:.45rem;flex:1;min-width:0}
-.chat-card-search input{width:100%;padding:.7rem;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-body);color:var(--text-main)}
-.chat-card-preview{display:none;align-items:center;gap:.6rem;padding:.45rem;border:1px solid var(--border-color);border-radius:9px;font-size:.78rem;color:var(--text-muted)}
-.chat-card-preview.visible{display:flex}
-.chat-card-preview img{width:34px;height:46px;object-fit:cover;border-radius:5px}
-.chat-copy-form{margin-top:.65rem}
-.chat-copy-form button{padding:.45rem .7rem;font-size:.75rem;background:var(--bg-body);color:var(--primary);border:1px solid var(--primary)}
-.chat-copy-form button:disabled{opacity:.55;cursor:not-allowed}
-.chat-admin-limit{margin:.75rem 0;padding:.75rem .9rem;border:1px solid var(--border-color);border-left:3px solid #dc3545;border-radius:8px;font-size:.82rem}
-.chat-admin-limit strong{color:#dc3545}
-.chat-admin-limit-countdown{font-weight:800;font-variant-numeric:tabular-nums}
-.chat-compose button{border:0;border-radius:var(--radius-md);padding:.75rem 1.2rem;background:var(--primary);color:var(--bg-body);font-weight:800;cursor:pointer}
-.chat-security-note{font-size:.72rem;color:var(--text-muted);margin:.65rem 0 0}
-.chat-flash{margin:.5rem 0}
-@media(max-width:600px){.chat-page{padding:.5rem .1rem 1.5rem}.chat-window{padding:.75rem;min-height:300px;height:58vh}.chat-message{max-width:92%}.chat-compose-bottom{align-items:stretch;flex-direction:column}.chat-compose button{width:100%}}
-</style>
+
 <main class="chat-page">
     <header class="chat-header">
         <a href="<?= base_url('messages') ?>">← Messagerie</a>
