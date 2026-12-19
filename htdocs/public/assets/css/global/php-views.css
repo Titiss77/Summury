@@ -1286,3 +1286,6 @@ div.logo {
 
 /* htdocs/app/Views/auth/login.php */
 .php-css-10gt1z5{font-weight: 700; color: var(--primary); text-decoration: underline transparent; transition: text-decoration-color 0.2s;}
+
+.live-status-indicator{font-size:.8rem;font-weight:700;margin-bottom:5px;text-align:center;color:var(--info)}
+.public-option[hidden]{display:none!important}
