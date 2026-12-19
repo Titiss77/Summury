@@ -1,0 +1,78 @@
+name: Audit technique
+
+on:
+  push:
+    branches:
+      - audit/fix-site-bugs
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, intl, mbstring, mysqli, openssl, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Installer les dépendances PHP
+        working-directory: htdocs
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Vérifier la syntaxe PHP
+        working-directory: htdocs
+        shell: bash
+        run: |
+          find app tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Exécuter PHPUnit
+        working-directory: htdocs
+        run: composer test
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Vérifier la syntaxe JavaScript
+        shell: bash
+        run: |
+          find htdocs/public/assets/js -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
+            node --check "$file"
+          done
+
+      - name: Vérifier l'équilibre des blocs CSS
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          files = list(Path("htdocs/public/assets/css").rglob("*.css"))
+          errors = []
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              text = re.sub(r"/\\*.*?\\*/", "", text, flags=re.S)
+              text = re.sub(r"'(?:\\\\.|[^'\\\\])*'|\"(?:\\\\.|[^\"\\\\])*\"", "", text)
+              if text.count("{") != text.count("}"):
+                  errors.append(f"{path}: {text.count('{')} accolades ouvrantes / {text.count('}')} fermantes")
+          if errors:
+              raise SystemExit("\\n".join(errors))
+          print(f"{len(files)} fichiers CSS contrôlés.")
+          PY
+
+      - name: Vérifier le chargement des routes
+        working-directory: htdocs
+        env:
+          CI_ENVIRONMENT: testing
+        run: php spark routes
