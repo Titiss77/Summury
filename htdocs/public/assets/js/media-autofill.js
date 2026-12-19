@@ -20,14 +20,21 @@
         let nextTotal = currentSeriesTotalEpisodes;
 
         if (seasonValue !== '') {
-            const seasonNumber = String(Number.parseInt(seasonValue, 10));
-            const seasonEpisodes = window.currentSeasonsData[seasonNumber];
-            if (seasonEpisodes !== undefined && Number(seasonEpisodes) > 0) {
-                nextTotal = Number(seasonEpisodes);
-            } else {
-                // Ne pas afficher le total global comme s'il s'agissait du
-                // total d'une saison dont les données sont indisponibles.
+            // N'accepter qu'un numéro de saison entier positif (ou la saison 0
+            // pour les épisodes spéciaux, si TMDB fournit cette donnée).
+            if (!/^\\d+$/.test(seasonValue)) {
                 nextTotal = '';
+            } else {
+                const seasonNumber = String(Number(seasonValue));
+                const seasonEpisodes = window.currentSeasonsData[seasonNumber];
+
+                if (seasonEpisodes !== undefined && Number(seasonEpisodes) > 0) {
+                    nextTotal = Number(seasonEpisodes);
+                } else {
+                    // Ne pas afficher le total global comme s'il s'agissait du
+                    // total d'une saison dont les données sont indisponibles.
+                    nextTotal = '';
+                }
             }
         }
 
