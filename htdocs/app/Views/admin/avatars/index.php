@@ -24,7 +24,7 @@
         <div class="card-body">
             <h3 class="php-css-y1pdpc">Rechercher un pack de personnages</h3>
             <form action="<?php echo base_url('a/av/search'); ?>" method="POST"
-                style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+                class="php-css-8xuvfo">
                 <?php echo csrf_field(); ?>
                 <div class="php-css-15dpll7">
                     <label for="query" class="form-label">Nom de l'œuvre (animé, série, cartoon)</label>
@@ -75,15 +75,15 @@
 
                         <?php if ($count > 0) { ?>
                         <form action="<?php echo base_url('a/av/import'); ?>" method="POST"
-                            style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            class="php-css-3989om">
                             <?php echo csrf_field(); ?>
                             <input type="hidden" name="source" value="<?php echo esc($pack['source'], 'attr'); ?>">
                             <input type="hidden" name="urls_json"
                                 value="<?php echo esc((string) json_encode($urls), 'attr'); ?>">
-                            <input type="text" name="categorie" class="form-control"
+                            <input type="text" name="categorie" class="form-control php-css-1lhp4po"
                                 value="<?php echo esc($pack['categorie'], 'attr'); ?>"
                                 title="Nom de la catégorie en base"
-                                style="width: 200px; padding: 0.45rem 0.8rem; font-size: 0.9rem;" required>
+                                required>
                             <button type="submit" class="btn btn-success">
                                 &#10003; Valider les <?php echo $count; ?> avatars
                             </button>
@@ -97,7 +97,7 @@
                         <div class="php-css-y3czag" title="<?php echo esc($char['name'], 'attr'); ?>">
                             <img src="<?php echo esc($char['url'], 'attr'); ?>"
                                 alt="<?php echo esc($char['name'], 'attr'); ?>" loading="lazy" decoding="async"
-                                style="width: 68px; height: 68px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: block; margin: 0 auto;">
+                                class="php-css-4d9tak">
                             <small
                                 class="php-css-1fbctgd">
                                 <?php echo esc($char['name']); ?>
@@ -144,7 +144,7 @@
                             <?php foreach ($cat['previews'] as $av) { ?>
                             <img src="<?php echo esc($av['url'], 'attr'); ?>" alt="" width="36" height="36"
                                 loading="lazy" decoding="async"
-                                style="width: 36px; height: 36px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                                class="php-css-dh8vmx">
                             <?php } ?>
                         </div>
                     </td>
