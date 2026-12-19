@@ -431,3 +431,225 @@
 .php-css-6e5w1p{font-weight: 600; color: var(--text-main);}
 
 .php-css-14as06g{width: 100%;}
+
+.php-css-tyzxeo{font-family: monospace; color: var(--text-muted);}
+
+.php-css-19be48s{border: none; cursor: pointer; font-family: inherit;}
+
+.php-css-12hpohz{text-align: center; color: var(--text-muted); padding: 2rem;}
+
+.php-css-rrk8ug{margin-bottom: 2rem; display: flex; align-items: center; gap: 12px;}
+
+.php-css-1tx75a0{display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;}
+
+.php-css-1wdwg3h{flex: 1; min-width: 300px;}
+
+.php-css-1gmdgi4{margin-bottom: 1.5rem; color: var(--primary); font-size: 1.25rem;}
+
+.php-css-83ae2r{color: var(--text-muted); display: block; margin-top: 4px;}
+
+.php-css-166selq{margin-bottom: 1.5rem; color: var(--info); font-size: 1.25rem;}
+
+.php-css-1ruau69{display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px;}
+
+.php-css-9soc38{background: var(--bg-body); padding: 15px; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color);}
+
+.php-css-1a29noa{font-size: 2.2rem; font-weight: 800; color: var(--primary); line-height: 1;}
+
+.php-css-1faojyh{font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;}
+
+.php-css-1c50jrf{font-size: 2.2rem; font-weight: 800; color: var(--success); line-height: 1;}
+
+.php-css-4i3p4f{font-size: 1.05rem; margin-bottom: 10px; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.5px;}
+
+.php-css-1e0skk4{list-style: none; padding: 0; margin: 0; color: var(--text-muted);}
+
+.php-css-1f6achg{display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-color);}
+
+.php-css-f644wr{font-size: 1.05rem; margin-top: 25px; margin-bottom: 10px; color: var(--text-main); text-transform: uppercase; letter-spacing: 0.5px;}
+
+.php-css-ml0d8c{display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-color); align-items: center;}
+
+.php-css-f7xef1{font-size: 1rem; padding: 4px 10px;}
+
+.php-css-1gtir3z{display: flex; justify-content: space-between; padding: 8px 0; align-items: center;}
+
+/* htdocs/app/Views/admin/users/index.php — styles intégrés */
+/* Intégration de Simple DataTables au thème du site */
+.dataTable-wrapper {
+    font-family: inherit;
+    color: var(--text-main);
+}
+
+.dataTable-top,
+.dataTable-bottom {
+    padding: 1rem 0;
+}
+
+.dataTable-input {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.dataTable-input:focus {
+    border-color: var(--primary);
+}
+
+.dataTable-selector {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 6px;
+    outline: none;
+}
+
+.dataTable-table {
+    border-collapse: collapse;
+}
+
+.dataTable-table>thead>tr>th {
+    border-bottom: 2px solid var(--border-color);
+    color: var(--text-main);
+    font-weight: 700;
+    padding: 12px 10px;
+}
+
+.dataTable-table>tbody>tr>td {
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+    padding: 12px 10px;
+}
+
+.dataTable-table>tbody>tr:hover {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+html[data-mode="dark"] .dataTable-table>tbody>tr:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.dataTable-info {
+    color: var(--text-muted);
+}
+
+.dataTable-pagination a {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+}
+
+.dataTable-pagination a:hover {
+    background-color: var(--border-color);
+}
+
+.dataTable-pagination .active a,
+.dataTable-pagination .active a:hover {
+    background-color: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+
+/* Style des Badges et Boutons */
+.status-badge {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: inline-block;
+}
+
+.status-badge.active {
+    background-color: rgba(40, 167, 69, 0.15);
+    color: #28a745;
+}
+
+.status-badge.banned {
+    background-color: rgba(220, 53, 69, 0.15);
+    color: #dc3545;
+}
+
+.action-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-action {
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.btn-action:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.1);
+}
+
+.btn-edit {
+    background-color: rgba(255, 193, 7, 0.15);
+    color: #e0a800;
+    border: 1px solid rgba(255, 193, 7, 0.3);
+}
+
+.btn-ban {
+    background-color: rgba(220, 53, 69, 0.15);
+    color: #dc3545;
+    border: 1px solid rgba(220, 53, 69, 0.3);
+}
+
+.btn-unban {
+    background-color: rgba(40, 167, 69, 0.15);
+    color: #28a745;
+    border: 1px solid rgba(40, 167, 69, 0.3);
+}
+
+.php-css-w70x5r{padding: 1.5rem;}
+
+.php-css-1kjpu5g{width: 5%;}
+
+.php-css-oji7t0{width: 25%;}
+
+.php-css-1pu9mez{width: 15%;}
+
+.php-css-w0t3ex{width: 35%;}
+
+.php-css-xd1a07{width: 20%;}
+
+.php-css-nwy5in{color: var(--text-muted); font-weight: 600;}
+
+.php-css-j66r9p{display: flex; align-items: center; gap: 10px;}
+
+.php-css-1a9swb9{cursor: pointer; font-family: inherit;}
+
+.php-css-gypwkt{display: flex; justify-content: center; align-items: center; min-height: 70vh; padding: 20px;}
+
+.php-css-zb1pht{width: 100%; max-width: 450px; margin: 0; padding: 2.5rem 2rem;}
+
+.php-css-1urtum7{font-size: 1.8rem; margin-bottom: 2rem;}
+
+.php-css-w7jnrj{text-align: right; margin-top: -10px; margin-bottom: 1.5rem;}
+
+.php-css-5ats6q{margin-top: 1rem; margin-bottom: 2rem;}
+
+.php-css-4dpnr0{display: flex; align-items: center; gap: 8px;}
+
+.php-css-135r5v6{margin-top: 1.5rem;}
+
+.php-css-mr8nop{width: 100%; padding: 0.85rem; font-size: 1.05rem;}
+
+.php-css-9buk6p{text-align: center; margin-top: 2rem; margin-bottom: 0; color: var(--text-muted); font-size: 0.95rem;}
+
+.php-css-1skv11g{width: 100%; max-width: 480px; margin: 0; padding: 2.5rem 2rem;}
