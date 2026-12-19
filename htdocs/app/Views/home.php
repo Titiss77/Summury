@@ -18,9 +18,9 @@
         Gérez automatiquement les métadonnées, gérez vos statuts de visionnage et explorez les collections publiques !
     </p>
     <div class="php-css-u31oq7">
-        <a href="<?php echo base_url('y'); ?>" class="btn btn-primary"
-            style="padding: 14px 32px; font-size: 1.1rem;">Créer mon compte gratuit</a>
-        <a href="<?php echo base_url('z'); ?>" class="btn btn-cancel" style="padding: 14px 32px; font-size: 1.1rem;">Me
+        <a href="<?php echo base_url('y'); ?>" class="btn btn-primary php-css-3b42qz"
+           >Créer mon compte gratuit</a>
+        <a href="<?php echo base_url('z'); ?>" class="btn btn-cancel php-css-3b42qz">Me
             connecter</a>
     </div>
 </div>
@@ -40,8 +40,8 @@
     foreach ($passedReleases as $release) {
         $releaseKey = $release->id . '_' . strtotime($release->date_sortie);
         ?>
-    <span class="release-badge" data-key="<?php echo $releaseKey; ?>"
-        style="display: none; font-size: 0.75rem; color: var(--success); border: 1px solid var(--success); background-color: var(--success-bg); padding: 4px 10px; border-radius: var(--radius-pill); cursor: pointer; transition: opacity 0.2s;"
+    <span class="release-badge php-css-pziu1m" data-key="<?php echo $releaseKey; ?>"
+       
         title="Cliquez pour masquer">
         🔥 <strong><?php echo htmlspecialchars($release->titre ?? ''); ?></strong>
         (<?php echo htmlspecialchars($release->nom ?? ''); ?>)
@@ -138,7 +138,7 @@
                     }
                     ?>
                 <details id="sub-<?php echo $currentDivisionId; ?>-<?php echo md5($subCatName); ?>"
-                    class="subcategory-details" style="margin-top: 15px; margin-bottom: 15px; margin-left: 10px;"
+                    class="subcategory-details php-css-1p3jm1b"
                     <?php echo $isSubOpen; ?>>
                     <summary class="php-css-1rws4vo">
                         <?php if ($canDragSub) { ?>
@@ -146,11 +146,11 @@
                         <?php } ?>
                         <span class="sub-toggle">&#x25B6;</span>
                         <h3 class="subcategory-title"
-                            style="margin: 0; font-size: 1.05rem; color: var(--text-main); opacity: <?php echo $opacity; ?>; text-transform: uppercase; font-weight: 700; letter-spacing: 1px;">
+                            class="subcategory-title--dynamic <?php echo $isSansSub ? 'subcategory-title--other' : 'subcategory-title--normal'; ?>">
                             <?php echo htmlspecialchars($displayTitle); ?>
                         </h3>
                         <div
-                            style="flex-grow: 1; height: 1px; background-color: var(--border-color); opacity: <?php echo $lineOpacity; ?>;">
+                            class="subcategory-divider <?php echo $isSansSub ? 'subcategory-divider--other' : 'subcategory-divider--normal'; ?>">
                         </div>
                     </summary>
                     <div class="cards-grid sortable-grid php-css-1p631u5">
@@ -172,7 +172,7 @@
                             </div>
                             <?php } ?>
                             <div class="cards-grid sortable-grid"
-                                style="padding-top: <?php echo $hasMultipleGroups ? '0' : '15px'; ?>;">
+                                class="cards-grid--grouped <?php echo $hasMultipleGroups ? 'is-multiple-groups' : 'is-single-group'; ?>">
                                 <?php } ?>
 
                                 <!-- Affichage individuel des cartes -->
@@ -259,7 +259,7 @@
                                         <div class="card-body">
                                             <div class="date-container" id="date-container-<?php echo $item->id; ?>">
                                                 <?php if ($isFuture) { ?>
-                                                <p class="card-date" style="<?php echo $textColor; ?>">Sortie le :
+                                                <p class="card-date <?php echo $isFuture ? 'is-future-release' : ''; ?>">Sortie le :
                                                     <?php echo $dateSortieFormatted; ?></p>
                                                 <?php } ?>
                                             </div>
@@ -281,8 +281,7 @@
                                                 Vérification...</div>
                                             <?php } ?>
 
-                                            <h4 class="card-title search-target-title"
-                                                style="<?php echo $textColor; ?>">
+                                            <h4 class="card-title search-target-title <?php echo $isFuture ? 'is-future-release' : ''; ?>">
                                                 <?php echo htmlspecialchars($item->titre); ?></h4>
                                             <?php
                                             $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
@@ -403,11 +402,9 @@
                                         aria-valuemin="0" aria-valuemax="100"
                                         aria-valuenow="<?php echo (int) round($episodeProgress); ?>">
                                         <span class="card-progress-track">
-                                            <span class="card-progress-fill"
-                                                style="width: <?php echo $episodeProgress; ?>%"></span>
+                                            <span class="card-progress-fill progress-width-<?php echo (int) round($episodeProgress); ?>"></span>
                                         </span>
-                                        <span class="card-progress-label<?php echo $episodeProgress <= 4 ? ' is-at-start' : ($episodeProgress >= 96 ? ' is-at-end' : ''); ?>"
-                                            style="left: <?php echo $episodeProgress; ?>%"
+                                        <span class="card-progress-label progress-left-<?php echo (int) round($episodeProgress); ?><?php echo $episodeProgress <= 4 ? ' is-at-start' : ($episodeProgress >= 96 ? ' is-at-end' : ''); ?>"
                                             aria-hidden="true"><?php echo (int) round($episodeProgress); ?>%</span>
                                     </div>
                                     <?php } ?>
