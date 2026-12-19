@@ -39,7 +39,7 @@
     <?php } else { ?>
     <div class="cards-grid">
         <?php foreach ($deletedItems as $item) { ?>
-        <div class="card fade-in" data-id="<?php echo esc($item->id); ?>" style="opacity: 0.8; filter: grayscale(20%);">
+        <div class="card fade-in" data-id="<?php echo esc($item->id); ?>" class="deleted-item-card">
 
             <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer" class="card-link-block">
                 <div class="card-body">
@@ -90,7 +90,7 @@
 
             <div class="card-actions-bottom php-css-1bm3fuh">
                 <form action="<?php echo base_url('rr/' . $item->id); ?>" method="post"
-                    style="display: inline; margin: 0;">
+                    class="php-css-cucers">
                     <?php echo csrf_field(); ?>
                     <button type="submit" class="btn-icon btn-edit-sm php-css-1qkbaty"
                        >
@@ -98,7 +98,7 @@
                     </button>
                 </form>
                 <form action="<?php echo base_url('rd/' . $item->id); ?>" method="post"
-                    style="display: inline; margin: 0;">
+                    class="php-css-cucers">
                     <?php echo csrf_field(); ?>
                     <button type="submit"
                         onclick="return confirm('Êtes-vous sûr de vouloir détruire définitivement cette carte ?');"
