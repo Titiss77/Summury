@@ -11,9 +11,7 @@ $errorId = uniqid('error', true);
     <meta name="robots" content="noindex">
 
     <title><?php echo esc($title); ?></title>
-    <style>
-        <?php echo preg_replace('#[\r\n\t ]+#', ' ', file_get_contents(__DIR__.DIRECTORY_SEPARATOR.'debug.css')); ?>
-    </style>
+    
 
     <script>
         <?php echo file_get_contents(__DIR__.DIRECTORY_SEPARATOR.'debug.js'); ?>
@@ -229,7 +227,7 @@ while ($prevException = $last->getPrevious()) {
                 <table>
                     <tbody>
                         <tr>
-                            <td style="width: 10em">Path</td>
+                            <td class="php-css-p80uc2">Path</td>
                             <td><?php echo esc($request->getUri()); ?></td>
                         </tr>
                         <tr>
@@ -241,7 +239,7 @@ while ($prevException = $last->getPrevious()) {
                             <td><?php echo esc($request->getIPAddress()); ?></td>
                         </tr>
                         <tr>
-                            <td style="width: 10em">Is AJAX Request?</td>
+                            <td class="php-css-p80uc2">Is AJAX Request?</td>
                             <td><?php echo $request->isAJAX() ? 'yes' : 'no'; ?></td>
                         </tr>
                         <tr>
@@ -272,7 +270,7 @@ while ($prevException = $last->getPrevious()) {
 
                     <h3>$<?php echo esc($var); ?></h3>
 
-                    <table style="width: 100%">
+                    <table class="php-css-d8ijib">
                         <thead>
                             <tr>
                                 <th>Key</th>
@@ -348,7 +346,7 @@ while ($prevException = $last->getPrevious()) {
             <div class="content" id="response">
                 <table>
                     <tr>
-                        <td style="width: 15em">Response Status</td>
+                        <td class="php-css-5ypsal">Response Status</td>
                         <td><?php echo esc($response->getStatusCode().' - '.$response->getReasonPhrase()); ?></td>
                     </tr>
                 </table>
@@ -408,7 +406,7 @@ while ($prevException = $last->getPrevious()) {
                             <td><?php echo esc(static::describeMemory(memory_get_usage(true))); ?></td>
                         </tr>
                         <tr>
-                            <td style="width: 12em">Peak Memory Usage:</td>
+                            <td class="php-css-m8qeq0">Peak Memory Usage:</td>
                             <td><?php echo esc(static::describeMemory(memory_get_peak_usage(true))); ?></td>
                         </tr>
                         <tr>
