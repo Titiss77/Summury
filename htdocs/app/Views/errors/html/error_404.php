@@ -44,13 +44,13 @@
     </script>
 </head>
 
-<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; background-color: var(--bg-body); color: var(--text-main); font-family: var(--font-family);">
-    <main class="empty-state shadow-card fade-in" style="width: 100%; max-width: 500px; padding: 3rem; text-align: center;">
-        <h1 style="font-family: var(--title-font-family); font-size: 5rem; margin: 0; color: var(--primary); line-height: 1;">
+<body class="php-css-1e9x38h">
+    <main class="empty-state shadow-card fade-in php-css-nkhf87">
+        <h1 class="php-css-1s3501r">
             <?php echo lang('Errors.number404'); ?>
         </h1>
-        <h2 style="margin-top: 10px;"><?php echo lang('Errors.pageNotFound'); ?></h2>
-        <p style="color: var(--text-muted); margin-bottom: 2rem; font-size: 1.05rem;">
+        <h2 class="php-css-1f4w9hr"><?php echo lang('Errors.pageNotFound'); ?></h2>
+        <p class="php-css-qjkf3v">
             <?php if (ENVIRONMENT !== 'production') { ?>
                 <?php echo nl2br(esc($message)); ?>
             <?php } else { ?>
