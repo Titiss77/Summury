@@ -1,0 +1,23 @@
+/* Summury — point d'entrée CSS ordinateur.
+ * Les styles sont répartis par domaine fonctionnel pour faciliter leur maintenance.
+ * Ordre volontaire : fondations, navigation, contenu, composants, profil, avatars.
+ */
+@import url("../laptop/base-layout.css");
+@import url("../laptop/navigation-search.css");
+@import url("../laptop/sections-cards.css");
+@import url("../laptop/ui-components.css");
+@import url("../laptop/profile.css");
+@import url("../laptop/avatars.css");
+@import url("../laptop/navigation-progress.css");
+
+
+/* Summury — point d'entrée CSS mobile et petits écrans.
+ * Ordre volontaire : tablette, téléphone, petits téléphones, formats compacts,
+ * tactile, puis finitions ergonomiques communes.
+ */
+@import url("../mobile/tablet.css");
+@import url("../mobile/phone.css");
+@import url("../mobile/small-phone.css");
+@import url("../mobile/compact.css");
+@import url("../mobile/touch.css");
+@import url("../mobile/responsive-polish.css");

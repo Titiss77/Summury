@@ -93,8 +93,7 @@
     <!-- Gestion du cache des assets -->
     <?php
     $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $styleCssVersion = file_exists(FCPATH . 'assets/css/laptop/style.css') ? filemtime(FCPATH . 'assets/css/laptop/style.css') : '1';
-    $mobileCssVersion = file_exists(FCPATH . 'assets/css/mobile/style.css') ? filemtime(FCPATH . 'assets/css/mobile/style.css') : '1';
+    $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
     $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
     $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
@@ -103,8 +102,7 @@
     $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/mobile/style.css?v=' . $mobileCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
@@ -275,7 +273,9 @@
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
-                    <span class="header-alert-badge" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800" title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
+                    <span class="header-alert-badge"
+                        style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"
+                        title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
                     <?php } ?>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
                     <span class="header-alert-badge"
@@ -305,17 +305,21 @@
 
                     <div class="profile-dropdown-group">
                         <a href="<?php echo base_url('messages'); ?>" class="profile-dropdown-item" role="menuitem">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                                <path d="M2 2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2v3l4-3h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 4h10v1H3V6zm0 3h7v1H3V9z"/>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16" aria-hidden="true">
+                                <path
+                                    d="M2 2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2v3l4-3h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 4h10v1H3V6zm0 3h7v1H3V9z" />
                             </svg>
                             <span>Messagerie</span>
                             <?php if ($navUnreadMessagesCount > 0) { ?>
-                            <span class="header-alert-badge" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"><?php echo $navUnreadMessagesCount; ?></span>
+                            <span class="header-alert-badge"
+                                style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800"><?php echo $navUnreadMessagesCount; ?></span>
                             <?php } ?>
                         </a>
                         <a href="<?php echo base_url('community'); ?>" class="profile-dropdown-item" role="menuitem">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                                <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 14s-1 0-1-1 1-4 7-4 7 3 7 4-1 1-1 1z"/>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
+                                viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 14s-1 0-1-1 1-4 7-4 7 3 7 4-1 1-1 1z" />
                             </svg>
                             <span>Communauté</span>
                         </a>
