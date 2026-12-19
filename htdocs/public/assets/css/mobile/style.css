@@ -1,9 +1,10 @@
 /* Summury — point d'entrée CSS mobile et petits écrans.
- * Les adaptations sont organisées par plages d'affichage.
- * Ordre volontaire : tablette, téléphone, petits téléphones, formats compacts, tactile.
+ * Ordre volontaire : tablette, téléphone, petits téléphones, formats compacts,
+ * tactile, puis finitions ergonomiques communes.
  */
 @import url("./tablet.css");
 @import url("./phone.css");
 @import url("./small-phone.css");
 @import url("./compact.css");
 @import url("./touch.css");
+@import url("./responsive-polish.css");
