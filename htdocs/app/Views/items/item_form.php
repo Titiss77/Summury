@@ -156,10 +156,8 @@
                     <!-- Box d'aperçu dynamique de l'image -->
                     <div
                         class="php-css-qlegso">
-                        <img id="img-preview" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu"
-                            style="width: 100%; height: 100%; object-fit: cover; display: <?php echo !empty($item->image) ? 'block' : 'none'; ?>;">
-                        <span id="img-placeholder"
-                            style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 5px; display: <?php echo empty($item->image) ? 'block' : 'none'; ?>;">Aperçu</span>
+                        <img id="img-preview" class="item-form-image-preview <?php echo empty($item->image) ? 'is-hidden' : ''; ?>" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu">
+                        <span id="img-placeholder" class="item-form-image-placeholder <?php echo !empty($item->image) ? 'is-hidden' : ''; ?>">Aperçu</span>
                     </div>
                 </div>
             </div>
