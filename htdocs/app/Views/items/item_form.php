@@ -81,8 +81,8 @@
                 </select>
             </div>
 
-            <div id="public-option" class="col-half"
-                style="display: <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'none' : 'flex'; ?>; align-items: flex-end; padding-bottom: 5px;"
+            <div id="public-option" class="col-half public-option"
+               
                 <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'hidden' : ''; ?>>
                 <div>
                     <input type="checkbox" id="is_public" name="is_public" value="1"
