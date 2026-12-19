@@ -977,7 +977,7 @@ class ItemController extends BaseController
                     }
                 }
             }
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             log_message('warning', 'Synchronisation des épisodes TMDB impossible : ' . $e->getMessage());
         }
 
