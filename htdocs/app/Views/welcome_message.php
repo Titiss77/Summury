@@ -9,6 +9,8 @@
     <link rel="shortcut icon" type="image/png" href="/favicon.ico">
 
     <!-- STYLES -->
+    <?php $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/php-views.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1'; ?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
 
     
 </head>
