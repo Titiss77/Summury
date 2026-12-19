@@ -44,11 +44,11 @@
                 }
                 ?>
 
-                <h4 class="card-title search-target-title" style="<?php echo $textColor; ?>">
+                <h4 class="card-title search-target-title <?php echo !empty($isFuture) ? 'is-future-release' : ''; ?>">
                     <?php echo htmlspecialchars($item->titre); ?></h4>
 
                 <?php if ($isFuture) { ?>
-                <p class="card-date" style="<?php echo $textColor; ?>">Suivant le : <?php echo $dateSortieFormatted; ?>
+                <p class="card-date <?php echo !empty($isFuture) ? 'is-future-release' : ''; ?>">Suivant le : <?php echo $dateSortieFormatted; ?>
                 </p>
                 <?php } ?>
 
