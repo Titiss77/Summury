@@ -179,7 +179,7 @@
 
     <header class="main-header">
         <h1>
-            <a href="<?php echo base_url('/'); ?>" style="color:inherit; font-family: var(--title-font-family);">
+            <a href="<?php echo base_url('/'); ?>" class="php-css-x5z2z0">
                 <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
@@ -634,7 +634,7 @@
         class="php-css-4sl1p5">
         <p class="php-css-f9erj8">
             Nous utilisons des cookies techniques strictement nécessaires au fonctionnement du site. En continuant, vous
-            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" style="color: var(--primary);">En
+            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" class="php-css-19irvnf">En
                 savoir plus</a>.
         </p>
         <button id="btn-understand-consent" class="btn btn-primary php-css-1pllprs"
