@@ -342,46 +342,6 @@
 }
 
 
-/* =========================================
-   BARRE DE CHARGEMENT DE NAVIGATION
-   ========================================= */
-
-#nav-progress-bar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 3px;
-    background: var(--primary);
-    z-index: 99999;
-    pointer-events: none;
-    opacity: 0;
-}
-
-#nav-progress-bar.active {
-    opacity: 1;
-    animation: navProgressFill 1.8s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
-}
-
-@keyframes navProgressFill {
-    0% {
-        width: 0;
-    }
-
-    35% {
-        width: 65%;
-    }
-
-    100% {
-        width: 92%;
-    }
-}
-
-a.is-navigating {
-    opacity: 0.65;
-    pointer-events: none;
-}
-
 /* Palette de commandes et cartes compactes */
 .header-search-btn {
     width: auto;
@@ -844,5 +804,4 @@ html[data-mode="dark"] .status-paused {
     background: var(--primary);
     color: var(--bg-card);
 }
-
 
