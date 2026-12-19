@@ -7,6 +7,37 @@
     'use strict';
     let suppressNextTitleSearch = false;
     let activeSearchId = 0;
+    let currentSeriesTotalEpisodes = null;
+
+    // Le total TMDB correspond à toute la série. Dès qu'une saison est
+    // renseignée, on affiche à la place le nombre d'épisodes de cette saison.
+    function updateSeasonEpisodeTotal() {
+        const seasonInput = document.getElementById('saison');
+        const totalEpisodesInput = document.getElementById('total_episodes');
+        if (!seasonInput || !totalEpisodesInput || !window.currentSeasonsData) return;
+
+        const seasonValue = seasonInput.value.trim();
+        let nextTotal = currentSeriesTotalEpisodes;
+
+        if (seasonValue !== '') {
+            const seasonNumber = String(Number.parseInt(seasonValue, 10));
+            const seasonEpisodes = window.currentSeasonsData[seasonNumber];
+            if (seasonEpisodes !== undefined && Number(seasonEpisodes) > 0) {
+                nextTotal = Number(seasonEpisodes);
+            } else {
+                // Ne pas afficher le total global comme s'il s'agissait du
+                // total d'une saison dont les données sont indisponibles.
+                nextTotal = '';
+            }
+        }
+
+        const normalizedTotal = nextTotal === null || nextTotal === undefined ? '' : String(nextTotal);
+        if (totalEpisodesInput.value !== normalizedTotal) {
+            totalEpisodesInput.value = normalizedTotal;
+            totalEpisodesInput.dispatchEvent(new Event('input', { bubbles: true }));
+            totalEpisodesInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
 
     function escapeHtml(value) {
         return String(value ?? '')
@@ -125,13 +156,10 @@
             }
 
             window.currentSeasonsData = res.seasons_data || null;
-
-            const saison = document.getElementById('saison');
-            const totalEpisodes = document.getElementById('total_episodes');
-            if (window.currentSeasonsData && saison && totalEpisodes && saison.value) {
-                const seasonEpisodes = window.currentSeasonsData[saison.value];
-                if (seasonEpisodes !== undefined) totalEpisodes.value = seasonEpisodes;
-            }
+            currentSeriesTotalEpisodes = res.total_episodes !== '' && res.total_episodes !== null && res.total_episodes !== undefined
+                ? Number(res.total_episodes)
+                : null;
+            updateSeasonEpisodeTotal();
 
             const textarea = document.getElementById('description');
             if (textarea) textarea.dispatchEvent(new Event('input', { bubbles: true }));
@@ -240,12 +268,17 @@
         const container = document.getElementById('api-results-container');
         if (!button || !container) return;
         const clearButton = document.getElementById('clear-api-search');
+        const seasonInput = document.getElementById('saison');
+        seasonInput?.addEventListener('input', updateSeasonEpisodeTotal);
+        seasonInput?.addEventListener('change', updateSeasonEpisodeTotal);
+
         clearButton?.addEventListener('click', () => {
             activeSearchId++;
             button.disabled = false;
             const suggestionSelected = document.getElementById('api-suggestion-selected');
             if (suggestionSelected) suggestionSelected.value = '0';
             window.currentSeasonsData = null;
+            currentSeriesTotalEpisodes = null;
             container.replaceChildren();
             container.style.display = 'none';
             const status = document.getElementById('api-status');
