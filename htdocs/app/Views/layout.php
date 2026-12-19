@@ -94,6 +94,7 @@
     <?php
     $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
     $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
+    $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/php-views.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1';
     $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
     $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
@@ -103,6 +104,7 @@
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
