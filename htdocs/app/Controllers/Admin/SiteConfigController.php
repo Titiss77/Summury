@@ -64,15 +64,36 @@ class SiteConfigController extends BaseController
 
         $indPage = $this->request->getPost('indicateurs_page_invalide') ?: '[]';
         $indLec = $this->request->getPost('indicateurs_lecteur') ?: '[]';
+        $decodedPage = is_string($indPage) ? json_decode($indPage, true) : null;
+        $decodedLect = is_string($indLec) ? json_decode($indLec, true) : null;
 
-        if (json_decode($indPage) === null || json_decode($indLec) === null) {
-            return redirect()->back()->withInput()->with('error', 'Le format JSON des indicateurs est invalide.');
+        $validIndicators = static function ($indicators): bool {
+            if (!is_array($indicators)) {
+                return false;
+            }
+
+            foreach ($indicators as $indicator) {
+                if (!is_string($indicator) || trim($indicator) === '') {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        if (!$validIndicators($decodedPage) || !$validIndicators($decodedLect)) {
+            return redirect()->back()->withInput()->with('error', 'Les indicateurs doivent être des tableaux JSON contenant uniquement des chaînes non vides.');
+        }
+
+        $regexEpisode = $this->request->getPost('regex_episode');
+        if (!is_string($regexEpisode) || @preg_match($regexEpisode, '') === false) {
+            return redirect()->back()->withInput()->with('error', 'L’expression régulière des épisodes est invalide.');
         }
 
         $id = $this->request->getPost('id');
         $data = [
             'domain' => $this->request->getPost('domain'),
-            'regex_episode' => $this->request->getPost('regex_episode'),
+            'regex_episode' => $regexEpisode,
             'indicateurs_page_invalide' => $indPage,
             'indicateurs_lecteur' => $indLec,
             'is_active' => $this->request->getPost('is_active') ? 1 : 0,
