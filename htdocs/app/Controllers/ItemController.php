@@ -217,9 +217,12 @@ class ItemController extends BaseController
                 }
 
                 if ($suggestionSelected && $progressChanged && !empty($data['saison']) && !empty($data['episode'])) {
-                    $globalData = $this->syncGlobalEpisodesWithTMDB($item);
+                    $globalData = $this->syncGlobalEpisodesWithTMDB($item, true);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
+                    if (isset($globalData['total_episodes'])) {
+                        $item->total_episodes = $globalData['total_episodes'];
+                    }
                 }
 
                 $this->model->save($item);
@@ -238,9 +241,12 @@ class ItemController extends BaseController
                 $item = new Item($data);
                 // Ne récupère les totaux globaux que si l'utilisateur a choisi une suggestion.
                 if ($suggestionSelected && !empty($data['saison']) && !empty($data['episode'])) {
-                    $globalData = $this->syncGlobalEpisodesWithTMDB($item);
+                    $globalData = $this->syncGlobalEpisodesWithTMDB($item, true);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
+                    if (isset($globalData['total_episodes'])) {
+                        $item->total_episodes = $globalData['total_episodes'];
+                    }
                 }
 
                 $this->model->save($item);
@@ -896,10 +902,11 @@ class ItemController extends BaseController
     private function syncGlobalEpisodesWithTMDB(Item $item, bool $updateSeasonTotal = false): array
     {
         $apiKey = trim((string) env('TMDB_API_KEY', ''));
-        $episodeGlobal = (int) $item->episode;
+        $currentEpisode = max(1, (int) $item->episode);
+        $currentSeason = max(1, (int) $item->saison);
+        $episodeGlobal = $currentEpisode;
         $totalEpisodesGlobal = null;
         $seasonTotalEpisodes = null;
-        $currentSaison = (int) $item->saison;
 
         if ('' === $apiKey) {
             return [
@@ -914,67 +921,64 @@ class ItemController extends BaseController
         ]);
 
         try {
-            $url = 'https://api.themoviedb.org/3/search/multi?query=' . urlencode($item->titre) . "&api_key={$apiKey}&language=fr-FR";
-            $response = $client->get($url);
+            // Utiliser la recherche TV dédiée : search/multi pouvait renvoyer
+            // un résultat secondaire avant la série réellement recherchée.
+            $searchUrl = 'https://api.themoviedb.org/3/search/tv?query='
+                . urlencode((string) $item->titre)
+                . "&api_key={$apiKey}&language=fr-FR";
+            $searchResponse = $client->get($searchUrl);
 
-            if (200 === $response->getStatusCode()) {
-                $body = json_decode((string) $response->getBody(), true);
+            if (200 === $searchResponse->getStatusCode()) {
+                $searchBody = json_decode((string) $searchResponse->getBody(), true);
+                $tvId = (int) ($searchBody['results'][0]['id'] ?? 0);
 
-                if (!empty($body['results'])) {
-                    foreach ($body['results'] as $result) {
-                        if (isset($result['media_type']) && 'tv' === $result['media_type'] && isset($result['id'])) {
-                            $tvUrl = "https://api.themoviedb.org/3/tv/{$result['id']}?api_key={$apiKey}&language=fr-FR";
-                            $tvResponse = $client->get($tvUrl);
+                if ($tvId > 0) {
+                    $tvUrl = "https://api.themoviedb.org/3/tv/{$tvId}?api_key={$apiKey}&language=fr-FR";
+                    $tvResponse = $client->get($tvUrl);
 
-                            if (200 === $tvResponse->getStatusCode()) {
-                                $tvBody = json_decode((string) $tvResponse->getBody(), true);
-                                $totalEpisodesGlobal = $tvBody['number_of_episodes'] ?? null;
-                                $tmdbTotalSaisons = $tvBody['number_of_seasons'] ?? 1;
+                    if (200 === $tvResponse->getStatusCode()) {
+                        $tvBody = json_decode((string) $tvResponse->getBody(), true);
+                        $totalEpisodesGlobal = isset($tvBody['number_of_episodes'])
+                            ? (int) $tvBody['number_of_episodes']
+                            : null;
 
-                                if ($currentSaison > 1 && $currentSaison > $tmdbTotalSaisons && $totalEpisodesGlobal > 0) {
-                                    $currentTotalEpisodes = (int) $item->total_episodes;
+                        $previousEpisodes = 0;
+                        $targetSeasonFound = false;
 
-                                    if ($currentTotalEpisodes > 0 && $totalEpisodesGlobal >= $currentTotalEpisodes) {
-                                        $previousEpisodes = $totalEpisodesGlobal - $currentTotalEpisodes;
-                                        $episodeGlobal = $previousEpisodes + (int) $item->episode;
-                                    } else {
-                                        $jikanEps = $this->fetchSeasonEpisodesFromJikan((string) $item->titre, $currentSaison);
-                                        if (null !== $jikanEps && $jikanEps > 0 && $totalEpisodesGlobal >= $jikanEps) {
-                                            $previousEpisodes = $totalEpisodesGlobal - $jikanEps;
-                                            $episodeGlobal = $previousEpisodes + (int) $item->episode;
-                                            $seasonTotalEpisodes = $jikanEps;
-                                            $item->total_episodes = $jikanEps;
-                                        }
-                                    }
-                                    if ((int) $item->total_saisons < $currentSaison) {
-                                        $item->total_saisons = $currentSaison;
-                                    }
-                                } else {
-                                    if (isset($tvBody['seasons']) && is_array($tvBody['seasons'])) {
-                                        $previousEpisodes = 0;
-                                        foreach ($tvBody['seasons'] as $season) {
-                                            $seasonNum = (int) ($season['season_number'] ?? -1);
-                                            $epCount = (int) ($season['episode_count'] ?? 0);
+                        foreach ($tvBody['seasons'] ?? [] as $season) {
+                            $seasonNumber = (int) ($season['season_number'] ?? -1);
+                            $episodeCount = (int) ($season['episode_count'] ?? 0);
 
-                                            if ($seasonNum > 0 && $seasonNum < $currentSaison) {
-                                                $previousEpisodes += $epCount;
-                                            } elseif ($seasonNum === $currentSaison && $epCount > 0) {
-                                                $seasonTotalEpisodes = $epCount;
-                                            }
-                                        }
-                                        if ($currentSaison > 1) {
-                                            $episodeGlobal = $previousEpisodes + (int) $item->episode;
-                                        }
-                                    }
-                                }
+                            if ($seasonNumber > 0 && $seasonNumber < $currentSeason) {
+                                $previousEpisodes += max(0, $episodeCount);
+                            } elseif ($seasonNumber === $currentSeason && $episodeCount > 0) {
+                                $seasonTotalEpisodes = $episodeCount;
+                                $targetSeasonFound = true;
                             }
-                            break;
+                        }
+
+                        if (!$targetSeasonFound) {
+                            $seasonTotalEpisodes = $this->fetchSeasonEpisodesFromJikan(
+                                (string) $item->titre,
+                                $currentSeason
+                            );
+                        }
+
+                        // Ne calculer l'index global que si le nombre d'épisodes
+                        // de la saison courante est connu. Cela évite de confondre
+                        // l'épisode local (ex. S2E1) avec l'épisode global (ex. E11).
+                        if (null !== $seasonTotalEpisodes && $seasonTotalEpisodes > 0) {
+                            $episodeGlobal = $previousEpisodes + min($currentEpisode, $seasonTotalEpisodes);
+                        }
+
+                        if ((int) $item->total_saisons < (int) ($tvBody['number_of_seasons'] ?? 0)) {
+                            $item->total_saisons = (int) $tvBody['number_of_seasons'];
                         }
                     }
                 }
             }
-        } catch (\Throwable $e) {
-            // Silence
+        } catch (\\Throwable $e) {
+            log_message('warning', 'Synchronisation des épisodes TMDB impossible : ' . $e->getMessage());
         }
 
         $result = [
@@ -982,7 +986,7 @@ class ItemController extends BaseController
             'total_episodes_global' => $totalEpisodesGlobal,
         ];
 
-        if ($updateSeasonTotal && null !== $seasonTotalEpisodes) {
+        if ($updateSeasonTotal && null !== $seasonTotalEpisodes && $seasonTotalEpisodes > 0) {
             $result['total_episodes'] = $seasonTotalEpisodes;
         }
 
