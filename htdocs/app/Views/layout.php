@@ -93,7 +93,15 @@
     <!-- Gestion du cache des assets -->
     <?php
     $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $styleCssVersion = file_exists(FCPATH . 'assets/css/laptop/style.css') ? filemtime(FCPATH . 'assets/css/laptop/style.css') : '1';
+    $laptopCssFiles = [
+        'base-layout.css',
+        'navigation-search.css',
+        'sections-cards.css',
+        'ui-components.css',
+        'profile.css',
+        'avatars.css',
+        'navigation-progress.css',
+    ];
     $mobileCssVersion = file_exists(FCPATH . 'assets/css/mobile/style.css') ? filemtime(FCPATH . 'assets/css/mobile/style.css') : '1';
     $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
@@ -103,7 +111,12 @@
     $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/style.css?v=' . $styleCssVersion); ?>">
+    <?php foreach ($laptopCssFiles as $laptopCssFile) {
+        $laptopCssPath = FCPATH . 'assets/css/laptop/' . $laptopCssFile;
+        $laptopCssVersion = file_exists($laptopCssPath) ? filemtime($laptopCssPath) : '1';
+    ?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/laptop/' . $laptopCssFile . '?v=' . $laptopCssVersion); ?>">
+    <?php } ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/mobile/style.css?v=' . $mobileCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
