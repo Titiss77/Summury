@@ -61,7 +61,7 @@
             <p
                 class="php-css-9buk6p">
                 Vous avez déjà un compte ? <a href="<?php echo url_to('login'); ?>"
-                    style="font-weight: 700; color: var(--primary); text-decoration: underline transparent; transition: text-decoration-color 0.2s;">Se
+                    class="php-css-10gt1z5">Se
                     connecter</a>
             </p>
         </form>
