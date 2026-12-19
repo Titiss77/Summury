@@ -612,8 +612,7 @@
             </div>
             <div>
                 <h4 class="php-css-1l32vf1">Informations</h4>
-                <ul class="php-css-1vyy47e"
-                    class="footer-links">
+                <ul class="footer-links php-css-1vyy47e">
                     <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
                     <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
                     <li><a href="<?php echo base_url('v'); ?>">Politique de confidentialité</a></li>
