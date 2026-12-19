@@ -15,7 +15,7 @@
                 Le site <strong><?php echo env('SITENAME'); ?></strong> est un projet personnel.<br>
                 Directeur de la publication : <?php echo env('PSEUDO'); ?><br>
                 Contact : <a href="mailto:<?php echo env('EMAILPRO'); ?>"
-                    style="color: var(--primary);"><?php echo env('EMAILPRO'); ?></a>
+                    class="legal-contact-link"><?php echo env('EMAILPRO'); ?></a>
             </p>
 
             <h3 class="php-css-1awaaey">2. Hébergement</h3>
