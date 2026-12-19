@@ -1253,3 +1253,6 @@ div.logo {
 .avatar-size-38{width:38px;height:38px}
 .avatar-size-40{width:40px;height:40px}
 .avatar-size-56{width:56px;height:56px}
+
+/* htdocs/app/Views/layout.php */
+.php-css-x5z2z0{color:inherit; font-family: var(--title-font-family);}
