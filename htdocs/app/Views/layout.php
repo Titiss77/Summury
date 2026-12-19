@@ -597,8 +597,7 @@
             </div>
             <div>
                 <h4 class="php-css-1l32vf1">Navigation</h4>
-                <ul class="php-css-1vyy47e"
-                    class="footer-links">
+                <ul class="footer-links php-css-1vyy47e">
                     <li><a href="<?php echo base_url('/'); ?>">Accueil</a></li>
                     <?php if (auth()->loggedIn()) { ?>
                     <li><a href="<?php echo base_url('p'); ?>">Mon Profil</a></li>
