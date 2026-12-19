@@ -32,7 +32,7 @@
             coup.
         </p>
         <form action="<?php echo base_url('a/b'); ?>" method="post"
-            style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            class="php-css-3989om">
             <?php echo csrf_field(); ?>
             <select name="old_domain" required
                 class="php-css-1r0o1ry">
@@ -73,22 +73,22 @@
                     <td class="php-css-nglhh8">
                         <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/approve'); ?>"
-                                method="post" style="display: inline; margin: 0;">
+                                method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-1o000gf"
                                    >Confirmer
                                     mort</button>
                             </form>
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/reject'); ?>"
-                                method="post" style="display: inline; margin: 0;">
+                                method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-cqbjrn"
                                    >Rejeter
                                     / fonctionnel</button>
                             </form>
                             <a href="<?php echo esc($report['url_testee'], 'attr'); ?>" target="_blank"
-                                rel="noopener noreferrer" class="btn-action"
-                                style="background: var(--text-muted); color: #fff;">Tester</a>
+                                rel="noopener noreferrer" class="btn-action php-css-t11530"
+                               >Tester</a>
                         </div>
                     </td>
                 </tr>
@@ -143,7 +143,7 @@
                     <td class="php-css-nglhh8">
                         <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/fnd'); ?>" method="post"
-                                style="display: inline; margin: 0;">
+                                class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="url" value="<?php echo esc($url, 'attr'); ?>">
                                 <button type="submit" class="btn-action php-css-rm3ooi"
@@ -152,7 +152,7 @@
                                     Négatif</button>
                             </form>
                             <a href="<?php echo esc($url, 'attr'); ?>" target="_blank" rel="noopener noreferrer"
-                                class="btn-action" style="background: var(--text-muted); color: #fff;">Tester le
+                                class="btn-action php-css-t11530">Tester le
                                 lien</a>
                         </div>
                     </td>
@@ -200,7 +200,7 @@
                     <td class="php-css-nglhh8">
                         <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/d/valid/' . $validDomain['id'] . '/dead'); ?>"
-                                method="post" style="display: inline; margin: 0;">
+                                method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-1o000gf"
                                    
@@ -209,8 +209,8 @@
                                 </button>
                             </form>
                             <a href="<?php echo esc($validDomain['url'], 'attr'); ?>" target="_blank"
-                                rel="noopener noreferrer" class="btn-action"
-                                style="background: var(--text-muted); color: #fff;">Tester le lien</a>
+                                rel="noopener noreferrer" class="btn-action php-css-t11530"
+                               >Tester le lien</a>
                         </div>
                     </td>
                 </tr>
