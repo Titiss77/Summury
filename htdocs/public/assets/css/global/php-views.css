@@ -165,3 +165,111 @@
 .php-css-1vgc6ll{display:flex;gap:.5rem;flex-wrap:wrap}
 
 .php-css-4y4qie{font-size:1.2rem;font-weight:800;margin:0 0 1rem}
+
+.php-css-1iznyu5{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800}
+
+.php-css-17er5t1{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800}
+
+.php-css-1kxcrv9{margin-top: 4rem; padding: 3rem 0 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color);}
+
+.php-css-k5cc7w{display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;}
+
+.php-css-1axu8az{color: var(--text-main); font-size: 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;}
+
+.php-css-u8x9cz{color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;}
+
+.php-css-1l32vf1{color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;}
+
+.php-css-1vyy47e{list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;}
+
+.php-css-2sypah{text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border-color);}
+
+.php-css-3y59hu{color: var(--text-muted); font-size: 0.85rem; margin: 0;}
+
+.php-css-4sl1p5{display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid var(--border-color); padding: 15px 25px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 9999; flex-direction: row; align-items: center; gap: 20px; width: 90%; max-width: 600px;}
+
+.php-css-f9erj8{margin: 0; font-size: 0.9rem; color: var(--text-main);}
+
+.php-css-1pllprs{padding: 8px 16px; white-space: nowrap;}
+
+.php-css-10v9ukx{text-align: center; padding: 5rem 2rem; background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 100%); border-radius: var(--radius-md); margin-bottom: 3rem; border: 1px solid var(--border-color);}
+
+.php-css-bb6vz4{font-size: 2.8rem; color: var(--text-main); margin-bottom: 1.5rem; font-weight: 800; letter-spacing: -0.02em;}
+
+.php-css-19irvnf{color: var(--primary);}
+
+.php-css-12bd9ge{font-size: 1.15rem; color: var(--text-muted); max-width: 700px; margin: 0 auto 2.5rem auto; line-height: 1.6;}
+
+.php-css-u31oq7{display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;}
+
+.php-css-108bvwu{text-align: center; margin-bottom: 3rem;}
+
+.php-css-zc35u9{color: var(--text-main); font-size: 1.6rem; font-weight: 700;}
+
+.php-css-t00jq{color: var(--text-muted); font-size: 1.05rem; max-width: 600px; margin: 0 auto;}
+
+.php-css-ud271p{display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;}
+
+.php-css-1qo4d1q{margin-top: 2rem;}
+
+.php-css-qtsz96{color: var(--text-main);}
+
+.php-css-1rws4vo{display: flex; align-items: center; gap: 10px; cursor: pointer; outline: none;}
+
+.php-css-1p631u5{padding-top: 15px;}
+
+.php-css-1p3jm1b{margin-top: 15px; margin-bottom: 15px; margin-left: 10px;}
+
+.php-css-l6y8ag{display: flex; align-items: center; gap: 10px; margin-bottom: 15px;}
+
+.php-css-z23h3m{margin: 0; font-size: 1.05rem; color: var(--text-main); opacity: 0.6; text-transform: uppercase; font-weight: 700; letter-spacing: 1px;}
+
+.php-css-1g1dgeu{flex-grow: 1; height: 1px; background-color: var(--border-color); opacity: 0.4;}
+
+.php-css-ej0hk4{background-color: var(--warning); color: var(--text-main); padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.8rem; display: inline-block; margin-top: 5px; margin-bottom: 5px;}
+
+.php-css-1y8tz7n{display: flex; flex-direction: column; align-items: center;}
+
+.php-css-1j7r0rk{white-space: nowrap; color: var(--text-muted);}
+
+.php-css-1uu9g9o{background-color: var(--danger); color: #fff;}
+
+.php-css-18y5t9n{white-space: nowrap; color: var(--text-muted); font-size: 0.85rem;}
+
+.php-css-1fwylfv{color: var(--text-muted); font-size: 0.9rem;}
+
+.php-css-boofho{color: var(--danger);}
+
+.php-css-11kxckb{margin-bottom: 2.5rem;}
+
+.php-css-1vkpsqq{color: var(--text-muted);}
+
+.php-css-28y9nb{font-size: 0.8rem; color: var(--text-muted); margin: 0;}
+
+.php-css-1kok0w1{font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;}
+
+.php-css-3s0s19{font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;}
+
+.php-css-1bm3fuh{justify-content: space-between;}
+
+.php-css-1en0y2t{background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;}
+
+.php-css-8fhz6p{margin-top: 3rem;}
+
+.php-css-kyrhup{display: grid; gap: 0.75rem;}
+
+.php-css-1ghf6a2{justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md);}
+
+.php-css-1yei542{display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 15px;}
+
+.php-css-16ogups{margin: 0;}
+
+.php-css-2x3xb3{display: flex; gap: 10px;}
+
+.php-css-l10jcj{margin-bottom: 10px;}
+
+.php-css-gn2x8m{background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;}
+
+.php-css-1qkbaty{background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--success); font-weight: bold;}
+
+.php-css-w8hqj2{background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--danger);}
