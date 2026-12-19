@@ -274,8 +274,7 @@
                                             }
                                             if ('Terminé' !== $item->status && $isCheckable) {
                                                 ?>
-                                            <div class="live-status" id="live-status-<?php echo $item->id; ?>"
-                                                style="font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; text-align: center; color: var(--info);">
+                                            <div class="live-status" id="live-status-<?php echo $item->id; ?>" class="live-status-indicator">
                                                 Vérification...</div>
                                             <?php } ?>
 
