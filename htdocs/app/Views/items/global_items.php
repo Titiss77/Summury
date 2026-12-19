@@ -6,15 +6,15 @@
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
-<div style="margin-bottom: 2.5rem;">
+<div class="php-css-11kxckb">
     <h2>Cartes intéressantes</h2>
-    <p style="color: var(--text-muted);">Voici les cartes publiques créées par la communauté. (Non vérifiées par
+    <p class="php-css-1vkpsqq">Voici les cartes publiques créées par la communauté. (Non vérifiées par
         l'Admin).</p>
 </div>
 
 <?php if (empty($items)) { ?>
 <div class="empty-state">
-    <h3 style="color: var(--text-main);">Aucune carte publique à transférer.</h3>
+    <h3 class="php-css-qtsz96">Aucune carte publique à transférer.</h3>
     <p>Les cartes partagées par les utilisateurs apparaîtront ici.</p>
 </div>
 <?php } else { ?>
@@ -52,7 +52,7 @@
                 </p>
                 <?php } ?>
 
-                <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Status :
+                <p class="php-css-28y9nb">Status :
                     <span
                         id="status-text-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->status); ?></span>
                 </p>
@@ -64,7 +64,7 @@
                 if ($isPendingNew || $hasPendingRevision) {
                     ?>
                 <div
-                    style="background-color: var(--warning); color: var(--text-main); padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.8rem; display: inline-block; margin-top: 5px; margin-bottom: 5px;">
+                    class="php-css-ej0hk4">
                     <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
                 </div>
                 <?php } ?>
@@ -75,7 +75,7 @@
 
                 <div class="card-badges">
                     <?php if (!empty($item->saison)) { ?>
-                    <div style="display: flex; flex-direction: column; align-items: center;">
+                    <div class="php-css-1y8tz7n">
                         <span class="badge badge-season">
                             Saison <span
                                 id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->saison); ?></span><?php if (!empty($item->total_saisons)) {
@@ -85,16 +85,16 @@
                         <?php if (!empty($item->total_saisons) && !empty($item->saison)) {
                             $saisons_restantes = max(0, $item->total_saisons - $item->saison);
                             if ($saisons_restantes > 0) {
-                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$saisons_restantes} restantes)</span>";
+                                echo "<span class="php-css-1kok0w1">({$saisons_restantes} restantes)</span>";
                             } else {
-                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminée</span>";
+                                echo "<span class="php-css-3s0s19">Terminée</span>";
                             }
                         } ?>
                     </div>
                     <?php } ?>
 
                     <?php if (!empty($item->episode)) { ?>
-                    <div style="display: flex; flex-direction: column; align-items: center;">
+                    <div class="php-css-1y8tz7n">
                         <span class="badge badge-episode">
                             Ép. <span
                                 id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->episode); ?></span><span
@@ -111,9 +111,9 @@
                         <?php if (!empty($item->total_episodes) && !empty($item->episode)) {
                             $restants = max(0, $item->total_episodes - $item->episode);
                             if ($restants > 0) {
-                                echo "<span style='font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;'>({$restants} restants)</span>";
+                                echo "<span class="php-css-1kok0w1">({$restants} restants)</span>";
                             } else {
-                                echo "<span style='font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;'>Terminé</span>";
+                                echo "<span class="php-css-3s0s19">Terminé</span>";
                             }
                         } ?>
                     </div>
@@ -130,20 +130,20 @@
             <?php } ?>
         </a>
 
-        <div class="card-actions-bottom" style="justify-content: space-between;">
+        <div class="card-actions-bottom php-css-1bm3fuh">
             <?php if (!empty($canManageTransfers)) { ?>
             <form action="<?php echo base_url('g/' . (int) $item->id . '/leave'); ?>" method="post"
                 style="display: inline; margin: 0;">
                 <?php echo csrf_field(); ?>
-                <button type="submit" class="btn-icon btn-leave-sm"
-                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Laisser</button>
+                <button type="submit" class="btn-icon btn-leave-sm php-css-1en0y2t"
+                   >Laisser</button>
             </form>
             <?php } ?>
             <form action="<?php echo base_url('u/' . esc($item->id)); ?>" method="post"
                 style="display: inline; margin: 0;">
                 <?php echo csrf_field(); ?>
-                <button type="submit" class="btn-icon btn-edit-sm"
-                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">S'approprier
+                <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
+                   >S'approprier
                     la
                     carte (Admin)</button>
             </form>
@@ -154,25 +154,25 @@
 <?php } ?>
 
 <?php if (!empty($canManageTransfers)) { ?>
-<section style="margin-top: 3rem;">
+<section class="php-css-8fhz6p">
     <h3>Cartes transférées à l’administration</h3>
     <?php if (empty($transferredItems)) { ?>
-    <p style="color: var(--text-muted);">Aucune carte transférée à rendre pour le moment.</p>
+    <p class="php-css-1vkpsqq">Aucune carte transférée à rendre pour le moment.</p>
     <?php } else { ?>
-    <div style="display: grid; gap: 0.75rem;">
+    <div class="php-css-kyrhup">
         <?php foreach ($transferredItems as $transferredItem) { ?>
-        <div class="card-actions-bottom"
-            style="justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+        <div class="card-actions-bottom php-css-1ghf6a2"
+           >
             <div>
                 <strong><?php echo htmlspecialchars($transferredItem->titre); ?></strong>
-                <span style="color: var(--text-muted);"> — propriétaire d’origine :
+                <span class="php-css-1vkpsqq"> — propriétaire d’origine :
                     <?php echo htmlspecialchars((string) $transferredItem->original_owner_name); ?></span>
             </div>
             <form action="<?php echo base_url('g/' . (int) $transferredItem->id . '/return'); ?>" method="post"
                 style="display: inline; margin: 0;">
                 <?php echo csrf_field(); ?>
-                <button type="submit" class="btn-icon btn-edit-sm"
-                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Rendre à son propriétaire</button>
+                <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
+                   >Rendre à son propriétaire</button>
             </form>
         </div>
         <?php } ?>
@@ -182,25 +182,25 @@
 <?php } ?>
 
 <?php if (!empty($canManageTransfers)) { ?>
-<section style="margin-top: 2rem;">
+<section class="php-css-1qo4d1q">
     <h3>Cartes ignorées</h3>
     <?php if (empty($ignoredItems)) { ?>
-    <p style="color: var(--text-muted);">Aucune carte ignorée.</p>
+    <p class="php-css-1vkpsqq">Aucune carte ignorée.</p>
     <?php } else { ?>
-    <div style="display: grid; gap: 0.75rem;">
+    <div class="php-css-kyrhup">
         <?php foreach ($ignoredItems as $ignoredItem) { ?>
-        <div class="card-actions-bottom"
-            style="justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+        <div class="card-actions-bottom php-css-1ghf6a2"
+           >
             <div>
                 <strong><?php echo htmlspecialchars($ignoredItem->titre); ?></strong>
-                <span style="color: var(--text-muted);"> — propriétaire :
+                <span class="php-css-1vkpsqq"> — propriétaire :
                     <?php echo htmlspecialchars((string) ($ignoredItem->owner_name ?? 'Compte supprimé')); ?></span>
             </div>
             <form action="<?php echo base_url('g/' . (int) $ignoredItem->id . '/reconsider'); ?>" method="post"
                 style="display: inline; margin: 0;">
                 <?php echo csrf_field(); ?>
-                <button type="submit" class="btn-icon btn-edit-sm"
-                    style="background: none; border: none; padding: 0; cursor: pointer; font-family: inherit;">Reproposer</button>
+                <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
+                   >Reproposer</button>
             </form>
         </div>
         <?php } ?>
