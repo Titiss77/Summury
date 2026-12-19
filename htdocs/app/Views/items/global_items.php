@@ -133,14 +133,14 @@
         <div class="card-actions-bottom php-css-1bm3fuh">
             <?php if (!empty($canManageTransfers)) { ?>
             <form action="<?php echo base_url('g/' . (int) $item->id . '/leave'); ?>" method="post"
-                style="display: inline; margin: 0;">
+                class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-leave-sm php-css-1en0y2t"
                    >Laisser</button>
             </form>
             <?php } ?>
             <form action="<?php echo base_url('u/' . esc($item->id)); ?>" method="post"
-                style="display: inline; margin: 0;">
+                class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
                    >S'approprier
@@ -169,7 +169,7 @@
                     <?php echo htmlspecialchars((string) $transferredItem->original_owner_name); ?></span>
             </div>
             <form action="<?php echo base_url('g/' . (int) $transferredItem->id . '/return'); ?>" method="post"
-                style="display: inline; margin: 0;">
+                class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
                    >Rendre à son propriétaire</button>
@@ -197,7 +197,7 @@
                     <?php echo htmlspecialchars((string) ($ignoredItem->owner_name ?? 'Compte supprimé')); ?></span>
             </div>
             <form action="<?php echo base_url('g/' . (int) $ignoredItem->id . '/reconsider'); ?>" method="post"
-                style="display: inline; margin: 0;">
+                class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
                    >Reproposer</button>
