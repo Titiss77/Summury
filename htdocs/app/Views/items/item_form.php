@@ -165,18 +165,39 @@
 
         <div class="form-group">
             <label for="lien" class="form-label">Lien (URL) :</label>
+            <details class="url-template-helper" id="url-template-helper">
+                <summary>Assistant de modèle d’URL (saison / épisode)</summary>
+                <div class="url-template-helper-content">
+                    <p>Colle d’abord une URL réelle dans le champ ci-dessous. Sélectionne ensuite le numéro de saison ou d’épisode dans l’URL, puis clique sur le bouton correspondant : le numéro sera remplacé automatiquement par le bon marqueur.</p>
+                    <div class="url-template-token-actions">
+                        <button type="button" class="btn btn-cancel btn-sm" data-url-token="{s}">Remplacer la sélection par {s}</button>
+                        <button type="button" class="btn btn-cancel btn-sm" data-url-token="{ep}">Épisode : 1</button>
+                        <button type="button" class="btn btn-cancel btn-sm" data-url-token="{ep2}">Épisode : 01</button>
+                        <button type="button" class="btn btn-cancel btn-sm" data-url-token="{ep3}">Épisode : 001</button>
+                        <button type="button" class="btn btn-cancel btn-sm" data-url-token="{ep4}">Épisode : 0001</button>
+                    </div>
+                    <div class="url-template-preview">
+                        <label for="url-preview-season">Aperçu — saison</label>
+                        <input type="number" id="url-preview-season" min="0" value="2" class="form-control">
+                        <label for="url-preview-episode">épisode</label>
+                        <input type="number" id="url-preview-episode" min="0" value="3" class="form-control">
+                    </div>
+                    <p class="url-template-preview-result" id="url-template-preview" aria-live="polite">L’aperçu apparaîtra ici.</p>
+                    <small>Exemple : <code>https://exemple.com/saison-1/episode-1</code> devient <code>https://exemple.com/saison-{s}/episode-{ep}</code>. Le modèle se met à jour dans le champ Lien ; les valeurs d’aperçu ne sont pas enregistrées.</small>
+                </div>
+            </details>
             <small class="php-css-lbao6p">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
-                    class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
+                    class="bi bi-lightbulb-fill" viewBox="0 0 16 16" aria-hidden="true">
                     <path
                         d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13h-5a.5.5 0 0 1-.46-.302l-.761-1.77a2 2 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m3 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1-.5-.5" />
                 </svg>
-                Astuce : <b>{s}</b> = saison, <b>{ep}</b> = épisode normal (1). <br>
-                Utilise <b>{ep2}</b>, <b>{ep3}</b> ou <b>{ep4}</b> pour forcer les zéros (ex: <b>01</b>, <b>001</b>,
-                <b>0001</b>).
+                Les marqueurs sont remplacés automatiquement lors de l’ouverture d’une carte : <b>{s}</b> = saison,
+                <b>{ep}</b> = épisode, <b>{ep2}</b> = 01, <b>{ep3}</b> = 001, <b>{ep4}</b> = 0001.
             </small>
             <input type="text" id="lien" name="lien" class="form-control"
-                value="<?php echo htmlspecialchars($item->lien ?? ''); ?>">
+                value="<?php echo htmlspecialchars($item->lien ?? ''); ?>"
+                placeholder="https://exemple.com/saison-1/episode-1">
         </div>
 
         <fieldset id="progress-fields" class="form-group php-css-p2bsb">
@@ -305,6 +326,70 @@
     });
 
     rebuildSubCategories(subSelect.dataset.initialSubcategory || '');
+})();
+
+// Assistant d’URL : remplace uniquement le texte sélectionné, sans deviner
+// quelle partie numérique de l’adresse correspond à la saison ou à l’épisode.
+(function() {
+    const linkInput = document.getElementById('lien');
+    const preview = document.getElementById('url-template-preview');
+    const seasonInput = document.getElementById('url-preview-season');
+    const episodeInput = document.getElementById('url-preview-episode');
+    if (!linkInput || !preview) return;
+
+    let selectionStart = linkInput.selectionStart || 0;
+    let selectionEnd = linkInput.selectionEnd || 0;
+
+    function rememberSelection() {
+        selectionStart = linkInput.selectionStart || 0;
+        selectionEnd = linkInput.selectionEnd || 0;
+    }
+
+    function updatePreview() {
+        const season = Math.max(0, Number.parseInt(seasonInput?.value || '2', 10) || 0);
+        const episode = Math.max(0, Number.parseInt(episodeInput?.value || '3', 10) || 0);
+        const ep2 = String(episode).padStart(2, '0');
+        const ep3 = String(episode).padStart(3, '0');
+        const ep4 = String(episode).padStart(4, '0');
+        const result = linkInput.value
+            .replaceAll('{s}', String(season))
+            .replaceAll('{ep4}', ep4)
+            .replaceAll('{ep3}', ep3)
+            .replaceAll('{ep2}', ep2)
+            .replaceAll('{ep}', String(episode));
+        preview.textContent = result || 'L’aperçu apparaîtra ici.';
+    }
+
+    ['select', 'keyup', 'mouseup', 'input'].forEach(eventName => {
+        linkInput.addEventListener(eventName, () => {
+            rememberSelection();
+            updatePreview();
+        });
+    });
+
+    document.querySelectorAll('[data-url-token]').forEach(button => {
+        button.addEventListener('pointerdown', event => event.preventDefault());
+        button.addEventListener('click', () => {
+            const token = button.dataset.urlToken;
+            if (selectionStart === selectionEnd) {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Sélectionne d’abord le numéro à remplacer dans l’URL.', 'info');
+                }
+                linkInput.focus();
+                return;
+            }
+
+            linkInput.setRangeText(token, selectionStart, selectionEnd, 'select');
+            rememberSelection();
+            linkInput.dispatchEvent(new Event('input', { bubbles: true }));
+            updatePreview();
+            linkInput.focus();
+        });
+    });
+
+    seasonInput?.addEventListener('input', updatePreview);
+    episodeInput?.addEventListener('input', updatePreview);
+    updatePreview();
 })();
 </script>
 
