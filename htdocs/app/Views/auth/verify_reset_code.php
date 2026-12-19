@@ -27,7 +27,7 @@
             </div>
             
             <p class="php-css-9buk6p">
-                <a href="<?php echo url_to('login'); ?>" style="font-weight: 700; color: var(--primary); text-decoration: underline transparent; transition: text-decoration-color 0.2s;">Annuler et retourner à la connexion</a>
+                <a href="<?php echo url_to('login'); ?>" class="php-css-10gt1z5">Annuler et retourner à la connexion</a>
             </p>
         </form>
     </div>
