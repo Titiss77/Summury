@@ -486,7 +486,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <tbody>
                             <?php foreach ($userReports as $rep) { ?>
                             <tr>
-                                <td style="white-space: nowrap; color: var(--text-muted);">
+                                <td class="php-css-1j7r0rk">
                                     <?php echo esc(date('d/m/Y H:i', strtotime($rep['created_at']))); ?>
                                 </td>
                                 <td><?php echo esc($rep['details']); ?></td>
@@ -702,7 +702,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                     </form>
                     <form action="<?php echo base_url('re'); ?>" method="post" style="display: inline; margin: 0;">
                         <?php echo csrf_field(); ?>
-                        <button type="submit" class="btn" style="background-color: var(--danger); color: #fff;"
+                        <button type="submit" class="btn php-css-1uu9g9o"
                             onclick="return confirm('ACTION IRRÉVERSIBLE : vider définitivement toute la corbeille ?');">Vider
                             la corbeille</button>
                     </form>
@@ -805,11 +805,11 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <tbody>
                             <?php foreach ($recentLogs as $log) { ?>
                             <tr>
-                                <td style="white-space: nowrap; color: var(--text-muted); font-size: 0.85rem;">
+                                <td class="php-css-18y5t9n">
                                     <?php echo esc(date('d/m/Y H:i', strtotime($log['created_at']))); ?>
                                 </td>
                                 <td><strong><?php echo esc($log['action']); ?></strong></td>
-                                <td style="color: var(--text-muted); font-size: 0.9rem;">
+                                <td class="php-css-1fwylfv">
                                     <?php echo esc($log['details']); ?></td>
                             </tr>
                             <?php } ?>
@@ -833,8 +833,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
 
         <div class="card shadow-card profile-card profile-card-danger">
             <div class="card-body">
-                <h3 style="color: var(--danger);">Supprimer mon compte</h3>
-                <p style="color: var(--text-muted); font-size: 0.9rem;">
+                <h3 class="php-css-boofho">Supprimer mon compte</h3>
+                <p class="php-css-1fwylfv">
                     Conformément au RGPD, vous disposez d'un droit d'effacement. La suppression de votre compte
                     effacera
                     définitivement toutes vos cartes privées, brouillons et données personnelles de nos
@@ -854,8 +854,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <button type="button" class="password-toggle" aria-label="Afficher le mot de passe"></button>
                     </div>
                     <div class="form-actions">
-                        <button type="submit" class="btn"
-                            style="background-color: var(--danger); color: #fff;">Supprimer
+                        <button type="submit" class="btn php-css-1uu9g9o"
+                           >Supprimer
                             définitivement mon compte</button>
                     </div>
                 </form>
