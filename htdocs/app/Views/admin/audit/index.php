@@ -7,59 +7,59 @@
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
 
-<div class="container" style="max-width: 1200px; margin: 0 auto; padding: 20px;">
+<div class="container php-css-1syhumo">
     <h2>Journal d'Audit & Sécurité</h2>
     <p>Historique des actions récentes effectuées sur la plateforme.</p>
 
-    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+    <div class="php-css-1lqqmtd">
         <a href="<?php echo base_url('a/d'); ?>" class="btn btn-warning">Gérer les liens morts</a>
     </div>
 
-    <div class="admin-table-container fade-in" style="margin-top: 20px;">
-        <table class="admin-table" style="width: 100%; border-collapse: collapse;">
+    <div class="admin-table-container fade-in php-css-wfrvv6">
+        <table class="admin-table php-css-13hlzwk">
             <thead>
                 <tr
-                    style="background-color: var(--bg-body); border-bottom: 2px solid var(--border-color); color: var(--text-main);">
-                    <th style="padding: 12px; text-align: left;">Date & Heure</th>
-                    <th style="padding: 12px; text-align: left;">Utilisateur</th>
-                    <th style="padding: 12px; text-align: left;">Action</th>
-                    <th style="padding: 12px; text-align: left;">Détails</th>
-                    <th style="padding: 12px; text-align: left;">Adresse IP</th>
+                    class="php-css-i3n08z">
+                    <th class="php-css-1qyeea5">Date & Heure</th>
+                    <th class="php-css-1qyeea5">Utilisateur</th>
+                    <th class="php-css-1qyeea5">Action</th>
+                    <th class="php-css-1qyeea5">Détails</th>
+                    <th class="php-css-1qyeea5">Adresse IP</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($logs)) { ?>
                 <tr>
-                    <td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">Aucun
+                    <td colspan="5" class="php-css-b8b3nt">Aucun
                         historique disponible.</td>
                 </tr>
                 <?php } else { ?>
                 <?php foreach ($logs as $log) { ?>
-                <tr style="border-bottom: 1px solid var(--border-color);">
-                    <td style="padding: 12px; font-size: 0.9em; color: var(--text-muted);">
+                <tr class="php-css-xk2p4e">
+                    <td class="php-css-18i57ia">
                         <?php echo date('d/m/Y H:i:s', strtotime($log['created_at'])); ?>
                     </td>
 
-                    <td style="padding: 12px;">
+                    <td class="php-css-nglhh8">
                         <?php if ($log['username']) { ?>
                         <span
-                            style="background: var(--primary); color: #fff; padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.85em;">
+                            class="php-css-fi8h81">
                             <?php echo esc($log['username']); ?>
                         </span>
                         <?php } else { ?>
-                        <span style="color: var(--text-muted); font-style: italic;">Système / Invité</span>
+                        <span class="php-css-bi7igm">Système / Invité</span>
                         <?php } ?>
                     </td>
 
-                    <td style="padding: 12px; font-weight: bold; color: var(--text-main);">
+                    <td class="php-css-cgf7cp">
                         <?php echo esc($log['action']); ?>
                     </td>
 
-                    <td style="padding: 12px; font-size: 0.9em; color: var(--text-muted);">
+                    <td class="php-css-18i57ia">
                         <?php echo esc($log['details']); ?>
                     </td>
 
-                    <td style="padding: 12px; font-size: 0.85em; font-family: monospace; color: var(--text-muted);">
+                    <td class="php-css-hrsg46">
                         <?php echo esc($log['ip_address']); ?>
                     </td>
                 </tr>
