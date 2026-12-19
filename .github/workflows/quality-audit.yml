@@ -42,7 +42,7 @@ jobs:
 
       - name: Analyse statique PHP
         working-directory: htdocs
-        run: vendor/bin/phpstan analyse app --no-progress --level=1 --memory-limit=1G
+        run: php vendor/bin/phpstan analyse app --no-progress --level=1 --memory-limit=1G
 
       - name: Exécuter PHPUnit
         working-directory: htdocs
