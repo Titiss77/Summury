@@ -57,13 +57,10 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           files = list(Path("htdocs/public/assets/css").rglob("*.css"))
           errors = []
           for path in files:
               text = path.read_text(encoding="utf-8")
-              text = re.sub(r"/\\*.*?\\*/", "", text, flags=re.S)
-              text = re.sub(r"'(?:\\\\.|[^'\\\\])*'|\"(?:\\\\.|[^\"\\\\])*\"", "", text)
               if text.count("{") != text.count("}"):
                   errors.append(f"{path}: {text.count('{')} accolades ouvrantes / {text.count('}')} fermantes")
           if errors:
