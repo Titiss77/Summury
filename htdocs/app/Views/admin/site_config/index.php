@@ -8,7 +8,7 @@
 </div>
 
 <div class="container fade-in">
-    <h2 class="header-title" style="margin-bottom: 2rem;">Configuration des Domaines (Scraping)</h2>
+    <h2 class="header-title php-css-mj9jwi">Configuration des Domaines (Scraping)</h2>
 
     <?php if (session()->has('message')) { ?>
     <div class="alert alert-success"><?php echo esc(session('message')); ?></div>
@@ -32,7 +32,7 @@
                 <?php foreach ($configs as $config) { ?>
                 <tr>
                     <td><strong><?php echo esc($config['domain']); ?></strong></td>
-                    <td style="font-family: monospace; color: var(--text-muted);">
+                    <td class="php-css-tyzxeo">
                         <?php echo esc($config['regex_episode']); ?></td>
                     <td>
                         <?php if ($config['is_active']) { ?>
@@ -48,8 +48,8 @@
                             <form action="<?php echo base_url('a/sc/delete/' . $config['id']); ?>" method="post"
                                 style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action btn-ban"
-                                    style="border: none; cursor: pointer; font-family: inherit;"
+                                <button type="submit" class="btn-action btn-ban php-css-19be48s"
+                                   
                                     onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette configuration ?');">Supprimer</button>
                             </form>
                         </div>
@@ -58,7 +58,7 @@
                 <?php } ?>
                 <?php if (empty($configs)) { ?>
                 <tr>
-                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">Aucune
+                    <td colspan="4" class="php-css-12hpohz">Aucune
                         configuration enregistrée.</td>
                 </tr>
                 <?php } ?>
