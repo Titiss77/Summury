@@ -7,12 +7,12 @@
 .dashboard-eyebrow{font-size:.76rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--primary);margin:0 0 .65rem}
 .dashboard-welcome h2{font-size:clamp(1.65rem,4vw,2.55rem);line-height:1.12;font-weight:850;letter-spacing:-.04em;margin:0 0 .7rem}
 .dashboard-welcome p{max-width:620px;color:var(--text-muted);margin:0;line-height:1.65}
-.dashboard-quick-actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.35rem}
+.dashboard-quick-actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.35rem; justify-content: center}
 .dashboard-quick-actions a{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.7rem 1rem;border-radius:var(--radius-md);font-weight:700;text-decoration:none}
 .dashboard-primary-action{background:var(--primary);color:var(--bg-body)}
 .dashboard-secondary-action{background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-main)}
 .dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem;margin:0 0 2rem}
-.dashboard-stat{padding:1.15rem 1.2rem;background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-lg);min-width:0}
+.dashboard-stat{padding:1.15rem 1.2rem;background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-lg);min-width:0; text-align:center}
 .dashboard-stat-label{display:block;color:var(--text-muted);font-size:.8rem;font-weight:650;margin-bottom:.5rem}
 .dashboard-stat-value{font-size:clamp(1.5rem,3vw,2rem);font-weight:850;letter-spacing:-.04em;line-height:1.1}
 .dashboard-stat-note{display:block;color:var(--text-subtle);font-size:.75rem;margin-top:.4rem}
