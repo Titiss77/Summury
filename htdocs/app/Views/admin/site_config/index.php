@@ -46,7 +46,7 @@
                             <a href="<?php echo base_url('a/sc/' . $config['id']); ?>"
                                 class="btn-action btn-edit">Modifier</a>
                             <form action="<?php echo base_url('a/sc/delete/' . $config['id']); ?>" method="post"
-                                style="display: inline; margin: 0;">
+                                class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action btn-ban php-css-19be48s"
                                    
