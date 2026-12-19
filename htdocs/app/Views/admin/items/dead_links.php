@@ -5,29 +5,29 @@
     <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
-<div class="container" style="max-width: 1200px; margin: 0 auto; padding: 20px;">
+<div class="container php-css-1syhumo">
     <div
-        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+        class="php-css-e4zxai">
         <div>
-            <h2 style="color: var(--danger); margin: 0;">Signalements de liens</h2>
-            <p style="margin: 5px 0 0 0;">Les signalements en attente doivent être vérifiés avant d’affecter les cartes.
+            <h2 class="php-css-1tlwea9">Signalements de liens</h2>
+            <p class="php-css-wfu82d">Les signalements en attente doivent être vérifiés avant d’affecter les cartes.
             </p>
         </div>
     </div>
 
     <?php if (session()->has('message')) { ?>
-    <div class="alert alert-success" style="margin-bottom: 20px;"><?php echo esc(session('message')); ?></div>
+    <div class="alert alert-success php-css-2c2equ"><?php echo esc(session('message')); ?></div>
     <?php } ?>
 
     <?php if (session()->has('error')) { ?>
-    <div class="alert alert-danger" style="margin-bottom: 20px;"><?php echo esc(session('error')); ?></div>
+    <div class="alert alert-danger php-css-2c2equ"><?php echo esc(session('error')); ?></div>
     <?php } ?>
 
     <div
-        style="background: var(--bg-body); padding: 15px 20px; border-radius: var(--radius-md); margin-bottom: 25px; border: 1px solid var(--border-color);">
-        <h4 style="margin-top: 0; color: var(--text-main); display: flex; align-items: center; gap: 8px;">🔄 Migration
+        class="php-css-18y78bl">
+        <h4 class="php-css-sx7ihq">🔄 Migration
             de Domaine</h4>
-        <p style="font-size: 0.9em; color: var(--text-muted); margin-bottom: 15px;">
+        <p class="php-css-kadefc">
             Sélectionnez l'ancien domaine et entrez la nouvelle adresse pour mettre à jour tous les liens cassés d'un
             coup.
         </p>
@@ -35,17 +35,17 @@
             style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <?php echo csrf_field(); ?>
             <select name="old_domain" required
-                style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-main);">
+                class="php-css-1r0o1ry">
                 <option value="">-- Sélectionner l'ancien domaine --</option>
                 <?php foreach ($domains as $domain) { ?>
                 <option value="<?php echo esc($domain); ?>"><?php echo esc($domain); ?></option>
                 <?php } ?>
             </select>
-            <span style="font-weight: bold; color: var(--text-muted);">➔</span>
+            <span class="php-css-1b1b9na">➔</span>
             <input type="text" name="new_domain" placeholder="Nouveau domaine (ex: https://site.fr)" required
-                style="flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-card); color: var(--text-main);">
-            <button type="submit" class="btn"
-                style="background: var(--primary); color: #fff; border: none; padding: 10px 15px; border-radius: var(--radius-md); cursor: pointer; font-weight: bold;"
+                class="php-css-1r0o1ry">
+            <button type="submit" class="btn php-css-h799o9"
+               
                 onclick="return confirm('⚠️ Attention : Cette action va chercher TOUTES les cartes contenant l\'ancien domaine et les modifier. Êtes-vous sûr ?')">
                 Mettre à jour les liens
             </button>
@@ -54,8 +54,8 @@
 
     <h3>Signalements en attente (<?php echo count($pendingReports); ?>)</h3>
     <?php if (!empty($pendingReports)) { ?>
-    <div class="admin-table-container fade-in" style="margin-bottom: 30px;">
-        <table class="admin-table" style="width: 100%; border-collapse: collapse;">
+    <div class="admin-table-container fade-in php-css-151s2k9">
+        <table class="admin-table php-css-13hlzwk">
             <thead>
                 <tr>
                     <th>Domaine</th>
@@ -66,24 +66,24 @@
             </thead>
             <tbody>
                 <?php foreach ($pendingReports as $report) { ?>
-                <tr style="border-bottom: 1px solid var(--border-color);">
-                    <td style="padding: 12px; font-family: monospace;"><?php echo esc($report['url_testee']); ?></td>
-                    <td style="padding: 12px;"><?php echo esc($report['titre']); ?></td>
-                    <td style="padding: 12px;"><?php echo esc($report['last_run']); ?></td>
-                    <td style="padding: 12px;">
-                        <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <tr class="php-css-xk2p4e">
+                    <td class="php-css-avsqhy"><?php echo esc($report['url_testee']); ?></td>
+                    <td class="php-css-nglhh8"><?php echo esc($report['titre']); ?></td>
+                    <td class="php-css-nglhh8"><?php echo esc($report['last_run']); ?></td>
+                    <td class="php-css-nglhh8">
+                        <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/approve'); ?>"
                                 method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action"
-                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;">Confirmer
+                                <button type="submit" class="btn-action php-css-1o000gf"
+                                   >Confirmer
                                     mort</button>
                             </form>
                             <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/reject'); ?>"
                                 method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action"
-                                    style="background: var(--success); color: #fff; border: none; cursor: pointer; font-family: inherit;">Rejeter
+                                <button type="submit" class="btn-action php-css-cqbjrn"
+                                   >Rejeter
                                     / fonctionnel</button>
                             </form>
                             <a href="<?php echo esc($report['url_testee'], 'attr'); ?>" target="_blank"
@@ -102,9 +102,9 @@
 
     <h3>Domaines confirmés comme morts</h3>
     <?php if (empty($deadItems)) { ?>
-    <div class="empty-state"
-        style="text-align: center; padding: 40px 0; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-md); border: 1px dashed var(--border-color); margin-bottom: 30px;">
-        <p style="font-size: 1.2em; margin: 0;">Aucun domaine n’a été signalé comme mort pour le moment.</p>
+    <div class="empty-state php-css-1r0ajtz"
+       >
+        <p class="php-css-1j2dn27">Aucun domaine n’a été signalé comme mort pour le moment.</p>
     </div>
     <?php
 } else {
@@ -117,8 +117,8 @@
         $grouped[$url][] = $item;
     }
     ?>
-    <div class="admin-table-container fade-in" style="margin-bottom: 30px;">
-        <table class="admin-table" style="width: 100%; border-collapse: collapse;">
+    <div class="admin-table-container fade-in php-css-151s2k9">
+        <table class="admin-table php-css-13hlzwk">
             <thead>
                 <tr>
                     <th>Domaine signalé cassé</th>
@@ -128,26 +128,26 @@
             </thead>
             <tbody>
                 <?php foreach ($grouped as $url => $items) { ?>
-                <tr style="background-color: var(--danger-bg); border-bottom: 1px solid var(--border-color);">
+                <tr class="php-css-2th44w">
                     <td
-                        style="padding: 12px; max-width: 300px; word-break: break-all; font-family: monospace; font-size: 0.9em; color: var(--danger);">
+                        class="php-css-1h7ss3p">
                         <strong><?php echo esc($url); ?></strong>
                     </td>
-                    <td style="padding: 12px;">
-                        <ul style="margin: 0; padding-left: 20px; font-size: 0.9em; color: var(--text-main);">
+                    <td class="php-css-nglhh8">
+                        <ul class="php-css-13lqk7o">
                             <?php foreach ($items as $i) { ?>
                             <li><strong><?php echo esc($i['titre']); ?></strong></li>
                             <?php } ?>
                         </ul>
                     </td>
-                    <td style="padding: 12px;">
-                        <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <td class="php-css-nglhh8">
+                        <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/fnd'); ?>" method="post"
                                 style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="url" value="<?php echo esc($url, 'attr'); ?>">
-                                <button type="submit" class="btn-action"
-                                    style="background-color: var(--warning); color: #fff; border: none; cursor: pointer; font-family: inherit;"
+                                <button type="submit" class="btn-action php-css-rm3ooi"
+                                   
                                     onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
                                     Négatif</button>
                             </form>
@@ -165,13 +165,13 @@
 
     <h3>Domaines déclarés comme valides (<?php echo count($validDomains ?? []); ?>)</h3>
     <?php if (empty($validDomains)) { ?>
-    <div class="empty-state"
-        style="text-align: center; padding: 40px 0; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
-        <p style="font-size: 1.2em; margin: 0;">Aucun domaine n’a été déclaré comme valide pour le moment.</p>
+    <div class="empty-state php-css-pbz725"
+       >
+        <p class="php-css-1j2dn27">Aucun domaine n’a été déclaré comme valide pour le moment.</p>
     </div>
     <?php } else { ?>
     <div class="admin-table-container fade-in">
-        <table class="admin-table" style="width: 100%; border-collapse: collapse;">
+        <table class="admin-table php-css-13hlzwk">
             <thead>
                 <tr>
                     <th>Domaine déclaré valide</th>
@@ -181,29 +181,29 @@
             </thead>
             <tbody>
                 <?php foreach ($validDomains as $validDomain) { ?>
-                <tr style="border-bottom: 1px solid var(--border-color);">
+                <tr class="php-css-xk2p4e">
                     <td
-                        style="padding: 12px; max-width: 300px; word-break: break-all; font-family: monospace; font-size: 0.9em; color: var(--success);">
+                        class="php-css-qiz4kx">
                         <strong><?php echo esc($validDomain['url']); ?></strong>
                     </td>
-                    <td style="padding: 12px; font-size: 0.9em;">
+                    <td class="php-css-1xj0pgn">
                         <div><?php echo esc($validDomain['created_at'] ?? '-'); ?></div>
                         <?php if (!empty($validDomain['is_protected'])) { ?>
-                        <small style="color: var(--success);">
+                        <small class="php-css-1ocxu66">
                             Protection 7j active<?php if (!empty($validDomain['expires_at'])) { ?> (jusqu’au
                             <?php echo esc($validDomain['expires_at']); ?>)<?php } ?>
                         </small>
                         <?php } else { ?>
-                        <small style="color: var(--text-muted);">Protection de 7j expirée</small>
+                        <small class="php-css-1vkpsqq">Protection de 7j expirée</small>
                         <?php } ?>
                     </td>
-                    <td style="padding: 12px;">
-                        <div class="action-links" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <td class="php-css-nglhh8">
+                        <div class="action-links php-css-3ep11r">
                             <form action="<?php echo base_url('a/d/valid/' . $validDomain['id'] . '/dead'); ?>"
                                 method="post" style="display: inline; margin: 0;">
                                 <?php echo csrf_field(); ?>
-                                <button type="submit" class="btn-action"
-                                    style="background: var(--danger); color: #fff; border: none; cursor: pointer; font-family: inherit;"
+                                <button type="submit" class="btn-action php-css-1o000gf"
+                                   
                                     onclick="return confirm('Retirer ce domaine des liens valides et déclarer toutes ses cartes actives comme mortes ?');">
                                     Déclarer mort
                                 </button>
