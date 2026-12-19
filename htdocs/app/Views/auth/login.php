@@ -42,7 +42,7 @@
 
             <div class="php-css-w7jnrj">
                 <a href="<?php echo base_url('forgot-password'); ?>"
-                    style="font-size: 0.85rem; font-weight: 600; color: var(--primary); text-decoration: none; transition: var(--transition);">Mot
+                    class="php-css-hw7rc5">Mot
                     de passe oublié ?</a>
             </div>
 
@@ -66,7 +66,7 @@
             <p
                 class="php-css-9buk6p">
                 Pas encore de compte ? <a href="<?php echo url_to('register'); ?>"
-                    style="font-weight: 700; color: var(--primary); text-decoration: underline transparent; transition: text-decoration-color 0.2s;">S'inscrire</a>
+                    class="php-css-10gt1z5">S'inscrire</a>
             </p>
             <?php } ?>
         </form>
