@@ -70,6 +70,4 @@ jobs:
 
       - name: Vérifier le chargement des routes
         working-directory: htdocs
-        env:
-          CI_ENVIRONMENT: testing
         run: php spark routes
