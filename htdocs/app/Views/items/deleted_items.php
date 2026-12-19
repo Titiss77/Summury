@@ -13,14 +13,14 @@
 
         <?php if (!empty($deletedItems)) { ?>
         <div class="php-css-2x3xb3">
-            <form action="<?php echo base_url('ra'); ?>" method="post" style="display: inline; margin: 0;">
+            <form action="<?php echo base_url('ra'); ?>" method="post" class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn btn-success"
                     onclick="return confirm('Êtes-vous sûr de vouloir restaurer TOUTES les cartes de la corbeille ?');">
                     Tout restaurer
                 </button>
             </form>
-            <form action="<?php echo base_url('re'); ?>" method="post" style="display: inline; margin: 0;">
+            <form action="<?php echo base_url('re'); ?>" method="post" class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn php-css-1uu9g9o"
                     onclick="return confirm('ATTENTION ACTION IRRÉVERSIBLE !\nÊtes-vous sûr de vouloir détruire DÉFINITIVEMENT toutes les cartes de cette page ?');">
