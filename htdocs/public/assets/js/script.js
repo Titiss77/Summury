@@ -1431,30 +1431,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.toggleNewSubCategory();
 
-    // --- Ajustement auto du total d'épisodes selon la saison ---
-    const champSaison = document.getElementById('saison');
-    const champTotalEp = document.getElementById('total_episodes');
-
-    if (champSaison && champTotalEp) {
-        champSaison.addEventListener('input', function () {
-            const numSaison = this.value;
-            const suggestionSelected = document.getElementById('api-suggestion-selected');
-            const seasonsData = window.currentSeasonsData;
-
-            if (
-                suggestionSelected?.value === '1'
-                && numSaison
-                && seasonsData
-                && seasonsData[numSaison] !== undefined
-            ) {
-                champTotalEp.value = seasonsData[numSaison];
-                champTotalEp.style.transition = 'color 0.3s';
-                champTotalEp.style.color = 'var(--success)';
-                setTimeout(() => { champTotalEp.style.color = ''; }, 800);
-            }
-        });
-    }
-
     // --- Initialisation des cartes sur la page courante ---
     window.CardApp.bindCategoryEvents(document);
 });
