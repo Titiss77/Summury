@@ -147,7 +147,7 @@ final class AvatarCatalog
         }
 
         return sprintf(
-            '<span class="%s user-avatar-initial" style="width:%dpx;height:%dpx;" aria-hidden="true">%s</span>',
+            '<span class="%s user-avatar-initial avatar-size-%d" aria-hidden="true">%s</span>',
             esc($class, 'attr'),
             $size,
             $size,
