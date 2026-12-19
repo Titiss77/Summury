@@ -150,7 +150,6 @@ final class AvatarCatalog
             '<span class="%s user-avatar-initial avatar-size-%d" aria-hidden="true">%s</span>',
             esc($class, 'attr'),
             $size,
-            $size,
             esc($initial)
         );
     }
