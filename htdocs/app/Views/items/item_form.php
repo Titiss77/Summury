@@ -17,12 +17,12 @@
         <input type="hidden" id="api-suggestion-selected" name="api_suggestion_selected" value="0">
 
         <!-- Bouton API d'auto-remplissage via TMDB / Mangadex -->
-        <div style="text-align: right; margin-bottom: 10px;">
+        <div class="php-css-aggskf">
             <button type="button" id="btn-api-search" class="btn btn-primary btn-sm">🪄 Auto-remplir</button>
-            <small id="api-status" style="display:none; color: var(--success);"></small>
+            <small id="api-status" class="php-css-1u0zozr"></small>
         </div>
 
-        <div class="form-group" style="position: relative;">
+        <div class="form-group php-css-1p6sxll">
             <label for="titre" class="form-label">Titre *</label>
             <input type="text" id="titre" name="titre" class="form-control" autocomplete="off"
                 value="<?php echo isset($item) ? esc($item->titre) : ''; ?>" required>
@@ -33,7 +33,7 @@
 
             <!-- Conteneur pour afficher les résultats de l'API -->
             <div id="api-results-container"
-                style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); max-height: 350px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 5px;">
+                class="php-css-1n38ou9">
             </div>
         </div>
 
@@ -59,12 +59,12 @@
                 <select id="sous_categorie_select" name="sous_categorie_select" class="form-control"
                     data-initial-subcategory="<?php echo esc($itemSub, 'attr'); ?>" onchange="toggleNewSubCategory()">
                     <option value="">-- Aucune --</option>
-                    <option value="__NEW__" style="font-weight: bold; color: var(--primary);">+ Créer une nouvelle...
+                    <option value="__NEW__" class="php-css-gpry13">+ Créer une nouvelle...
                     </option>
                 </select>
                 <!-- Champ masqué qui s'affiche si l'utilisateur veut créer une nouvelle sous-catégorie -->
-                <input type="text" id="sous_categorie_new" name="sous_categorie_new" class="form-control"
-                    style="display: none; margin-top: 10px;" placeholder="Nom de la nouvelle sous-catégorie">
+                <input type="text" id="sous_categorie_new" name="sous_categorie_new" class="form-control php-css-f4fqby"
+                    placeholder="Nom de la nouvelle sous-catégorie">
             </div>
         </div>
 
@@ -87,9 +87,9 @@
                 <div>
                     <input type="checkbox" id="is_public" name="is_public" value="1"
                         <?php echo (isset($item) && in_array($item->is_public, [1, 2])) ? 'checked' : ''; ?>>
-                    <label for="is_public" class="form-label" style="display:inline; margin-left: 8px;">Rendre ce lien
+                    <label for="is_public" class="form-label php-css-fmjpd6">Rendre ce lien
                         visible au public</label>
-                    <small style="display: block; margin-top: 5px;">
+                    <small class="php-css-1vqrj9h">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--danger)"
                             class="bi bi-exclamation-circle-fill" viewBox="0 0 16 16">
                             <path
@@ -104,7 +104,7 @@
 
         <details class="form-group" id="optional-fields"
             <?php echo (isset($item) && (!empty($item->description) || !empty($item->image) || !empty($item->date_sortie))) ? 'open' : ''; ?>>
-            <summary class="form-label" style="cursor:pointer">Détails complémentaires (description, sortie, image)
+            <summary class="form-label php-css-1imlfss">Détails complémentaires (description, sortie, image)
             </summary>
             <div class="form-group">
                 <label for="description" class="form-label">Description</label>
@@ -116,11 +116,11 @@
                 <textarea id="description" name="description" class="form-control" rows="1"
                     <?php echo $maxLimitAttr; ?>><?php echo isset($item) ? esc($item->description) : ''; ?></textarea>
                 <small id="char-count"
-                    style="display: block; text-align: right; margin-top: 5px; font-weight: bold;"></small>
+                    class="php-css-fab961"></small>
             </div>
             <div class="form-group">
                 <label for="date_sortie" class="form-label">Date et heure de sortie</label>
-                <div style="display: grid; gap: 10px;">
+                <div class="php-css-dluzdw">
                     <input type="datetime-local" id="date_sortie" name="date_sortie" class="form-control"
                         value="<?php echo (isset($item) && $item->date_sortie) ? date('Y-m-d\TH:i', strtotime($item->date_sortie)) : ''; ?>">
                     <button type="button" class="btn btn-cancel"
@@ -129,7 +129,7 @@
             </div>
             <div class="form-group">
                 <label for="img" class="form-label">Image (URL) :</label>
-                <small style="display: block; margin-bottom: 10px; color: var(--text-muted);">
+                <small class="php-css-1babu24">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
                         class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
                         <path
@@ -139,23 +139,23 @@
                     qualité
                     sur
                     <a href="https://theposterdb.com/" target="_blank" rel="noopener noreferrer"
-                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">TPDb
+                        class="php-css-1t2kkaq">TPDb
                         (Films/Séries)</a>
                     ou
                     <a href="https://myanimelist.net/" target="_blank" rel="noopener noreferrer"
-                        style="color: var(--primary); text-decoration: underline; font-weight: 500;">MyAnimeList</a>.<br>
+                        class="php-css-1t2kkaq">MyAnimeList</a>.<br>
                     Format recommandé : <strong>400x600 (Ratio 2:3)</strong>.
                 </small>
 
-                <div style="display: flex; gap: 15px; align-items: flex-start;">
-                    <div style="flex-grow: 1;">
+                <div class="php-css-1xxusjz">
+                    <div class="php-css-jy1l0g">
                         <input type="text" id="img" name="image" class="form-control"
                             value="<?php echo htmlspecialchars($item->image ?? ''); ?>"
                             placeholder="https://exemple.com/image.jpg">
                     </div>
                     <!-- Box d'aperçu dynamique de l'image -->
                     <div
-                        style="flex-shrink: 0; width: 80px; height: 120px; border: 2px dashed var(--border-color); border-radius: var(--radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--bg-body); transition: var(--transition);">
+                        class="php-css-qlegso">
                         <img id="img-preview" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu"
                             style="width: 100%; height: 100%; object-fit: cover; display: <?php echo !empty($item->image) ? 'block' : 'none'; ?>;">
                         <span id="img-placeholder"
@@ -167,7 +167,7 @@
 
         <div class="form-group">
             <label for="lien" class="form-label">Lien (URL) :</label>
-            <small style="user-select: text;">
+            <small class="php-css-lbao6p">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="var(--warning)"
                     class="bi bi-lightbulb-fill" viewBox="0 0 16 16">
                     <path
@@ -181,28 +181,28 @@
                 value="<?php echo htmlspecialchars($item->lien ?? ''); ?>">
         </div>
 
-        <fieldset id="progress-fields" class="form-group" style="border:0;padding:0;margin:0;">
+        <fieldset id="progress-fields" class="form-group php-css-p2bsb">
             <legend class="form-label">Progression <small>(facultatif)</small></legend>
-            <div class="form-group row" style="gap: 15px;">
-                <div style="flex: 1;">
+            <div class="form-group row php-css-f0leug">
+                <div class="php-css-r3rkw">
                     <label for="saison" class="form-label">Saison actuelle</label>
                     <input type="number" id="saison" name="saison" min="0" class="form-control"
                         value="<?php echo isset($item) ? esc($item->saison) : ''; ?>">
                 </div>
-                <div style="flex: 1;">
+                <div class="php-css-r3rkw">
                     <label for="total_saisons" class="form-label">Total saisons</label>
                     <input type="number" id="total_saisons" name="total_saisons" min="0" class="form-control"
                         value="<?php echo isset($item) ? esc($item->total_saisons) : ''; ?>">
                 </div>
             </div>
 
-            <div class="form-group row" style="gap: 15px;">
-                <div style="flex: 1;">
+            <div class="form-group row php-css-f0leug">
+                <div class="php-css-r3rkw">
                     <label for="episode" class="form-label">Épisode actuel</label>
                     <input type="number" id="episode" name="episode" min="0" class="form-control"
                         value="<?php echo isset($item) ? esc($item->episode) : ''; ?>">
                 </div>
-                <div style="flex: 1;">
+                <div class="php-css-r3rkw">
                     <label for="total_episodes" class="form-label">Total épisodes (de la saison)</label>
                     <input type="number" id="total_episodes" name="total_episodes" min="0" class="form-control"
                         value="<?php echo isset($item) ? esc($item->total_episodes) : ''; ?>">
