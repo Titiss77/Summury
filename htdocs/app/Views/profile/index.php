@@ -215,8 +215,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                     <?php foreach ($statusBreakdown as $st) {
                         if ($st['count'] > 0) {
                             $pct = round(($st['count'] / $statusTotal) * 100, 2); ?>
-                    <span class="profile-status-segment <?php echo $st['class']; ?>"
-                        style="width: <?php echo $pct; ?>%;"
+                    <span class="profile-status-segment <?php echo $st['class']; ?> progress-width-<?php echo (int) round($pct); ?>"
                         title="<?php echo esc($st['label'] . ' : ' . $st['count']); ?>"></span>
                     <?php }
                     } ?>
@@ -694,13 +693,13 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                 <div class="profile-action-row">
                     <a href="<?php echo base_url('r'); ?>" class="btn btn-cancel">Ouvrir la corbeille</a>
                     <?php if ($deletedItemsCount > 0) { ?>
-                    <form action="<?php echo base_url('ra'); ?>" method="post" style="display: inline; margin: 0;">
+                    <form action="<?php echo base_url('ra'); ?>" method="post" class="php-css-cucers">
                         <?php echo csrf_field(); ?>
                         <button type="submit" class="btn btn-success"
                             onclick="return confirm('Restaurer toutes les cartes présentes dans votre corbeille ?');">Tout
                             restaurer</button>
                     </form>
-                    <form action="<?php echo base_url('re'); ?>" method="post" style="display: inline; margin: 0;">
+                    <form action="<?php echo base_url('re'); ?>" method="post" class="php-css-cucers">
                         <?php echo csrf_field(); ?>
                         <button type="submit" class="btn php-css-1uu9g9o"
                             onclick="return confirm('ACTION IRRÉVERSIBLE : vider définitivement toute la corbeille ?');">Vider
