@@ -5,13 +5,13 @@
     <a href="<?php echo base_url('a/sc'); ?>" class="btn btn-cancel">Retour aux configurations</a>
 </div>
 
-<div class="form-container card fade-in" style="max-width: 800px; margin: 0 auto; padding: 3rem;">
+<div class="form-container card fade-in php-css-1j1gt9c">
     <h2 class="header-title"><?php echo isset($config) ? 'Modifier la configuration' : 'Ajouter une configuration'; ?>
     </h2>
 
     <?php if (session()->has('errors')) { ?>
     <div class="alert alert-danger">
-        <ul style="margin: 0; padding-left: 20px;">
+        <ul class="php-css-ag728u">
             <?php foreach (session('errors') as $error) { ?>
             <li><?php echo esc($error); ?></li>
             <?php } ?>
@@ -61,13 +61,13 @@
             <div class="form-check">
                 <input type="checkbox" id="is_active" name="is_active" class="form-check-input" value="1"
                     <?php echo (!isset($config) || $config['is_active'] == 1) ? 'checked' : ''; ?>>
-                <label for="is_active" class="form-check-label"
-                    style="font-weight: 600; color: var(--text-main);">Activer le parsing pour ce domaine</label>
+                <label for="is_active" class="form-check-label php-css-6e5w1p"
+                   >Activer le parsing pour ce domaine</label>
             </div>
         </div>
 
         <div class="form-actions">
-            <button type="submit" class="btn btn-success" style="width: 100%;">Enregistrer</button>
+            <button type="submit" class="btn btn-success php-css-14as06g">Enregistrer</button>
         </div>
     </form>
 </div>
