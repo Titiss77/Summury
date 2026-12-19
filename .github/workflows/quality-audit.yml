@@ -3,7 +3,9 @@ name: Audit technique
 on:
   push:
     branches:
+      - main
       - audit/fix-site-bugs
+      - feature/mobile-profile-url-builder
   pull_request:
     branches:
       - main
