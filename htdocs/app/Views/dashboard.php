@@ -97,7 +97,7 @@ $total = (int) ($stats['total_items'] ?? 0);
                     </p>
                     <?php if ($progress !== null) : ?>
                     <div class="dashboard-item-progress" role="progressbar" aria-label="Progression de <?= esc($item->titre) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= (int) round($progress) ?>">
-                        <span style="width:<?= $progress ?>%"></span>
+                        <span class="progress-width-<?= (int) round($progress) ?>"></span>
                     </div>
                     <?php endif; ?>
                     <a class="dashboard-item-action" href="<?= esc($item->getFinalLink()) ?>" target="_blank" rel="noopener noreferrer">Reprendre ↗</a>
