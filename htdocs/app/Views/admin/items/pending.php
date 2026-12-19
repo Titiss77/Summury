@@ -102,7 +102,7 @@
                                     <div class="php-css-r3etn2">
                                         <?php if (!empty($change['old'])) { ?>
                                         <img src="<?php echo esc($change['old']); ?>" alt="Ancienne"
-                                            style="max-height: 60px; border-radius: var(--radius-md); border: 1px solid var(--border-color); opacity: 0.5;">
+                                            class="php-css-rb9dxc">
                                         <?php } else { ?>
                                         <span
                                             class="php-css-12ts4au">Aucune</span>
@@ -116,7 +116,7 @@
                                     <div class="php-css-r3etn2">
                                         <?php if (!empty($change['new'])) { ?>
                                         <img src="<?php echo esc($change['new']); ?>" alt="Nouvelle"
-                                            style="max-height: 60px; border-radius: var(--radius-md); border: 2px solid var(--success);">
+                                            class="php-css-1f4fndl">
                                         <?php } else { ?>
                                         <span
                                             class="php-css-1d7ae3h">Supprimée</span>
@@ -154,14 +154,14 @@
                     <td>
                         <div class="action-links">
                             <form action="<?php echo base_url('a/v/' . $revision['id']); ?>" method="post"
-                                style="display: inline; margin: 0;">
+                                class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-142ztax"
                                    
                                     onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</button>
                             </form>
                             <form action="<?php echo base_url('a/v/' . $revision['id'] . '/x'); ?>" method="post"
-                                style="display: inline; margin: 0;">
+                                class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action btn-ban php-css-1aggb6m"
                                    
