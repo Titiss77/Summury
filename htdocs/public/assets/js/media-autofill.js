@@ -22,7 +22,7 @@
         if (seasonValue !== '') {
             // N'accepter qu'un numéro de saison entier positif (ou la saison 0
             // pour les épisodes spéciaux, si TMDB fournit cette donnée).
-            if (!/^\\d+$/.test(seasonValue)) {
+            if (!/^\d+$/.test(seasonValue)) {
                 nextTotal = '';
             } else {
                 const seasonNumber = String(Number(seasonValue));
