@@ -5,19 +5,19 @@
 
 <?php if (!auth()->loggedIn()) { ?>
 <!-- VUE VISITEURS : Présentation et invitation à créer un compte -->
-<div class="landing-hero fade-in shadow-card"
-    style="text-align: center; padding: 5rem 2rem; background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 100%); border-radius: var(--radius-md); margin-bottom: 3rem; border: 1px solid var(--border-color);">
+<div class="landing-hero fade-in shadow-card php-css-10v9ukx"
+   >
     <h2
-        style="font-size: 2.8rem; color: var(--text-main); margin-bottom: 1.5rem; font-weight: 800; letter-spacing: -0.02em;">
-        Centralisez vos œuvres et <span style="color: var(--primary);">suivez votre progression</span>
+        class="php-css-bb6vz4">
+        Centralisez vos œuvres et <span class="php-css-19irvnf">suivez votre progression</span>
     </h2>
     <p
-        style="font-size: 1.15rem; color: var(--text-muted); max-width: 700px; margin: 0 auto 2.5rem auto; line-height: 1.6;">
+        class="php-css-12bd9ge">
         <?php echo env('SITENAME'); ?> est votre tableau de bord personnel. Organisez vos séries, films, animes, mangas
         et liens favoris.
         Gérez automatiquement les métadonnées, gérez vos statuts de visionnage et explorez les collections publiques !
     </p>
-    <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+    <div class="php-css-u31oq7">
         <a href="<?php echo base_url('y'); ?>" class="btn btn-primary"
             style="padding: 14px 32px; font-size: 1.1rem;">Créer mon compte gratuit</a>
         <a href="<?php echo base_url('z'); ?>" class="btn btn-cancel" style="padding: 14px 32px; font-size: 1.1rem;">Me
@@ -25,9 +25,9 @@
     </div>
 </div>
 
-<div class="public-invitation fade-in" style="text-align: center; margin-bottom: 3rem;">
-    <h3 style="color: var(--text-main); font-size: 1.6rem; font-weight: 700;">Explorez les cartes publiques</h3>
-    <p style="color: var(--text-muted); font-size: 1.05rem; max-width: 600px; margin: 0 auto;">
+<div class="public-invitation fade-in php-css-108bvwu">
+    <h3 class="php-css-zc35u9">Explorez les cartes publiques</h3>
+    <p class="php-css-t00jq">
         Naviguez via les onglets ci-dessus pour découvrir les liens, outils et recommandations partagés par la
         communauté <?php echo env('SITENAME'); ?>.
     </p>
@@ -35,7 +35,7 @@
 <?php } else { ?>
 <!-- VUE UTILISATEUR CONNECTÉ : Notifications de sorties -->
 <?php if (!empty($passedReleases)) { ?>
-<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem;">
+<div class="php-css-ud271p">
     <?php
     foreach ($passedReleases as $release) {
         $releaseKey = $release->id . '_' . strtotime($release->date_sortie);
@@ -61,8 +61,8 @@
     <a href="<?php echo base_url('m'); ?>" class="btn btn-success">+ Ajouter une carte</a>
 </div>
 <?php } else { ?>
-<div class="empty-state" style="margin-top: 2rem;">
-    <h3 style="color: var(--text-main);">Aucune carte publique dans cette catégorie.</h3>
+<div class="empty-state php-css-1qo4d1q">
+    <h3 class="php-css-qtsz96">Aucune carte publique dans cette catégorie.</h3>
     <p>Créez un compte pour partager les vôtres !</p>
 </div>
 <?php } ?>
@@ -140,7 +140,7 @@
                 <details id="sub-<?php echo $currentDivisionId; ?>-<?php echo md5($subCatName); ?>"
                     class="subcategory-details" style="margin-top: 15px; margin-bottom: 15px; margin-left: 10px;"
                     <?php echo $isSubOpen; ?>>
-                    <summary style="display: flex; align-items: center; gap: 10px; cursor: pointer; outline: none;">
+                    <summary class="php-css-1rws4vo">
                         <?php if ($canDragSub) { ?>
                         <span class="drag-handle-sub" title="Déplacer ce groupe">&#x2630;</span>
                         <?php } ?>
@@ -153,21 +153,21 @@
                             style="flex-grow: 1; height: 1px; background-color: var(--border-color); opacity: <?php echo $lineOpacity; ?>;">
                         </div>
                     </summary>
-                    <div class="cards-grid sortable-grid" style="padding-top: 15px;">
+                    <div class="cards-grid sortable-grid php-css-1p631u5">
                         <?php } else { ?>
-                        <div class="subcategory-details"
-                            style="margin-top: 15px; margin-bottom: 15px; margin-left: 10px;">
+                        <div class="subcategory-details php-css-1p3jm1b"
+                           >
                             <?php if ($hasMultipleGroups) { ?>
-                            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                            <div class="php-css-l6y8ag">
                                 <?php if ($canDragSub) { ?>
                                 <span class="drag-handle-sub" title="Déplacer les cartes principales">&#x2630;</span>
                                 <?php } ?>
-                                <h3 class="subcategory-title"
-                                    style="margin: 0; font-size: 1.05rem; color: var(--text-main); opacity: 0.6; text-transform: uppercase; font-weight: 700; letter-spacing: 1px;">
+                                <h3 class="subcategory-title php-css-z23h3m"
+                                   >
                                     Autres cartes
                                 </h3>
                                 <div
-                                    style="flex-grow: 1; height: 1px; background-color: var(--border-color); opacity: 0.4;">
+                                    class="php-css-1g1dgeu">
                                 </div>
                             </div>
                             <?php } ?>
@@ -290,7 +290,7 @@
                                             if ($isPendingNew || $hasPendingRevision) {
                                                 ?>
                                             <div
-                                                style="background-color: var(--warning); color: var(--text-main); padding: 3px 8px; border-radius: var(--radius-md); font-size: 0.8rem; display: inline-block; margin-top: 5px; margin-bottom: 5px;">
+                                                class="php-css-ej0hk4">
                                                 <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
                                             </div>
                                             <?php } ?>
@@ -333,7 +333,7 @@
                                             <div class="card-badges">
                                                 <?php if (!empty($item->saison)) { ?>
                                                 <div
-                                                    style="display: flex; flex-direction: column; align-items: center;">
+                                                    class="php-css-1y8tz7n">
                                                     <span class="badge badge-season">S. <span
                                                             id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
                                             echo ' / ' . htmlspecialchars($item->total_saisons);
@@ -342,7 +342,7 @@
                                                 <?php } ?>
                                                 <?php if (!empty($item->episode)) { ?>
                                                 <div
-                                                    style="display: flex; flex-direction: column; align-items: center;">
+                                                    class="php-css-1y8tz7n">
                                                     <span class="badge badge-episode">Ép. <span
                                                             id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><span
                                                             id="ep-total-<?php echo $item->id; ?>"><?php if (!empty($item->total_episodes)) {
