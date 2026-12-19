@@ -145,8 +145,7 @@
                         <span class="drag-handle-sub" title="Déplacer ce groupe">&#x2630;</span>
                         <?php } ?>
                         <span class="sub-toggle">&#x25B6;</span>
-                        <h3 class="subcategory-title"
-                            class="subcategory-title--dynamic <?php echo $isSansSub ? 'subcategory-title--other' : 'subcategory-title--normal'; ?>">
+                        <h3 class="subcategory-title subcategory-title--dynamic <?php echo $isSansSub ? 'subcategory-title--other' : 'subcategory-title--normal'; ?>">
                             <?php echo htmlspecialchars($displayTitle); ?>
                         </h3>
                         <div
@@ -171,8 +170,7 @@
                                 </div>
                             </div>
                             <?php } ?>
-                            <div class="cards-grid sortable-grid"
-                                class="cards-grid--grouped <?php echo $hasMultipleGroups ? 'is-multiple-groups' : 'is-single-group'; ?>">
+                            <div class="cards-grid sortable-grid cards-grid--grouped <?php echo $hasMultipleGroups ? 'is-multiple-groups' : 'is-single-group'; ?>">
                                 <?php } ?>
 
                                 <!-- Affichage individuel des cartes -->
