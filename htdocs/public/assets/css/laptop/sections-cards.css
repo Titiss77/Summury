@@ -321,18 +321,16 @@ details[open].division-section .division-title {
 
 .btn-report-link-inline {
     display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: transparent;
-    color: var(--text-muted);
-    border: none;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 4px 8px;
-    border-radius: var(--radius-pill);
-    transition: var(--transition);
-    margin-left: -8px;
+        align-items: center;
+        gap: 10px;
+        background: transparent;
+        color: var(--text-muted);
+        border: none;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 4px 8px;
+        transition: var(--transition);
+        margin-left: 5px;
 }
 
 .btn-report-link-inline:hover {
