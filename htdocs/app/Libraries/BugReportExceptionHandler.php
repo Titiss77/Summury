@@ -27,10 +27,10 @@ class BugReportExceptionHandler implements ExceptionHandlerInterface
         int $statusCode,
         int $exitCode,
     ): void {
-        if ($statusCode >= 500) {
+        if ($statusCode >= 400) {
             BugReportLogger::capture(
                 'exception',
-                'critical',
+                $statusCode >= 500 ? 'critical' : 'warning',
                 $exception::class . ': ' . $exception->getMessage(),
                 [
                     'exception_class' => $exception::class,
