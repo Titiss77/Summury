@@ -21,6 +21,7 @@ class BugReportLogger
         try {
             $db = db_connect();
             if (!$db->tableExists('bug_reports')) {
+                log_message('error', 'BugReportLogger: la table bug_reports est absente. Exécutez php spark migrate.');
                 return;
             }
 
@@ -34,7 +35,7 @@ class BugReportLogger
                 $type,
                 $message,
                 $url,
-                (string) ($safeDetails['file'] ?? ''),
+                (string) ($safeDetails['source'] ?? $safeDetails['file'] ?? ''),
                 (string) ($safeDetails['line'] ?? ''),
             ]));
             $now = date('Y-m-d H:i:s');
