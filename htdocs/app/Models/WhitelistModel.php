@@ -8,7 +8,7 @@ use CodeIgniter\Model;
 
 class WhitelistModel extends Model
 {
-    public const PROTECTION_DAYS = 7;
+    public const PROTECTION_DAYS = 4;
 
     protected $table            = 'whitelist';
     protected $primaryKey       = 'id';
@@ -45,7 +45,7 @@ class WhitelistModel extends Model
     }
 
     /**
-     * Indique si le délai de protection de 7 jours est toujours actif.
+     * Indique si le délai de protection configuré est toujours actif.
      */
     public function isProtectionActive(?string $createdAt): bool
     {
@@ -62,7 +62,7 @@ class WhitelistModel extends Model
     }
 
     /**
-     * Calcule la date de fin de protection (created_at + 7 jours).
+     * Calcule la date de fin de protection selon le délai configuré.
      */
     public function getProtectionExpiresAt(?string $createdAt): ?string
     {
