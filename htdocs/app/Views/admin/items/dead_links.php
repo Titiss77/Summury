@@ -190,11 +190,11 @@
                         <div><?php echo esc($validDomain['created_at'] ?? '-'); ?></div>
                         <?php if (!empty($validDomain['is_protected'])) { ?>
                         <small class="php-css-1ocxu66">
-                            Protection 7j active<?php if (!empty($validDomain['expires_at'])) { ?> (jusqu’au
+                            Protection <?= \App\Models\WhitelistModel::PROTECTION_DAYS ?>j active<?php if (!empty($validDomain['expires_at'])) { ?> (jusqu’au
                             <?php echo esc($validDomain['expires_at']); ?>)<?php } ?>
                         </small>
                         <?php } else { ?>
-                        <small class="php-css-1vkpsqq">Protection de 7j expirée</small>
+                        <small class="php-css-1vkpsqq">Protection de <?= \App\Models\WhitelistModel::PROTECTION_DAYS ?>j expirée</small>
                         <?php } ?>
                     </td>
                     <td class="php-css-nglhh8">
