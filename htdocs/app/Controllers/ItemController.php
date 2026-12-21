@@ -152,10 +152,18 @@ class ItemController extends BaseController
             }
 
             $existing = null;
+            $adminDeadLinkUpdate = false;
             if ($id) {
                 $existing = $this->model->find($id);
                 if ($existing) {
                     $data['id_user'] = $existing->id_user;
+                    $adminDeadLinkUpdate = $isAdmin
+                        && in_array((string) ($existing->link_status ?? 'ok'), ['dead', 'reported'], true)
+                        && (string) ($existing->lien ?? '') !== (string) ($data['lien'] ?? '');
+
+                    if ($adminDeadLinkUpdate) {
+                        $data['link_status'] = 'ok';
+                    }
                 }
             } else {
                 $data['id_user'] = auth()->id();
@@ -227,6 +235,13 @@ class ItemController extends BaseController
 
                 $this->model->save($item);
 
+                if ($adminDeadLinkUpdate && $existing) {
+                    $this->handleAdminDeadLinkUpdate(
+                        (string) ($existing->lien ?? ''),
+                        (string) ($data['lien'] ?? '')
+                    );
+                }
+
                 $statutVisibility = 1 == $data['is_public'] ? 'Publique' : 'Privée';
                 $audit->logAction('Mise à jour Carte', "Modification de la carte ID {$id} ('{$data['titre']}'). Visibilité : {$statutVisibility}.");
 
@@ -268,6 +283,49 @@ class ItemController extends BaseController
                 !empty($data['sous_categorie']) ? (string) $data['sous_categorie'] : null,
                 'card-' . $targetId,
             ))->with('success', 'Carte enregistrée.');
+        }
+    }
+
+    /**
+     * Protège le nouveau domaine après la correction administrative d'un lien mort.
+     * L'alerte de l'ancien domaine n'est supprimée que si aucune autre carte active
+     * ne référence encore ce domaine avec un statut signalé ou mort.
+     */
+    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
+    {
+        $oldHost = $this->reportedLinkHost($oldUrl);
+        $newHost = $this->reportedLinkHost($newUrl);
+
+        if ($newHost !== null) {
+            (new WhitelistModel())->upsertDomain($newHost);
+        }
+
+        if ($oldHost === null) {
+            return;
+        }
+
+        $remainingItems = db_connect()->table('item')
+            ->select('lien')
+            ->where('deleted_at', null)
+            ->whereIn('link_status', ['reported', 'dead'])
+            ->get()->getResultArray();
+
+        foreach ($remainingItems as $remainingItem) {
+            if ($this->reportedLinkHost((string) ($remainingItem['lien'] ?? '')) === $oldHost) {
+                return;
+            }
+        }
+
+        $cronLogs = new CronLogModel();
+        $logs = $cronLogs->whereIn('task_name', [
+            CronLogModel::TASK_PENDING_USER_REPORT,
+            CronLogModel::TASK_CONFIRMED_DEAD,
+        ])->findAll();
+
+        foreach ($logs as $log) {
+            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
+                $cronLogs->delete((int) $log['id']);
+            }
         }
     }
 
@@ -1186,7 +1244,7 @@ class ItemController extends BaseController
         if ($this->isWhitelistedReportHost($host)) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après 7 jours.',
+                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.,
                 'csrf_token' => csrf_hash(),
             ]);
         }
@@ -1235,7 +1293,7 @@ class ItemController extends BaseController
                 $db->transRollback();
                 return $this->response->setJSON([
                     'success' => false,
-                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après 7 jours.',
+                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.,
                     'csrf_token' => csrf_hash(),
                 ]);
             }
