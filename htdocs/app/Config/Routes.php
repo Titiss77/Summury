@@ -12,6 +12,9 @@ $routes->get('l', 'HomeController::legal');
 $routes->get('v', 'HomeController::privacy');
 $routes->get('t', 'HomeController::cgu');
 $routes->get('q', 'ItemController::checkDispo');
+$routes->get('bug-report', 'BugReportController::form');
+$routes->post('bug-report', 'BugReportController::submit');
+$routes->post('bug-report/automatic', 'BugReportController::automatic');
 
 // Compatibilité avec les anciennes URL publiques (lecture seule).
 $routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
@@ -99,6 +102,8 @@ $routes->group('a', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:
     $routes->post('d/(:num)', 'ItemController::delete/$1');
     $routes->post('b', 'ItemController::bulkUpdateDomain');
     $routes->get('l', 'AuditController::index');
+    $routes->get('bugs', 'BugController::index');
+    $routes->post('bugs/(:num)', 'BugController::updateStatus/$1');
     $routes->post('fnd', 'ItemController::falseNegativeDomain');
 });
 
