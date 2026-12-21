@@ -22,6 +22,10 @@ class BugReportController extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
+        if ($this->isRateLimited(5)) {
+            return redirect()->back()->withInput()->with('error', 'Trop de signalements envoyés récemment. Réessayez plus tard.');
+        }
+
         BugReportLogger::capture(
             'manual',
             'info',
@@ -41,6 +45,10 @@ class BugReportController extends BaseController
     {
         if (!$this->request->isAJAX()) {
             return $this->response->setStatusCode(400)->setJSON(['success' => false]);
+        }
+
+        if ($this->isRateLimited(30)) {
+            return $this->response->setStatusCode(429)->setJSON(['success' => false]);
         }
 
         $payload = $this->request->getJSON(true) ?? [];
