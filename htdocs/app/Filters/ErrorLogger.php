@@ -19,13 +19,15 @@ class ErrorLogger implements FilterInterface
     {
         $status = $response->getStatusCode();
 
-        // Les erreurs serveur sont automatiquement centralisées. On ne stocke
-        // jamais le corps de la réponse, qui pourrait contenir des données privées.
-        if ($status >= 500) {
+        // Les réponses 4xx sont conservées comme signaux faibles ; les statuts
+        // attendus (authentification, validation, absence de page) sont moins graves.
+        // Le corps de réponse n'est jamais stocké.
+        if ($status >= 400) {
+            $severity = $status >= 500 ? 'critical' : (in_array($status, [401, 403, 404, 405, 422, 429], true) ? 'info' : 'warning');
             BugReportLogger::capture(
-                'server',
-                'critical',
-                'Erreur HTTP ' . $status,
+                'http',
+                $severity,
+                'Réponse HTTP ' . $status,
                 [
                     'status' => $status,
                     'route' => (string) $request->getUri()->getPath(),
