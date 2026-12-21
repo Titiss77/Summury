@@ -886,6 +886,95 @@
     })();
     </script>
 
+    <!-- Collecte complémentaire : console, CSP et ressources lentes/échouées -->
+    <script>
+    (function () {
+        'use strict';
+        if (window.__summuryDiagnosticsInstalled) return;
+        window.__summuryDiagnosticsInstalled = true;
+
+        var endpointPath = new URL(<?php echo json_encode(base_url('bug-report/automatic')); ?>, location.href).pathname;
+        var csrfPath = new URL(<?php echo json_encode(base_url('csrf-token')); ?>, location.href).pathname;
+        var originalError = console.error ? console.error.bind(console) : null;
+        var originalWarn = console.warn ? console.warn.bind(console) : null;
+
+        function pathOf(value) {
+            try { return new URL(String(value || ''), location.href).pathname.slice(0, 500); }
+            catch (_) { return ''; }
+        }
+
+        function sendDiagnostic(type, severity, message, source) {
+            if (typeof window.fetch !== 'function') return;
+            var path = pathOf(source);
+            if (path === endpointPath || path === csrfPath) return;
+            var token = document.querySelector('meta[name="csrf-token"]');
+            var header = document.querySelector('meta[name="csrf-header"]');
+            if (!token || !header) return;
+
+            window.fetch(<?php echo json_encode(base_url('bug-report/automatic')); ?>, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [header.content]: token.content
+                },
+                body: JSON.stringify({
+                    type: type,
+                    severity: severity,
+                    message: String(message || 'Incident navigateur').slice(0, 500),
+                    source: path,
+                    page: location.pathname
+                })
+            }).catch(function () {});
+        }
+
+        if (originalError) {
+            console.error = function () {
+                try {
+                    var message = Array.prototype.map.call(arguments, function (part) {
+                        return part instanceof Error ? part.message : String(part);
+                    }).join(' ').slice(0, 500);
+                    if (message) sendDiagnostic('console', 'error', message, location.pathname);
+                } catch (_) {}
+                return originalError.apply(console, arguments);
+            };
+        }
+
+        if (originalWarn) {
+            console.warn = function () {
+                try {
+                    var message = Array.prototype.map.call(arguments, String).join(' ').slice(0, 500);
+                    if (message) sendDiagnostic('console_warning', 'info', message, location.pathname);
+                } catch (_) {}
+                return originalWarn.apply(console, arguments);
+            };
+        }
+
+        window.addEventListener('securitypolicyviolation', function (event) {
+            sendDiagnostic('security', 'warning',
+                'Content Security Policy : ' + String(event.violatedDirective || 'directive inconnue'),
+                event.blockedURI || location.pathname);
+        });
+
+        // Les ressources terminées avec une durée anormalement élevée sont signalées.
+        if (window.PerformanceObserver) {
+            try {
+                var observer = new PerformanceObserver(function (list) {
+                    list.getEntries().forEach(function (entry) {
+                        if (entry.duration > 15000 && entry.name) {
+                            sendDiagnostic('slow_resource', 'info',
+                                'Ressource lente (' + Math.round(entry.duration) + ' ms)',
+                                entry.name);
+                        }
+                    });
+                });
+                observer.observe({ type: 'resource', buffered: true });
+            } catch (_) {}
+        }
+    })();
+    </script>
+
     <!-- Système de notifications (Toasts) via Flashdata de CodeIgniter -->
     <script>
     document.addEventListener("DOMContentLoaded", function() {
