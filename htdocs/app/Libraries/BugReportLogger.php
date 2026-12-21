@@ -27,7 +27,7 @@ class BugReportLogger
             $request ??= service('request');
             $url = self::safeUrl($request);
             $method = strtoupper((string) $request->getMethod());
-            $browser = substr((string) $request->getUserAgent(), 0, 500);
+            $browser = substr((string) $request->getServer('HTTP_USER_AGENT'), 0, 500);
             $userId = function_exists('auth') && auth()->loggedIn() ? (int) auth()->id() : null;
             $safeDetails = self::sanitizeDetails($details);
             $fingerprint = hash('sha256', implode('|', [
