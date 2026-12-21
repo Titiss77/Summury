@@ -123,7 +123,22 @@ class ItemController extends BaseController
                 'date_sortie' => $revision['date_sortie'],
             ];
 
+            $originalItem = $itemModel->find($revision['original_item_id']);
+            $adminDeadLinkUpdate = $originalItem
+                && in_array((string) ($originalItem->link_status ?? 'ok'), ['dead', 'reported'], true)
+                && (string) ($originalItem->lien ?? '') !== (string) ($revision['lien'] ?? '');
+
+            if ($adminDeadLinkUpdate) {
+                $updateData['link_status'] = 'ok';
+            }
+
             $itemModel->update($revision['original_item_id'], $updateData);
+            if ($adminDeadLinkUpdate && $originalItem) {
+                $this->handleAdminDeadLinkUpdate(
+                    (string) ($originalItem->lien ?? ''),
+                    (string) ($revision['lien'] ?? '')
+                );
+            }
             $revisionModel->update($revisionId, ['revision_status' => 'approved']);
 
             (new AuditLogModel())->logAction('Modération : Approbation Draft', "Validation du Draft ID {$revisionId}. Les données de la carte publique ID {$revision['original_item_id']} ('{$revision['titre']}') ont été écrasées avec succès.");
@@ -235,6 +250,48 @@ class ItemController extends BaseController
         ]);
     }
 
+    /**
+     * Protège le nouveau domaine après une correction administrative et retire
+     * l'ancienne alerte uniquement si aucune autre carte ne la justifie.
+     */
+    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
+    {
+        $oldHost = $this->normalizeReportHost($oldUrl);
+        $newHost = $this->normalizeReportHost($newUrl);
+
+        if ($newHost !== null) {
+            (new WhitelistModel())->upsertDomain($newHost);
+        }
+
+        if ($oldHost === null) {
+            return;
+        }
+
+        $items = db_connect()->table('item')
+            ->select('lien')
+            ->where('deleted_at', null)
+            ->whereIn('link_status', ['reported', 'dead'])
+            ->get()->getResultArray();
+
+        foreach ($items as $item) {
+            if ($this->normalizeReportHost((string) ($item['lien'] ?? '')) === $oldHost) {
+                return;
+            }
+        }
+
+        $cronLogs = new CronLogModel();
+        $logs = $cronLogs->whereIn('task_name', [
+            CronLogModel::TASK_PENDING_USER_REPORT,
+            CronLogModel::TASK_CONFIRMED_DEAD,
+        ])->findAll();
+
+        foreach ($logs as $log) {
+            if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
+                $cronLogs->delete((int) $log['id']);
+            }
+        }
+    }
+
     private function normalizeReportHost(string $url): ?string
     {
         if (! preg_match('~^https?://~i', $url) && ! str_starts_with($url, '//')) {
@@ -339,12 +396,12 @@ class ItemController extends BaseController
             $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
             (new WhitelistModel())->upsertDomain($host);
 
-            (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de 7 jours appliqué.");
+            (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de " . WhitelistModel::PROTECTION_DAYS . " jours appliqué.");
             if (! $db->transStatus()) {
                 throw new \RuntimeException('La transaction de modération a échoué.');
             }
             $db->transCommit();
-            return redirect()->back()->with('message', "Signalement rejeté. {$host} est protégé contre les nouveaux signalements pendant 7 jours.");
+            return redirect()->back()->with('message', "Signalement rejeté. {$host} est protégé contre les nouveaux signalements pendant " . WhitelistModel::PROTECTION_DAYS . " jours.");
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Échec du rejet du signalement {id}: {message}', ['id' => $id, 'message' => $e->getMessage()]);
@@ -469,6 +526,12 @@ class ItemController extends BaseController
                 }
 
                 $itemModel->builder()->updateBatch($batchData, 'id');
+
+                $newHost = $this->normalizeReportHost($newDomain);
+                if ($newHost !== null) {
+                    (new WhitelistModel())->upsertDomain($newHost);
+                }
+
                 (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
                 (new AuditLogModel())->logAction('Maintenance', "Migration de '{$oldDomain}' vers '{$newDomain}' sur {$count} carte(s).");
 
@@ -523,8 +586,8 @@ class ItemController extends BaseController
             }
         }
 
-        (new AuditLogModel())->logAction('Faux Négatif', "L'alerte pour le domaine {$url} a été ignorée ({$count} cartes restaurées) et mise en whitelist temporaire pour 7 jours.");
+        (new AuditLogModel())->logAction('Faux Négatif', "L'alerte pour le domaine {$url} a été ignorée ({$count} cartes restaurées) et mise en whitelist temporaire pour " . WhitelistModel::PROTECTION_DAYS . " jours.");
 
-        return redirect()->back()->with('message', "Alerte retirée. Le domaine est considéré comme fonctionnel et ne pourra pas être signalé pendant 7 jours ({$count} carte(s) restaurée(s)).");
+        return redirect()->back()->with('message', "Alerte retirée. Le domaine est considéré comme fonctionnel et ne pourra pas être signalé pendant " . WhitelistModel::PROTECTION_DAYS . " jours ({$count} carte(s) restaurée(s)).");
     }
 }
