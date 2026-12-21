@@ -706,31 +706,64 @@
     })();
     </script>
 
-    <!-- Détection automatique des erreurs JavaScript côté navigateur -->
+    <!-- Détection automatique des incidents côté navigateur -->
     <script>
     (function () {
+        'use strict';
+
         var endpoint = <?php echo json_encode(base_url('bug-report/automatic')); ?>;
+        var csrfEndpoint = <?php echo json_encode(base_url('csrf-token')); ?>;
         var csrfHeader = <?php echo json_encode(csrf_header()); ?>;
         var csrfToken = <?php echo json_encode(csrf_hash()); ?>;
+        var queue = [];
         var sending = false;
+        var reported = Object.create(null);
+        var pageReportCount = 0;
+        var maxReportsPerPage = 12;
+
+        function safePath(value) {
+            try {
+                var url = new URL(String(value || ''), window.location.href);
+                return url.pathname.slice(0, 500);
+            } catch (_) {
+                return '';
+            }
+        }
 
         function report(type, message, extra) {
-            if (sending || !message) return;
-            sending = true;
-            var payload = Object.assign({
-                type: type,
-                message: String(message).slice(0, 500),
-                page: window.location.pathname
-            }, extra || {});
+            message = String(message || '').trim().slice(0, 500);
+            if (!message || pageReportCount >= maxReportsPerPage) return;
 
-            // Renouveler le jeton avant l'envoi : une page peut rester ouverte plusieurs heures.
-            fetch(<?php echo json_encode(base_url('csrf-token')); ?>, {
+            var details = extra || {};
+            var signature = [type, message, safePath(details.source || ''), details.line || 0].join('|');
+            if (reported[signature]) return;
+
+            reported[signature] = true;
+            pageReportCount++;
+
+            queue.push(Object.assign({
+                type: type,
+                message: message,
+                page: window.location.pathname
+            }, details));
+
+            flushQueue();
+        }
+
+        function flushQueue() {
+            if (sending || queue.length === 0) return;
+            sending = true;
+
+            var payload = queue.shift();
+            fetch(csrfEndpoint, {
                 credentials: 'same-origin',
                 cache: 'no-store'
             }).then(function (response) {
+                if (!response.ok) throw new Error('Impossible de renouveler le jeton CSRF');
                 return response.json();
             }).then(function (tokenData) {
                 if (tokenData && tokenData.csrf_token) csrfToken = tokenData.csrf_token;
+
                 return fetch(endpoint, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -742,32 +775,114 @@
                     body: JSON.stringify(payload)
                 });
             }).then(function (response) {
+                if (!response.ok) throw new Error('Échec de transmission du signalement (' + response.status + ')');
                 return response.json();
             }).then(function (data) {
                 if (data && data.csrf_token) csrfToken = data.csrf_token;
             }).catch(function () {
-                // Le signalement ne doit jamais perturber le fonctionnement du site.
+                // Une panne du système de signalement ne doit jamais perturber le site.
             }).finally(function () {
                 sending = false;
+                if (queue.length) flushQueue();
             });
         }
 
+        // Exceptions JavaScript non interceptées.
         window.addEventListener('error', function (event) {
             if (!event.message) return;
             report('javascript', event.message, {
-                source: event.filename || '',
+                source: safePath(event.filename || ''),
                 line: event.lineno || 0,
                 column: event.colno || 0,
-                stack: event.error && event.error.stack ? String(event.error.stack) : ''
+                stack: event.error && event.error.stack ? String(event.error.stack).slice(0, 6000) : ''
             });
         });
 
+        // Ressources qui ne se chargent pas (scripts, feuilles CSS, images, iframes).
+        window.addEventListener('error', function (event) {
+            var target = event.target;
+            if (!target || target === window || !target.tagName) return;
+
+            var tag = String(target.tagName).toLowerCase();
+            var resource = target.src || target.href || '';
+            if (!resource) return;
+
+            report('resource', 'Échec de chargement de la ressource ' + tag + ' : ' + safePath(resource), {
+                source: safePath(resource),
+                resource_type: tag
+            });
+        }, true);
+
+        // Promesses rejetées sans gestionnaire.
         window.addEventListener('unhandledrejection', function (event) {
             var reason = event.reason;
             report('promise', reason && reason.message ? reason.message : String(reason), {
-                stack: reason && reason.stack ? String(reason.stack) : ''
+                stack: reason && reason.stack ? String(reason.stack).slice(0, 6000) : ''
             });
         });
+
+        // Réponses HTTP serveur en erreur et échecs réseau via fetch().
+        if (window.fetch) {
+            var nativeFetch = window.fetch.bind(window);
+            window.fetch = function () {
+                var requestUrl = typeof arguments[0] === 'string'
+                    ? arguments[0]
+                    : (arguments[0] && arguments[0].url ? arguments[0].url : '');
+
+                return nativeFetch.apply(window, arguments).then(function (response) {
+                    var path = safePath(requestUrl);
+                    if (response.status >= 500 && path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
+                        report('http', 'Réponse HTTP ' + response.status + ' sur ' + path, {
+                            source: path,
+                            status: response.status
+                        });
+                    }
+                    return response;
+                }, function (error) {
+                    var path = safePath(requestUrl);
+                    if (path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
+                        report('network', 'Échec réseau sur ' + (path || 'une requête fetch') + ' : ' + (error && error.message ? error.message : 'connexion impossible'), {
+                            source: path,
+                            stack: error && error.stack ? String(error.stack).slice(0, 6000) : ''
+                        });
+                    }
+                    throw error;
+                });
+            };
+        }
+
+        // Même surveillance pour les requêtes XMLHttpRequest utilisées par des bibliothèques.
+        if (window.XMLHttpRequest) {
+            var NativeXHR = window.XMLHttpRequest;
+            var nativeOpen = NativeXHR.prototype.open;
+
+            NativeXHR.prototype.open = function (method, url) {
+                this.__bugReportUrl = String(url || '');
+                return nativeOpen.apply(this, arguments);
+            };
+
+            var nativeSend = NativeXHR.prototype.send;
+            NativeXHR.prototype.send = function () {
+                var xhr = this;
+                xhr.addEventListener('loadend', function () {
+                    var path = safePath(xhr.__bugReportUrl || '');
+                    if (path === safePath(endpoint) || path === safePath(csrfEndpoint)) return;
+
+                    if (xhr.status >= 500) {
+                        report('http', 'Réponse HTTP ' + xhr.status + ' sur ' + path, {
+                            source: path,
+                            status: xhr.status
+                        });
+                    } else if (xhr.status === 0) {
+                        report('network', 'Échec réseau XMLHttpRequest sur ' + (path || 'une requête'), {
+                            source: path
+                        });
+                    }
+                }, { once: true });
+
+                return nativeSend.apply(this, arguments);
+            };
+        }
     })();
     </script>
 
