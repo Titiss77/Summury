@@ -911,21 +911,30 @@
             var header = document.querySelector('meta[name="csrf-header"]');
             if (!token || !header) return;
 
-            window.fetch(<?php echo json_encode(base_url('bug-report/automatic')); ?>, {
-                method: 'POST',
+            window.fetch(<?php echo json_encode(base_url('csrf-token')); ?>, {
                 credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    [header.content]: token.content
-                },
-                body: JSON.stringify({
-                    type: type,
-                    severity: severity,
-                    message: String(message || 'Incident navigateur').slice(0, 500),
-                    source: path,
-                    page: location.pathname
-                })
+                cache: 'no-store'
+            }).then(function (response) {
+                if (!response.ok) throw new Error('CSRF refresh failed');
+                return response.json();
+            }).then(function (data) {
+                if (data && data.csrf_token) token.content = data.csrf_token;
+                return window.fetch(<?php echo json_encode(base_url('bug-report/automatic')); ?>, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        [header.content]: token.content
+                    },
+                    body: JSON.stringify({
+                        type: type,
+                        severity: severity,
+                        message: String(message || 'Incident navigateur').slice(0, 500),
+                        source: path,
+                        page: location.pathname
+                    })
+                });
             }).catch(function () {});
         }
 
