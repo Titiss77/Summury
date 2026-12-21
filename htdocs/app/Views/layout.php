@@ -723,19 +723,28 @@
                 page: window.location.pathname
             }, extra || {});
 
-            fetch(endpoint, {
-                method: 'POST',
+            // Renouveler le jeton avant l'envoi : une page peut rester ouverte plusieurs heures.
+            fetch(<?php echo json_encode(base_url('csrf-token')); ?>, {
                 credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    [csrfHeader]: csrfToken
-                },
-                body: JSON.stringify(payload)
+                cache: 'no-store'
             }).then(function (response) {
-                return response.json().then(function (data) {
-                    if (data && data.csrf_token) csrfToken = data.csrf_token;
+                return response.json();
+            }).then(function (tokenData) {
+                if (tokenData && tokenData.csrf_token) csrfToken = tokenData.csrf_token;
+                return fetch(endpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        [csrfHeader]: csrfToken
+                    },
+                    body: JSON.stringify(payload)
                 });
+            }).then(function (response) {
+                return response.json();
+            }).then(function (data) {
+                if (data && data.csrf_token) csrfToken = data.csrf_token;
             }).catch(function () {
                 // Le signalement ne doit jamais perturber le fonctionnement du site.
             }).finally(function () {
