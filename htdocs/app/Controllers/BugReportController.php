@@ -63,7 +63,10 @@ class BugReportController extends BaseController
         $severity = in_array($payload['severity'] ?? '', ['critical', 'error', 'warning', 'info'], true)
             ? (string) $payload['severity']
             : (in_array($type, ['console_warning', 'slow_resource'], true) ? 'info' : 'error');
-\n        BugReportLogger::capture(\n            $type,\n            $severity,
+
+        BugReportLogger::capture(
+            $type,
+            $severity,
             $message,
             [
                 'source' => (string) ($payload['source'] ?? ''),
