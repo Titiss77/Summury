@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\\Libraries;
+namespace App\Libraries;
 
 /**
  * Capture les erreurs PHP ordinaires et les erreurs fatales de fin de requête.
@@ -47,7 +47,7 @@ final class BugReportPhpErrorHandler
                         'line' => $line,
                     ]
                 );
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 error_log('BugReport PHP handler failed: ' . $exception->getMessage());
             } finally {
                 self::$handling = false;
@@ -74,7 +74,7 @@ final class BugReportPhpErrorHandler
                         'line' => (int) $last['line'],
                     ]
                 );
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 error_log('BugReport fatal handler failed: ' . $exception->getMessage());
             }
         });
