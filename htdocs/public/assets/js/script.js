@@ -148,6 +148,33 @@ window.CardApp = (function () {
         }
     }
 
+    async function refreshCsrfToken() {
+        let response;
+        try {
+            response = await fetch(`${getBaseUrl()}csrf-token`, {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+        } catch (_) {
+            throw new Error('Connexion impossible. Vérifiez votre réseau puis réessayez.');
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            throw new Error('Votre session a probablement expiré. Rechargez la page et reconnectez-vous.');
+        }
+
+        const data = await response.json();
+        if (!response.ok || !data.success || !data.csrf_token) {
+            throw new Error(data.error || 'Impossible de renouveler la protection de la session.');
+        }
+
+        syncCsrfToken(data.csrf_token);
+        return data.csrf_token;
+    }
+
     function invalidateNavigationCaches() {
         if (window.CardApp && typeof window.CardApp.clearAllNavCaches === 'function') {
             window.CardApp.clearAllNavCaches();
@@ -468,12 +495,14 @@ window.CardApp = (function () {
         if (!itemId || button.disabled) return;
         button.disabled = true;
         try {
+            const csrfToken = await refreshCsrfToken();
             const response = await fetch(`${getBaseUrl()}e/${itemId}`, {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
-                    [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                    [window.siteConfig.csrfHeader]: csrfToken,
                 },
+                credentials: 'same-origin',
             });
             const data = await response.json();
             syncCsrfToken(data.csrf_token);
@@ -845,12 +874,14 @@ window.CardApp = (function () {
                 const epSpan = document.getElementById(`ep-count-${itemId}`);
 
                 try {
+                    const csrfToken = await refreshCsrfToken();
                     const response = await fetch(`${getBaseUrl()}e/${itemId}`, {
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            [window.siteConfig.csrfHeader]: window.siteConfig.csrfToken,
+                            [window.siteConfig.csrfHeader]: csrfToken,
                         },
+                        credentials: 'same-origin',
                     });
 
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
