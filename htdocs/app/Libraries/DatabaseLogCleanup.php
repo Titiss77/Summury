@@ -30,13 +30,14 @@ class DatabaseLogCleanup
      */
     public static function runOnceDaily(): array
     {
-        $cache = service('cache');
-
-        if ($cache->get(self::CACHE_KEY)) {
-            return ['audit_logs' => 0, 'cron_logs' => 0, 'skipped' => true];
-        }
+        $cache = null;
 
         try {
+            $cache = service('cache');
+            if ($cache->get(self::CACHE_KEY)) {
+                return ['audit_logs' => 0, 'cron_logs' => 0, 'skipped' => true];
+            }
+
             $db = db_connect();
 
             $auditDeleted = self::deleteOldRows(
@@ -71,7 +72,9 @@ class DatabaseLogCleanup
             return ['audit_logs' => $auditDeleted, 'cron_logs' => $cronDeleted];
         } catch (\Throwable $e) {
             // Évite de relancer une opération défaillante à chaque requête.
-            $cache->save(self::CACHE_KEY, time(), 3600);
+            if ($cache !== null) {
+                $cache->save(self::CACHE_KEY, time(), 3600);
+            }
             log_message('error', 'Échec du nettoyage automatique des journaux : {message}', [
                 'message' => $e->getMessage(),
             ]);
