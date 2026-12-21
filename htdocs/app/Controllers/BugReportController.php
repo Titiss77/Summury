@@ -52,7 +52,7 @@ class BugReportController extends BaseController
         }
 
         $payload = $this->request->getJSON(true) ?? [];
-        $type = in_array($payload['type'] ?? '', ['javascript', 'promise', 'http', 'network', 'resource'], true)
+        $type = in_array($payload['type'] ?? '', ['javascript', 'promise', 'http', 'network', 'resource', 'console', 'console_warning', 'security', 'slow_resource'], true)
             ? (string) $payload['type']
             : 'javascript';
         $message = mb_substr(trim((string) ($payload['message'] ?? 'Erreur navigateur non détaillée')), 0, 500);
@@ -60,9 +60,7 @@ class BugReportController extends BaseController
             $message = 'Erreur JavaScript non détaillée';
         }
 
-        BugReportLogger::capture(
-            $type,
-            'error',
+        $severity = in_array($payload['severity'] ?? '', ['critical', 'error', 'warning', 'info'], true)\n            ? (string) $payload['severity']\n            : (in_array($type, ['console_warning', 'slow_resource'], true) ? 'info' : 'error');\n\n        BugReportLogger::capture(\n            $type,\n            $severity,
             $message,
             [
                 'source' => (string) ($payload['source'] ?? ''),
