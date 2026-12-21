@@ -24,5 +24,8 @@ abstract class BaseController extends Controller
     public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger): void
     {
         parent::initController($request, $response, $logger);
+
+        // Entretien automatique de la base, limité à une exécution par jour.
+        \App\Libraries\DatabaseLogCleanup::runOnceDaily();
     }
 }
