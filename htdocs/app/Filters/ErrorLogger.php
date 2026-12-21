@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filters;
 
+use App\Libraries\BugReportLogger;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -12,33 +13,26 @@ class ErrorLogger implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null): void
     {
-        // Rien à faire avant l'exécution du contrôleur
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void
     {
-        // 1. Intercepter les erreurs de session simples (ex: with('error', '...'))
-        if (session()->has('error')) {
-            log_message('error', '[Erreur Application] '.session('error').' | URL: '.(string) $request->getUri());
-        }
+        $status = $response->getStatusCode();
 
-        // 2. Intercepter les erreurs de validation de formulaires (ex: with('errors', ...))
-        if (session()->has('errors')) {
-            $errors = session('errors');
-            $errorString = is_array($errors) ? implode(' | ', $errors) : $errors;
-            log_message('error', '[Erreur Validation] '.$errorString.' | URL: '.(string) $request->getUri());
-        }
-
-        // 3. Intercepter les erreurs JSON (Requêtes Fetch / AJAX / check-dispo)
-        $contentType = $response->getHeaderLine('Content-Type');
-        if (str_contains($contentType, 'application/json')) {
-            $body = json_decode((string) $response->getBody(), true);
-
-            // Cherche la clé "error" dans le JSON
-            if (is_array($body) && isset($body['error'])) {
-                $errorMsg = is_array($body['error']) ? json_encode($body['error']) : $body['error'];
-                log_message('error', '[Erreur JSON] '.$errorMsg.' | URL: '.(string) $request->getUri());
-            }
+        // Les erreurs serveur sont automatiquement centralisées. On ne stocke
+        // jamais le corps de la réponse, qui pourrait contenir des données privées.
+        if ($status >= 500) {
+            BugReportLogger::capture(
+                'server',
+                'critical',
+                'Erreur HTTP ' . $status,
+                [
+                    'status' => $status,
+                    'route' => (string) $request->getUri()->getPath(),
+                    'method' => strtoupper((string) $request->getMethod()),
+                ],
+                $request
+            );
         }
     }
 }
