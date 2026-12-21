@@ -40,7 +40,7 @@ class Logger extends BaseConfig
      *
      * @var int|list<int>
      */
-    public $threshold = 8;
+    public $threshold = 7;
 
     /**
      * --------------------------------------------------------------------------
