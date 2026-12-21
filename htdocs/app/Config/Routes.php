@@ -15,6 +15,7 @@ $routes->get('q', 'ItemController::checkDispo');
 $routes->get('bug-report', 'BugReportController::form');
 $routes->post('bug-report', 'BugReportController::submit');
 $routes->post('bug-report/automatic', 'BugReportController::automatic');
+$routes->get('csrf-token', 'ItemController::refreshCsrfToken');
 
 // Compatibilité avec les anciennes URL publiques (lecture seule).
 $routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
@@ -26,7 +27,6 @@ $routes->get('item/check-dispo', static fn () => redirect()->to('q'));
 
 // Routes protégées par session.
 $routes->group('', ['filter' => 'session'], static function (RouteCollection $routes): void {
-    $routes->get('csrf-token', 'ItemController::refreshCsrfToken');
     $routes->get('m', 'ItemController::form');
     $routes->get('m/(:num)', 'ItemController::form/$1');
     $routes->post('s', 'ItemController::save');
