@@ -410,6 +410,19 @@ class ItemController extends BaseController
     }
 
     /**
+     * Fournit un jeton CSRF à jour aux pages restées ouvertes longtemps.
+     * La route est protégée par le filtre de session.
+     */
+    public function refreshCsrfToken()
+    {
+        return $this->response->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+            ->setJSON([
+                'success' => true,
+                'csrf_token' => csrf_hash(),
+            ]);
+    }
+
+    /**
      * Incrémente rapidement l'épisode depuis le dashboard.
      *
      * @param mixed $id
