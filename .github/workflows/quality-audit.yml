@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - audit/fix-site-bugs
+      - fix/dead-link-whitelist-4-days
       - feature/mobile-profile-url-builder
   pull_request:
     branches:
