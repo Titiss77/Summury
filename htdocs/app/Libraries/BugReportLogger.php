@@ -86,6 +86,9 @@ class BugReportLogger
             if (preg_match($blocked, (string) $key)) {
                 continue;
             }
+            if (in_array((string) $key, ['source', 'browser_url', 'page', 'url'], true) && is_string($value)) {
+                $value = (string) parse_url($value, PHP_URL_PATH);
+            }
             if (is_array($value)) {
                 $safe[$key] = self::sanitizeDetails($value);
             } elseif (is_scalar($value) || $value === null) {
