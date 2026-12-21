@@ -407,6 +407,18 @@
                             <?php } ?>
                         </a>
 
+                        <a href="<?php echo base_url('a/bugs'); ?>" class="profile-dropdown-item" role="menuitem">
+                            <span aria-hidden="true">⚠</span>
+                            <span>Centre de bugs</span>
+                            <?php
+                            $navBugCount = $navDb->tableExists('bug_reports')
+                                ? $navDb->table('bug_reports')->whereIn('status', ['open', 'in_progress'])->countAllResults()
+                                : 0;
+                            if ($navBugCount > 0) { ?>
+                                <span class="profile-dropdown-badge"><?php echo $navBugCount; ?></span>
+                            <?php } ?>
+                        </a>
+
                         <a href="<?php echo base_url('a/l'); ?>" class="profile-dropdown-item" role="menuitem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
                                 viewBox="0 0 16 16">
@@ -616,6 +628,7 @@
                     <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
                     <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
                     <li><a href="<?php echo base_url('v'); ?>">Politique de confidentialité</a></li>
+                    <li><a href="<?php echo base_url('bug-report'); ?>">Signaler un bug</a></li>
                     <li><a href="mailto:<?php echo env('EMAILPRO'); ?>">Contactez-nous</a></li>
                 </ul>
             </div>
@@ -689,6 +702,62 @@
                 localStorage.setItem('site_consent_ok', 'true');
             } catch (_) {}
             banner.style.display = 'none';
+        });
+    })();
+    </script>
+
+    <!-- Détection automatique des erreurs JavaScript côté navigateur -->
+    <script>
+    (function () {
+        var endpoint = <?php echo json_encode(base_url('bug-report/automatic')); ?>;
+        var csrfHeader = <?php echo json_encode(csrf_header()); ?>;
+        var csrfToken = <?php echo json_encode(csrf_hash()); ?>;
+        var sending = false;
+
+        function report(type, message, extra) {
+            if (sending || !message) return;
+            sending = true;
+            var payload = Object.assign({
+                type: type,
+                message: String(message).slice(0, 500),
+                page: window.location.pathname
+            }, extra || {});
+
+            fetch(endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    [csrfHeader]: csrfToken
+                },
+                body: JSON.stringify(payload)
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (data && data.csrf_token) csrfToken = data.csrf_token;
+                });
+            }).catch(function () {
+                // Le signalement ne doit jamais perturber le fonctionnement du site.
+            }).finally(function () {
+                sending = false;
+            });
+        }
+
+        window.addEventListener('error', function (event) {
+            if (!event.message) return;
+            report('javascript', event.message, {
+                source: event.filename || '',
+                line: event.lineno || 0,
+                column: event.colno || 0,
+                stack: event.error && event.error.stack ? String(event.error.stack) : ''
+            });
+        });
+
+        window.addEventListener('unhandledrejection', function (event) {
+            var reason = event.reason;
+            report('promise', reason && reason.message ? reason.message : String(reason), {
+                stack: reason && reason.stack ? String(reason.stack) : ''
+            });
         });
     })();
     </script>
