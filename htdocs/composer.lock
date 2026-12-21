@@ -81,7 +81,8 @@
                 "slack": "https://codeigniterchat.slack.com",
                 "source": "https://github.com/codeigniter4/CodeIgniter4"
             },
-            "time": "2026-12-06T18:50:01+00:00"
+            "time": "2026-12-06T18:50:01+00:00",
+            "published-time": "2026-12-06T18:50:06+00:00"
         },
         {
             "name": "codeigniter4/settings",
@@ -270,7 +271,8 @@
                     "type": "community_bridge"
                 }
             ],
-            "time": "2025-10-14T18:31:13+00:00"
+            "time": "2025-10-14T18:31:13+00:00",
+            "published-time": "2025-10-14T19:13:23+00:00"
         },
         {
             "name": "psr/log",
@@ -5020,5 +5022,5 @@
     "platform-overrides": {
         "php": "8.2"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }
