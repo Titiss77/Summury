@@ -28,4 +28,33 @@ abstract class BaseController extends Controller
         // Entretien automatique de la base, limité à une exécution par jour.
         \App\Libraries\DatabaseLogCleanup::runOnceDaily();
     }
+
+    /**
+     * Limite les signalements pour éviter qu'un navigateur ou un script
+     * défectueux ne surcharge le centre de bugs.
+     */
+    protected function isRateLimited(int $maxAttempts, int $windowSeconds = 3600): bool
+    {
+        $requestPath = $this->request !== null
+            ? (string) $this->request->getUri()->getPath()
+            : 'unknown';
+        $key = 'bug-report-rate-limit:' . hash(
+            'sha256',
+            (string) $this->request->getIPAddress() . '|' . $requestPath
+        );
+
+        $cache = service('cache');
+        $attempts = $cache->get($key);
+
+        if ($attempts === null || $attempts === false) {
+            $cache->save($key, 1, $windowSeconds);
+            return false;
+        }
+
+        $attempts = (int) $attempts + 1;
+        $cache->save($key, $attempts, $windowSeconds);
+
+        return $attempts > $maxAttempts;
+    }
+
 }
