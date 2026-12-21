@@ -35,7 +35,7 @@ Events::on('pre_system', static function (): void {
     }
 
     // Active la capture globale PHP dès le bootstrap, y compris en production.
-    \\App\\Libraries\\BugReportPhpErrorHandler::register();
+    \App\Libraries\BugReportPhpErrorHandler::register();
 
     /*
      * --------------------------------------------------------------------
