@@ -23,6 +23,7 @@ $routes->get('item/check-dispo', static fn () => redirect()->to('q'));
 
 // Routes protégées par session.
 $routes->group('', ['filter' => 'session'], static function (RouteCollection $routes): void {
+    $routes->get('csrf-token', 'ItemController::refreshCsrfToken');
     $routes->get('m', 'ItemController::form');
     $routes->get('m/(:num)', 'ItemController::form/$1');
     $routes->post('s', 'ItemController::save');
