@@ -60,7 +60,10 @@ class BugReportController extends BaseController
             $message = 'Erreur JavaScript non détaillée';
         }
 
-        $severity = in_array($payload['severity'] ?? '', ['critical', 'error', 'warning', 'info'], true)\n            ? (string) $payload['severity']\n            : (in_array($type, ['console_warning', 'slow_resource'], true) ? 'info' : 'error');\n\n        BugReportLogger::capture(\n            $type,\n            $severity,
+        $severity = in_array($payload['severity'] ?? '', ['critical', 'error', 'warning', 'info'], true)
+            ? (string) $payload['severity']
+            : (in_array($type, ['console_warning', 'slow_resource'], true) ? 'info' : 'error');
+\n        BugReportLogger::capture(\n            $type,\n            $severity,
             $message,
             [
                 'source' => (string) ($payload['source'] ?? ''),
