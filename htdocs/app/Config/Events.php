@@ -34,6 +34,9 @@ Events::on('pre_system', static function (): void {
         ob_start(static fn ($buffer) => $buffer);
     }
 
+    // Active la capture globale PHP dès le bootstrap, y compris en production.
+    \\App\\Libraries\\BugReportPhpErrorHandler::register();
+
     /*
      * --------------------------------------------------------------------
      * Debug Toolbar Listeners.
