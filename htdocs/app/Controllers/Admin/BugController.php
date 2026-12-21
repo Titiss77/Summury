@@ -31,14 +31,14 @@ class BugController extends BaseController
         ]);
     }
 
-    public function updateStatus(int $id)
+    public function updateStatus($id)
     {
         $status = (string) $this->request->getPost('status');
         if (!in_array($status, ['open', 'in_progress', 'resolved', 'ignored'], true)) {
             return redirect()->back()->with('error', 'Statut invalide.');
         }
 
-        db_connect()->table('bug_reports')->where('id', $id)->update([
+        db_connect()->table('bug_reports')->where('id', (int) $id)->update([
             'status' => $status,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
