@@ -1244,7 +1244,7 @@ class ItemController extends BaseController
         if ($this->isWhitelistedReportHost($host)) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.,
+                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.',
                 'csrf_token' => csrf_hash(),
             ]);
         }
@@ -1293,7 +1293,7 @@ class ItemController extends BaseController
                 $db->transRollback();
                 return $this->response->setJSON([
                     'success' => false,
-                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.,
+                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
