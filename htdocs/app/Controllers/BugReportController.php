@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Libraries\BugReportLogger;
+
+class BugReportController extends BaseController
+{
+    public function form()
+    {
+        return view('bug_report/form');
+    }
+
+    public function submit()
+    {
+        $rules = [
+            'message' => 'required|min_length[10]|max_length[3000]',
+        ];
+        if (!$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        BugReportLogger::capture(
+            'manual',
+            'info',
+            (string) $this->request->getPost('message'),
+            [
+                'page' => (string) $this->request->getPost('page'),
+                'steps' => (string) $this->request->getPost('steps'),
+                'expected' => (string) $this->request->getPost('expected'),
+            ],
+            $this->request
+        );
+
+        return redirect()->to('/')->with('message', 'Merci, votre signalement a été transmis.');
+    }
+
+    public function automatic()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(400)->setJSON(['success' => false]);
+        }
+
+        $payload = $this->request->getJSON(true) ?? [];
+        $type = in_array($payload['type'] ?? '', ['javascript', 'promise', 'http'], true)
+            ? (string) $payload['type']
+            : 'javascript';
+        $message = trim((string) ($payload['message'] ?? 'Erreur JavaScript non détaillée'));
+        if ($message === '') {
+            $message = 'Erreur JavaScript non détaillée';
+        }
+
+        BugReportLogger::capture(
+            $type,
+            'error',
+            $message,
+            [
+                'source' => (string) ($payload['source'] ?? ''),
+                'line' => (int) ($payload['line'] ?? 0),
+                'column' => (int) ($payload['column'] ?? 0),
+                'stack' => (string) ($payload['stack'] ?? ''),
+                'browser_url' => (string) ($payload['page'] ?? ''),
+            ],
+            $this->request
+        );
+
+        return $this->response->setJSON(['success' => true, 'csrf_token' => csrf_hash()]);
+    }
+}
