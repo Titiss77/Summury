@@ -11,7 +11,7 @@ declare(strict_types=1);
  |
  | If you set 'display_errors' to '1', CI4's detailed error report will show.
  */
-error_reporting(E_ALL & ~E_DEPRECATED);
+// Les dépréciations et avertissements restent capturables dans les logs, sans affichage public.\nerror_reporting(E_ALL);
 // If you want to suppress more types of errors.
 // error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT & ~E_USER_NOTICE & ~E_USER_DEPRECATED);
 ini_set('display_errors', '0');
