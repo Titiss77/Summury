@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\AuditLogModel;
+use App\Libraries\AtomicRateLimiter;
 
 class PasswordResetController extends BaseController
 {
@@ -196,23 +197,6 @@ class PasswordResetController extends BaseController
 
     private function rateLimitExceeded(string $key, int $limit): bool
     {
-        $now = time();
-        $cacheKey = $key . '-window';
-        $cachedAttempts = cache()->get($cacheKey);
-        $attempts = is_array($cachedAttempts) ? $cachedAttempts : [];
-        $cutoff = $now - self::RATE_WINDOW;
-        $attempts = array_values(array_filter(
-            $attempts,
-            static fn ($attempt): bool => is_int($attempt) && $attempt > $cutoff,
-        ));
-
-        $exceeded = count($attempts) >= $limit;
-        if (!$exceeded) {
-            $attempts[] = $now;
-        }
-
-        cache()->save($cacheKey, $attempts, self::RATE_WINDOW);
-
-        return $exceeded;
+        return (new AtomicRateLimiter())->isExceeded($key, $limit, self::RATE_WINDOW);
     }
 }
