@@ -522,76 +522,86 @@ class ItemController extends BaseController
     {
         $item = $this->model->find($id);
 
-        if ($item) {
-            if (!$this->canManageItem($item)) {
-                if ($this->request->isAJAX()) {
-                    return $this->response->setStatusCode(403)->setJSON([
-                        'success' => false,
-                        'error' => 'Vous ne pouvez pas modifier cette carte.',
-                        'csrf_token' => csrf_hash(),
-                    ]);
-                }
-                return redirect()->back()->with('error', 'Vous ne pouvez pas modifier cette carte.');
+        if (!$item) {
+            return redirect()->back()->with('error', 'Carte introuvable.');
+        }
+
+        if (!$this->canManageItem($item)) {
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'error' => 'Vous ne pouvez pas modifier cette carte.',
+                    'csrf_token' => csrf_hash(),
+                ]);
             }
+            return redirect()->back()->with('error', 'Vous ne pouvez pas modifier cette carte.');
+        }
 
-            $newEpisode = (int) $item->episode + 1;
-            $newSaison = (int) $item->saison;
-            $totalEpisodes = (int) $item->total_episodes;
-            $totalSaisons = (int) $item->total_saisons;
-            $newTotalEpisodes = $totalEpisodes > 0 ? $totalEpisodes : null;
-            $updateData = [];
+        $newEpisode = (int) $item->episode + 1;
+        $newSaison = (int) $item->saison;
+        $totalEpisodes = (int) $item->total_episodes;
+        $totalSaisons = (int) $item->total_saisons;
+        $newTotalEpisodes = $totalEpisodes > 0 ? $totalEpisodes : null;
+        $updateData = [];
 
-            if ($totalEpisodes > 0 && $newEpisode > $totalEpisodes) {
-                if ($totalSaisons > 0 && $newSaison >= $totalSaisons) {
-                    $updateData['status'] = 'Terminé';
-                    $newEpisode = $totalEpisodes;
-                    $updateData['episode'] = $newEpisode;
-                    $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Statut passé à Terminé.";
-                } else {
-                    $newEpisode = 1;
-                    ++$newSaison;
-                    $newTotalEpisodes = null;
-                    $updateData['saison'] = $newSaison;
-                    $updateData['episode'] = $newEpisode;
-                    $updateData['total_episodes'] = null;
-
-                    $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode} (Saison {$newSaison})";
-                }
-            } else {
+        if ($totalEpisodes > 0 && $newEpisode > $totalEpisodes) {
+            if ($totalSaisons > 0 && $newSaison >= $totalSaisons) {
+                $updateData['status'] = 'Terminé';
+                $newEpisode = $totalEpisodes;
                 $updateData['episode'] = $newEpisode;
-                $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode}";
+                $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Statut passé à Terminé.";
+            } else {
+                $newEpisode = 1;
+                ++$newSaison;
+                $newTotalEpisodes = null;
+                $updateData['saison'] = $newSaison;
+                $updateData['episode'] = $newEpisode;
+                $updateData['total_episodes'] = null;
+                $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode} (Saison {$newSaison})";
+            }
+        } else {
+            $updateData['episode'] = $newEpisode;
+            $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode}";
+        }
+
+        if ($item->status === 'À voir' && !isset($updateData['status'])) {
+            $updateData['status'] = 'En cours';
+        }
+
+        $wasComplete = $item->status === 'Terminé';
+        $justCompleted = ($updateData['status'] ?? null) === 'Terminé';
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            if (!$this->model->update($id, $updateData)) {
+                throw new \RuntimeException('Échec de mise à jour de la progression : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
             }
 
-            if ('À voir' === $item->status && empty($updateData['status'])) {
-                $updateData['status'] = 'En cours';
-            }
-
-            $this->model->update($id, $updateData);
-
-            $wasComplete = 'Terminé' === $item->status;
-            $justCompleted = ('Terminé' === ($updateData['status'] ?? null));
-
-            if (!empty($updateData['saison'])) {
+            if (array_key_exists('saison', $updateData)) {
                 $updatedItem = $this->model->find($id);
-                if ($updatedItem) {
-                    // En cas d'échec des API, le passage de saison doit quand même
-                    // incrémenter l'index global au lieu de retomber à l'épisode local 1.
-                    $updatedItem->episode_global = (int) ($item->episode_global ?? $item->episode ?? 0) + 1;
-                    $updatedItem->total_episodes_global = $item->total_episodes_global;
-                    $syncData = $this->syncGlobalEpisodesWithTMDB($updatedItem, true);
+                if (!$updatedItem) {
+                    throw new \RuntimeException('Carte introuvable après mise à jour de la saison.');
+                }
 
-                    if (empty($syncData['total_episodes'])) {
-                        $jikanTotal = $this->fetchSeasonEpisodesFromJikan((string) $updatedItem->titre, $newSaison);
-                        if (null !== $jikanTotal) {
-                            $syncData['total_episodes'] = $jikanTotal;
-                        }
+                // Conserver l’index global si les API externes sont indisponibles.
+                $updatedItem->episode_global = (int) ($item->episode_global ?? $item->episode ?? 0) + 1;
+                $updatedItem->total_episodes_global = $item->total_episodes_global;
+                $syncData = $this->syncGlobalEpisodesWithTMDB($updatedItem, true);
+
+                if (empty($syncData['total_episodes'])) {
+                    $jikanTotal = $this->fetchSeasonEpisodesFromJikan((string) $updatedItem->titre, $newSaison);
+                    if (null !== $jikanTotal) {
+                        $syncData['total_episodes'] = $jikanTotal;
                     }
+                }
 
-                    if (!empty($syncData['total_episodes'])) {
-                        $newTotalEpisodes = (int) $syncData['total_episodes'];
-                    }
+                if (!empty($syncData['total_episodes'])) {
+                    $newTotalEpisodes = (int) $syncData['total_episodes'];
+                }
 
-                    $this->model->update($id, $syncData);
+                if (!$this->model->update($id, $syncData)) {
+                    throw new \RuntimeException('Échec de synchronisation de la progression globale : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
                 }
             } else {
                 $newEpisodeGlobal = (int) ($item->episode_global ?? $item->episode ?? 0) + (($wasComplete || $justCompleted) ? 0 : 1);
@@ -600,28 +610,53 @@ class ItemController extends BaseController
                     $newEpisodeGlobal = (int) $totalGlobal;
                 }
 
-                $this->model->update($id, [
+                if (!$this->model->update($id, [
                     'episode_global' => $newEpisodeGlobal,
                     'total_episodes_global' => $totalGlobal,
-                ]);
+                ])) {
+                    throw new \RuntimeException('Échec de mise à jour de la progression globale : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
+                }
             }
 
-            (new AuditLogModel())->logAction('Incrémentation Rapide', $logMessage);
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('La transaction de progression a échoué.');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[Item] Incrémentation carte {id} annulée : {message}', [
+                'id' => $id,
+                'message' => $e->getMessage(),
+            ]);
 
             if ($this->request->isAJAX()) {
-                $finalItem = $this->model->find($id);
-
-                return $this->response->setJSON([
-                    'success' => true,
-                    'new_episode' => $newEpisode,
-                    'new_saison' => $newSaison,
-                    'new_total_episodes' => $newTotalEpisodes,
-                    'status' => $updateData['status'] ?? $item->status,
-                    'new_link' => $finalItem ? $finalItem->getFinalLink() : null,
+                return $this->response->setStatusCode(500)->setJSON([
+                    'success' => false,
+                    'error' => 'Impossible d’enregistrer la progression. Aucune modification partielle n’a été conservée.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
+
+            return redirect()->back()->with('error', 'Impossible d’enregistrer la progression.');
         }
+
+        (new AuditLogModel())->logAction('Incrémentation Rapide', $logMessage);
+
+        if ($this->request->isAJAX()) {
+            $finalItem = $this->model->find($id);
+
+            return $this->response->setJSON([
+                'success' => true,
+                'new_episode' => $newEpisode,
+                'new_saison' => $newSaison,
+                'new_total_episodes' => $newTotalEpisodes,
+                'status' => $updateData['status'] ?? $item->status,
+                'new_link' => $finalItem ? $finalItem->getFinalLink() : null,
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
         return redirect()->back();
     }
 
