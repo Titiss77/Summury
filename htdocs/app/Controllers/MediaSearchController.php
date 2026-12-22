@@ -509,6 +509,7 @@ class MediaSearchController extends BaseController
     {
         $apiKey = trim((string) env('YOUTUBE_API_KEY'));
         if ('' === $apiKey) {
+            $this->apiErrors['YouTube'] = 'YOUTUBE_API_KEY absent : la recherche vidéo est désactivée.';
             return [];
         }
 
@@ -528,10 +529,19 @@ class MediaSearchController extends BaseController
             ]);
 
             if (200 !== $response->getStatusCode()) {
+                $status = $response->getStatusCode();
+                $body = json_decode((string) $response->getBody(), true);
+                $message = (string) ($body['error']['message'] ?? '');
+                $this->apiErrors['YouTube'] = 'YouTube API HTTP '.$status.($message ? ' : '.$message : '.');
+                log_message('warning', $this->apiErrors['YouTube']);
                 return [];
             }
 
             $body = json_decode((string) $response->getBody(), true);
+            if (!is_array($body)) {
+                $this->apiErrors['YouTube'] = 'Réponse YouTube API invalide.';
+                return [];
+            }
             $results = [];
 
             foreach ($body['items'] ?? [] as $item) {
