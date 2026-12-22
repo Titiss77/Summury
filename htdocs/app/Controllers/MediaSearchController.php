@@ -792,7 +792,7 @@ class MediaSearchController extends BaseController
             }
 
             return $body;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->apiErrors['TMDB'] = 'Impossible de joindre TMDB : '.$e->getMessage();
             log_message('warning', 'TMDB indisponible: '.$e->getMessage());
             return [];
