@@ -33,7 +33,7 @@ class ItemRevisionModel extends Model
             ->select('i.saison AS original_saison, i.total_saisons AS original_total_saisons')
             ->select('i.episode AS original_episode, i.total_episodes AS original_total_episodes, i.date_sortie AS original_date_sortie')
             ->join('users u', 'ir.id_user = u.id')
-            ->join('item i', 'ir.original_item_id = i.id')
+            ->join('item i', 'ir.original_item_id = i.id', 'left')
             ->where('ir.revision_status', 'pending')
             ->get()->getResultArray()
         ;
