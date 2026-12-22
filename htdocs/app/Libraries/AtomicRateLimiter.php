@@ -22,26 +22,28 @@ final class AtomicRateLimiter
         $now ??= time();
         $windowStart = intdiv($now, $windowSeconds) * $windowSeconds;
 
+        $table = $db->prefixTable('security_rate_limits');
+
         if ($db->DBDriver === 'MySQLi') {
             $db->query(
-                'INSERT INTO security_rate_limits (bucket_key, window_started_at, attempts)
+                "INSERT INTO {$table} (bucket_key, window_started_at, attempts)
                  VALUES (?, ?, 1)
                  ON DUPLICATE KEY UPDATE
                     attempts = IF(window_started_at = VALUES(window_started_at), attempts + 1, 1),
-                    window_started_at = VALUES(window_started_at)',
+                    window_started_at = VALUES(window_started_at)",
                 [$key, $windowStart]
             );
         } elseif ($db->DBDriver === 'SQLite3') {
             $db->query(
-                'INSERT INTO security_rate_limits (bucket_key, window_started_at, attempts)
+                "INSERT INTO {$table} (bucket_key, window_started_at, attempts)
                  VALUES (?, ?, 1)
                  ON CONFLICT(bucket_key) DO UPDATE SET
                     attempts = CASE
-                        WHEN security_rate_limits.window_started_at = excluded.window_started_at
-                        THEN security_rate_limits.attempts + 1
+                        WHEN {$table}.window_started_at = excluded.window_started_at
+                        THEN {$table}.attempts + 1
                         ELSE 1
                     END,
-                    window_started_at = excluded.window_started_at',
+                    window_started_at = excluded.window_started_at",
                 [$key, $windowStart]
             );
         } else {
