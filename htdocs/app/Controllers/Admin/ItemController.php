@@ -252,14 +252,18 @@ class ItemController extends BaseController
                 }
             }
 
+            if (!$cronLogModel->where('item_id', $id)->delete()) {
+                throw new \RuntimeException('Échec du nettoyage des signalements liés.');
+            }
+
+            if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
+                throw new \RuntimeException('Échec du nettoyage des révisions liées.');
+            }
+
             // Cette action est annoncée comme définitive dans l’interface :
             // le second argument force donc la suppression physique.
             if (!$itemModel->delete($id, true)) {
                 throw new \RuntimeException('Échec de la suppression définitive de la carte.');
-            }
-
-            if (!$cronLogModel->where('item_id', $id)->delete()) {
-                throw new \RuntimeException('Échec du nettoyage des signalements liés.');
             }
 
             if ($db->transStatus() === false) {
