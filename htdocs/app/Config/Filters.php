@@ -8,6 +8,7 @@ use App\Filters\AntiInspectFilter;
 use App\Filters\EmailObfuscator;
 use App\Filters\ErrorLogger;
 use App\Filters\HeaderCloaker;
+use App\Filters\MaintenanceMode;
 use App\Filters\HtmlMinifier;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
@@ -37,6 +38,7 @@ class Filters extends BaseFilters
         'antiinspect' => AntiInspectFilter::class,
         'headercloaker' => HeaderCloaker::class,
         'emailobfuscator' => EmailObfuscator::class,
+        'maintenance' => MaintenanceMode::class,
     ];
 
     /*
@@ -61,6 +63,7 @@ class Filters extends BaseFilters
     public array $globals = ENVIRONMENT === 'production'
         ? [
             'before' => [
+                'maintenance',
                 'honeypot',
                 'csrf',
             ],
@@ -75,6 +78,7 @@ class Filters extends BaseFilters
         ]
         : [
             'before' => [
+                'maintenance',
                 'honeypot',
                 'csrf',
             ],
