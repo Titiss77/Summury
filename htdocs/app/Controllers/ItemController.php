@@ -811,7 +811,14 @@ class ItemController extends BaseController
 
                 $count = count($batchData);
                 if ($count > 0) {
-                    $this->model->builder()->updateBatch($batchData, 'id');
+                    if ($this->model->builder()->updateBatch($batchData, 'id') === false) {
+                        log_message('error', '[Item] Échec du réordonnancement des cartes.');
+                        return $this->response->setStatusCode(500)->setJSON([
+                            'success' => false,
+                            'error' => 'Impossible d’enregistrer le nouvel ordre.',
+                            'csrf_token' => csrf_hash(),
+                        ]);
+                    }
                     (new AuditLogModel())->logAction('Reorganisation', "Ordre d'affichage de {$count} carte(s) modifié.");
                 }
 
@@ -986,7 +993,17 @@ class ItemController extends BaseController
         $item = $this->model->withDeleted()->find($id);
 
         if ($item && ((int) $item->id_user === (int) auth()->id() || $isSuperAdmin)) {
-            $this->model->builder()->where('id', $id)->update(['deleted_at' => null]);
+            if (!$this->model->builder()->where('id', $id)->update(['deleted_at' => null])) {
+                log_message('error', '[Item] Échec restauration carte {id}.', ['id' => $id]);
+                if ($this->request->isAJAX()) {
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'success' => false,
+                        'error' => 'Impossible de restaurer cette carte.',
+                        'csrf_token' => csrf_hash(),
+                    ]);
+                }
+                return redirect()->back()->with('error', 'Impossible de restaurer cette carte.');
+            }
             (new AuditLogModel())->logAction('Restauration', "La carte ID {$id} ('{$item->titre}') a été restaurée de la corbeille.");
 
             if ($this->request->isAJAX()) {
@@ -1016,9 +1033,31 @@ class ItemController extends BaseController
 
         if ($item && ((int) $item->id_user === (int) auth()->id() || $isSuperAdmin)) {
             $titre = $item->titre;
-            $this->model->delete($id, true);
-            (new ItemRevisionModel())->where('original_item_id', $id)->delete();
-            (new CronLogModel())->where('item_id', $id)->delete();
+            $db = db_connect();
+            $db->transBegin();
+            try {
+                if (!$this->model->delete($id, true)) {
+                    throw new \RuntimeException('Échec de la suppression définitive de la carte.');
+                }
+                if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des révisions associées.');
+                }
+                if (!(new CronLogModel())->where('item_id', $id)->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des signalements associés.');
+                }
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('La transaction de suppression définitive a échoué.');
+                }
+                $db->transCommit();
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', '[Item] Suppression définitive carte {id} annulée : {message}', [
+                    'id' => $id,
+                    'message' => $e->getMessage(),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de supprimer définitivement cette carte.');
+            }
+
             (new AuditLogModel())->logAction('Suppression Définitive', "La carte ID {$id} ('{$titre}') a été détruite définitivement.");
 
             return redirect()->back()->with('message', "La carte '{$titre}' a été définitivement supprimée de la base de données.");
@@ -1035,7 +1074,10 @@ class ItemController extends BaseController
         if (!$isSuperAdmin) {
             $builder->where('id_user', $userId);
         }
-        $builder->update(['deleted_at' => null]);
+        if ($builder->update(['deleted_at' => null]) === false) {
+            log_message('error', '[Item] Échec de la restauration globale de la corbeille.');
+            return redirect()->back()->with('error', 'Impossible de restaurer les cartes de la corbeille.');
+        }
 
         (new AuditLogModel())->logAction('Restauration Globale', 'Toutes les cartes de la corbeille ont été restaurées.');
 
@@ -1055,9 +1097,27 @@ class ItemController extends BaseController
         $itemsToDelete = $query->findAll();
         if (!empty($itemsToDelete)) {
             $itemIds = array_map(static fn (Item $item): int => (int) $item->id, $itemsToDelete);
-            (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
-            (new ItemRevisionModel())->whereIn('original_item_id', $itemIds)->delete();
-            $this->model->builder()->whereIn('id', $itemIds)->delete();
+            $db = db_connect();
+            $db->transBegin();
+            try {
+                if (!(new CronLogModel())->whereIn('item_id', $itemIds)->delete()) {
+                    throw new \RuntimeException('Échec de suppression des signalements de la corbeille.');
+                }
+                if (!(new ItemRevisionModel())->whereIn('original_item_id', $itemIds)->delete()) {
+                    throw new \RuntimeException('Échec de suppression des révisions de la corbeille.');
+                }
+                if (!$this->model->builder()->whereIn('id', $itemIds)->delete()) {
+                    throw new \RuntimeException('Échec de suppression des cartes de la corbeille.');
+                }
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('La transaction de vidage de la corbeille a échoué.');
+                }
+                $db->transCommit();
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', '[Item] Vidage corbeille annulé : {message}', ['message' => $e->getMessage()]);
+                return redirect()->back()->with('error', 'Impossible de vider la corbeille. Aucune suppression partielle n’a été conservée.');
+            }
 
             (new AuditLogModel())->logAction('Vidage Corbeille', 'La corbeille a été vidée définitivement (' . count($itemIds) . ' cartes détruites).');
         }
@@ -1070,7 +1130,7 @@ class ItemController extends BaseController
         $apiKey = trim((string) env('TMDB_API_KEY', ''));
         $accessToken = trim((string) env('TMDB_API_READ_ACCESS_TOKEN', ''));
         $currentEpisode = max(1, (int) $item->episode);
-        $currentSeason = max(1, (int) $item->saison);
+        $currentSeason = max(0, (int) $item->saison);
 
         // En cas d'indisponibilité des API, ne jamais remplacer l'index global
         // existant par le simple numéro local (notamment au passage S1 -> S2).
