@@ -10,6 +10,7 @@ on:
       - fix/audit-and-remove-docker
       - fix/persistence-integrity
       - fix/qa-security-hardening
+      - feature/maintenance-mode
   pull_request:
     branches:
       - main
