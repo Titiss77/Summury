@@ -804,11 +804,17 @@
             if (!target || target === window || !target.tagName) return;
 
             var tag = String(target.tagName).toLowerCase();
-            var resource = target.src || target.href || '';
-            if (!resource) return;
+            // Une source vide sur une image peut être résolue par le navigateur
+            // vers l'URL de la page courante (ex. /m), ce qui crée un faux diagnostic.
+            var rawResource = target.getAttribute('src') || target.getAttribute('href') || '';
+            if (!rawResource.trim()) return;
 
-            report('resource', 'Échec de chargement de la ressource ' + tag + ' : ' + safePath(resource), {
-                source: safePath(resource),
+            var resource = target.src || target.href || rawResource;
+            var resourcePath = safePath(resource);
+            if (!resourcePath) return;
+
+            report('resource', 'Échec de chargement de la ressource ' + tag + ' : ' + resourcePath, {
+                source: resourcePath,
                 resource_type: tag
             });
         }, true);
