@@ -38,6 +38,27 @@ Application web de gestion de collections et de progression (films, séries, ani
    php spark serve
    ```
 
+## Mode maintenance
+
+Le mode maintenance bloque l'accès aux visiteurs et aux comptes ordinaires tout en laissant les administrateurs et superadministrateurs travailler sur le site.
+
+Dans le fichier `.env` de l'environnement concerné :
+
+```dotenv
+MAINTENANCE_MODE = true
+MAINTENANCE_MESSAGE = "Summury est temporairement indisponible. Nous effectuons une maintenance."
+MAINTENANCE_RETRY_AFTER = 3600
+```
+
+- `MAINTENANCE_MODE = false` désactive le mode (valeur par défaut).
+- `MAINTENANCE_MODE = true` active la réponse HTTP 503 pour les visiteurs.
+- Les comptes appartenant au groupe `admin` ou `superadmin` conservent l'accès à l'application.
+- Les pages de connexion, de déconnexion et de récupération de mot de passe restent accessibles pour permettre à un administrateur de se connecter pendant la maintenance.
+- Les ressources statiques restent accessibles. Les appels AJAX/API reçoivent une réponse JSON HTTP 503.
+- `MAINTENANCE_RETRY_AFTER` indique le délai annoncé au navigateur en secondes (limité entre 60 et 86400).
+
+Le réglage se fait dans `.env` : aucun déploiement de code n'est nécessaire pour activer ou désactiver la maintenance. Ne pas recopier ces paramètres dans un dépôt public avec des secrets.
+
 ## Configuration des API
 
 - `TMDB_API_KEY` : clé API v3 TMDB ;
