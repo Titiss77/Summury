@@ -24,8 +24,8 @@ class MediaSearchController extends BaseController
     public function __construct()
     {
         $this->client = Services::curlrequest([
-            'timeout' => 3,
-            'connect_timeout' => 2,
+            'timeout' => 8,
+            'connect_timeout' => 4,
             'http_errors' => false,
             'allow_redirects' => true,
             'user_agent' => 'Summury/1.0 CodeIgniter4 Media Search',
@@ -61,6 +61,17 @@ class MediaSearchController extends BaseController
         }
 
         $type = $this->normalizeType($type);
+
+        // TMDB est indispensable aux recherches de films et séries. Sans clé,
+        // les méthodes renvoient silencieusement un tableau vide, ce qui donne
+        // à tort l'impression que le titre recherché n'existe pas.
+        if ('' === $this->tmdbApiKey && in_array($type, ['film', 'serie', 'streaming', 'autre'], true)) {
+            log_message('error', 'Auto-remplissage indisponible : TMDB_API_KEY absent de la configuration.');
+            return $this->response->setStatusCode(503)->setJSON([
+                'error' => 'Le service de recherche TMDB n’est pas configuré. Ajoute TMDB_API_KEY dans le fichier .env du serveur.',
+            ]);
+        }
+
         $results = [];
 
         try {
