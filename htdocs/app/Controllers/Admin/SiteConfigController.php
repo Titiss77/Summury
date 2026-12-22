@@ -100,11 +100,25 @@ class SiteConfigController extends BaseController
         ];
 
         if ($id) {
-            $this->model->update($id, $data);
+            if (!$this->model->find($id)) {
+                return redirect()->back()->withInput()->with('error', 'Configuration introuvable.');
+            }
+            if (!$this->model->update($id, $data)) {
+                log_message('error', '[SiteConfig] Échec mise à jour configuration {id}: {errors}', [
+                    'id' => $id,
+                    'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer cette configuration.');
+            }
             (new AuditLogModel())->logAction('Mise à jour Config', "Le SuperAdmin a modifié la configuration du domaine '{$data['domain']}'.");
             $message = 'Configuration mise à jour avec succès.';
         } else {
-            $this->model->insert($data);
+            if (!$this->model->insert($data)) {
+                log_message('error', '[SiteConfig] Échec création configuration: {errors}', [
+                    'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->withInput()->with('error', 'Impossible de créer cette configuration.');
+            }
             (new AuditLogModel())->logAction('Création Config', "Le SuperAdmin a ajouté la configuration pour le domaine '{$data['domain']}'.");
             $message = 'Nouvelle configuration ajoutée avec succès.';
         }
@@ -121,7 +135,13 @@ class SiteConfigController extends BaseController
         $config = $this->model->find($id);
 
         if ($config) {
-            $this->model->delete($id);
+            if (!$this->model->delete($id)) {
+                log_message('error', '[SiteConfig] Échec suppression configuration {id}: {errors}', [
+                    'id' => $id,
+                    'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de supprimer cette configuration.');
+            }
             cache()->delete('parsing_sites_config');
             (new AuditLogModel())->logAction('Suppression Config', "Le SuperAdmin a supprimé la configuration du domaine '{$config['domain']}'.");
             return redirect()->back()->with('message', 'Configuration supprimée.');
