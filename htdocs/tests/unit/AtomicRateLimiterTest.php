@@ -15,8 +15,9 @@ final class AtomicRateLimiterTest extends CIUnitTestCase
         parent::setUp();
 
         $db = db_connect();
-        $db->query('DROP TABLE IF EXISTS security_rate_limits');
-        $db->query('CREATE TABLE security_rate_limits (
+        $table = $db->prefixTable('security_rate_limits');
+        $db->query('DROP TABLE IF EXISTS ' . $table);
+        $db->query('CREATE TABLE ' . $table . ' (
             bucket_key VARCHAR(128) PRIMARY KEY,
             window_started_at INTEGER NOT NULL,
             attempts INTEGER NOT NULL
@@ -25,7 +26,8 @@ final class AtomicRateLimiterTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        db_connect()->query('DROP TABLE IF EXISTS security_rate_limits');
+        $db = db_connect();
+        $db->query('DROP TABLE IF EXISTS ' . $db->prefixTable('security_rate_limits'));
         parent::tearDown();
     }
 
