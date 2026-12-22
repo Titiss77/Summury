@@ -204,34 +204,66 @@ class ItemController extends BaseController
         $itemModel = new ItemModel();
         $item = $itemModel->find($id);
 
-        if ($item) {
-            $cronLogModel = new CronLogModel();
-            $associatedReports = $cronLogModel->whereIn('task_name', [CronLogModel::TASK_PENDING_USER_REPORT, CronLogModel::TASK_CONFIRMED_DEAD])
-                ->where('item_id', $id)->findAll();
+        if (!$item) {
+            return redirect()->back()->with('error', 'Carte introuvable.');
+        }
+
+        $db = db_connect();
+        $cronLogModel = new CronLogModel();
+        $db->transBegin();
+
+        try {
+            $associatedReports = $cronLogModel->whereIn('task_name', [
+                CronLogModel::TASK_PENDING_USER_REPORT,
+                CronLogModel::TASK_CONFIRMED_DEAD,
+            ])->where('item_id', $id)->findAll();
+
             foreach ($associatedReports as $report) {
                 $host = $this->normalizeReportHost((string) ($report['url_testee'] ?? ''));
                 $remainingCards = $host === null ? [] : array_values(array_filter(
                     $this->activeCardsForReportHost($host),
                     static fn ($card) => (int) $card->id !== (int) $id
                 ));
+
                 if ($remainingCards !== []) {
-                    $cronLogModel->update($report['id'], [
+                    if (!$cronLogModel->update($report['id'], [
                         'item_id' => $remainingCards[0]->id,
                         'titre' => $remainingCards[0]->titre,
-                    ]);
-                } else {
-                    $cronLogModel->delete($report['id']);
+                    ])) {
+                        throw new \RuntimeException('Échec du transfert d’un signalement.');
+                    }
+                } elseif (!$cronLogModel->delete($report['id'])) {
+                    throw new \RuntimeException('Échec de la suppression d’un signalement.');
                 }
             }
 
-            $itemModel->delete($id);
-            $cronLogModel->where('item_id', $id)->delete();
-            (new AuditLogModel())->logAction('Modération : Suppression Carte', "Suppression définitive de la carte ID {$id} ('{$item->titre}').");
+            // Cette action est annoncée comme définitive dans l’interface :
+            // le second argument force donc la suppression physique.
+            if (!$itemModel->delete($id, true)) {
+                throw new \RuntimeException('Échec de la suppression définitive de la carte.');
+            }
 
-            return redirect()->back()->with('message', "La carte '{$item->titre}' a été définitivement supprimée.");
+            if (!$cronLogModel->where('item_id', $id)->delete()) {
+                throw new \RuntimeException('Échec du nettoyage des signalements liés.');
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('La transaction de suppression a échoué.');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[Moderation] Suppression carte {id} annulée : {message}', [
+                'id' => $id,
+                'message' => $e->getMessage(),
+            ]);
+            return redirect()->back()->with('error', 'Impossible de supprimer définitivement cette carte. Aucune modification partielle n’a été conservée.');
         }
 
-        return redirect()->back()->with('error', 'Carte introuvable.');
+        (new AuditLogModel())->logAction('Modération : Suppression Carte', "Suppression définitive de la carte ID {$id} ('{$item->titre}').");
+
+        return redirect()->back()->with('message', "La carte '{$item->titre}' a été définitivement supprimée.");
     }
 
     public function deadLinks()
