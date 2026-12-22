@@ -565,6 +565,18 @@ class ProfileController extends BaseController
             $audit = new AuditLogModel();
             $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
 
+            // Shield stocke les e-mails et les méthodes d'authentification dans
+            // auth_identities, séparément de la ligne users. La suppression du
+            // User ne supprime pas systématiquement ces identités : elles
+            // continueraient donc à réserver l'adresse e-mail (et les tokens).
+            if (!$db->tableExists('auth_identities')) {
+                throw new \\RuntimeException('La table des identités Shield est introuvable.');
+            }
+
+            if (!$db->table('auth_identities')->where('user_id', $userId)->delete()) {
+                throw new \\RuntimeException('Échec de la suppression des identifiants d’authentification.');
+            }
+
             $users = auth()->getProvider();
             if (!$users->delete($userId, true)) {
                 throw new \RuntimeException('Échec de la suppression du compte utilisateur.');
