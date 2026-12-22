@@ -315,6 +315,13 @@
 
             let results = Array.isArray(data.unified) ? data.unified : [];
 
+            const apiErrors = data.errors && typeof data.errors === 'object'
+                ? Object.values(data.errors).filter(Boolean)
+                : [];
+            if (apiErrors.length) {
+                console.warn('Auto-remplissage : erreurs des fournisseurs API :', data.errors);
+            }
+
             const description = document.getElementById('description');
             const maxLength = description && description.hasAttribute('maxlength')
                 ? parseInt(description.getAttribute('maxlength'), 10)
@@ -337,8 +344,15 @@
 
             if (!results.length) {
                 if (clearButton) clearButton.hidden = false;
-                if (status) status.textContent = type === 'video' ? 'Aucune vidéo trouvée (vérifie YOUTUBE_API_KEY).' : 'Aucun résultat suffisamment pertinent';
+                const apiErrorText = apiErrors.length ? apiErrors.join(' | ') : '';
+                if (status) {
+                    status.textContent = apiErrorText
+                        || (type === 'video' ? 'Aucune vidéo trouvée (vérifie YOUTUBE_API_KEY et les quotas).' : 'Aucun résultat suffisamment pertinent');
+                }
                 return;
+            }
+            if (apiErrors.length && status) {
+                status.textContent = `${results.length} résultat(s) — avertissement API : ${apiErrors.join(' | ')}`;
             }
 
             if (status) status.textContent = `${results.length} résultat(s)`;
