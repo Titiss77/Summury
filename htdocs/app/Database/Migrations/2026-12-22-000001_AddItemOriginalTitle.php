@@ -26,8 +26,7 @@ class AddItemOriginalTitle extends Migration
 
     public function down(): void
     {
-        if ($this->db->tableExists('item') && $this->db->fieldExists('titre_original', 'item')) {
-            $this->forge->dropColumn('item', 'titre_original');
-        }
+        // La colonne peut avoir été créée avant cette migration sur une base
+        // existante. On la conserve au rollback pour éviter une perte de données.
     }
 }
