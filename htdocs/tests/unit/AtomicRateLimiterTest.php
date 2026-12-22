@@ -15,13 +15,7 @@ final class AtomicRateLimiterTest extends CIUnitTestCase
         parent::setUp();
 
         $db = db_connect();
-        $table = $db->prefixTable('security_rate_limits');
-        $db->query('DROP TABLE IF EXISTS ' . $table);
-        $db->query('CREATE TABLE ' . $table . ' (
-            bucket_key VARCHAR(128) PRIMARY KEY,
-            window_started_at INTEGER NOT NULL,
-            attempts INTEGER NOT NULL
-        )');
+        $db->query('DROP TABLE IF EXISTS ' . $db->prefixTable('security_rate_limits'));
     }
 
     protected function tearDown(): void
@@ -29,6 +23,24 @@ final class AtomicRateLimiterTest extends CIUnitTestCase
         $db = db_connect();
         $db->query('DROP TABLE IF EXISTS ' . $db->prefixTable('security_rate_limits'));
         parent::tearDown();
+    }
+
+    public function testCreatesTheRateLimitTableWhenItIsMissing(): void
+    {
+        $db = db_connect();
+        $table = $db->prefixTable('security_rate_limits');
+
+        $this->assertFalse($db->tableExists($table, false));
+
+        $limiter = new AtomicRateLimiter();
+
+        $this->assertFalse($limiter->isExceeded('bootstrap-table-test', 2, 60, 1_800_000_000));
+        $this->assertTrue($db->tableExists($table, false));
+        $this->seeInDatabase('security_rate_limits', [
+            'bucket_key' => 'bootstrap-table-test',
+            'window_started_at' => 1_800_000_000,
+            'attempts' => 1,
+        ]);
     }
 
     public function testAllowsConfiguredAttemptsAndBlocksTheNextAttempt(): void
