@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use CodeIgniter\\Database\\BaseConnection;
+use Config\\Database;
 use RuntimeException;
 
 final class AtomicRateLimiter
