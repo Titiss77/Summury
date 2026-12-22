@@ -1095,14 +1095,14 @@ class ItemController extends BaseController
             $db = db_connect();
             $db->transBegin();
             try {
-                if (!$this->model->delete($id, true)) {
-                    throw new \RuntimeException('Échec de la suppression définitive de la carte.');
+                if (!(new CronLogModel())->where('item_id', $id)->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des signalements associés.');
                 }
                 if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
                     throw new \RuntimeException('Échec de la suppression des révisions associées.');
                 }
-                if (!(new CronLogModel())->where('item_id', $id)->delete()) {
-                    throw new \RuntimeException('Échec de la suppression des signalements associés.');
+                if (!$this->model->delete($id, true)) {
+                    throw new \RuntimeException('Échec de la suppression définitive de la carte.');
                 }
                 if ($db->transStatus() === false) {
                     throw new \RuntimeException('La transaction de suppression définitive a échoué.');
