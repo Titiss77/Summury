@@ -7,6 +7,7 @@ on:
       - audit/fix-site-bugs
       - fix/dead-link-whitelist-4-days
       - feature/mobile-profile-url-builder
+      - fix/audit-and-remove-docker
   pull_request:
     branches:
       - main

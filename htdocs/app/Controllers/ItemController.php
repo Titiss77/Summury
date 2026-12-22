@@ -530,6 +530,10 @@ class ItemController extends BaseController
             if (!empty($updateData['saison'])) {
                 $updatedItem = $this->model->find($id);
                 if ($updatedItem) {
+                    // En cas d'échec des API, le passage de saison doit quand même
+                    // incrémenter l'index global au lieu de retomber à l'épisode local 1.
+                    $updatedItem->episode_global = (int) ($item->episode_global ?? $item->episode ?? 0) + 1;
+                    $updatedItem->total_episodes_global = $item->total_episodes_global;
                     $syncData = $this->syncGlobalEpisodesWithTMDB($updatedItem, true);
 
                     if (empty($syncData['total_episodes'])) {
