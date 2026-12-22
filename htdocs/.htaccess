@@ -1,7 +1,7 @@
 Options -Indexes
 
 # Bloquer les fichiers cachés et les fichiers de configuration.
-<FilesMatch "^(?:\.env(?:\..*)?|\.git.*|composer\.(?:json|lock)|phpunit\.xml\.dist|spark|preload\.php|Dockerfile|docker-compose\.yml|docker-command\.txt)$">
+<FilesMatch "^(?:\.env(?:\..*)?|\.git.*|composer\.(?:json|lock)|phpunit\.xml\.dist|spark|preload\.php)$">
     <IfModule authz_core_module>
         Require all denied
     </IfModule>

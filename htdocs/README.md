@@ -1,84 +1,66 @@
-# Déploiement CodeIgniter 4 sur ByetHost
+# Summury
 
-Ce dépôt utilise CodeIgniter 4.7.7, PHP 8.2 minimum et Composer. Le workflow GitHub Actions teste le projet avec PHP 8.3 puis peut le déployer par FTP sur ByetHost.
+Application web de gestion de collections et de progression (films, séries, anime, mangas et autres contenus), basée sur CodeIgniter 4.7.7.
 
-## 1. Prérequis côté hébergement
+## Prérequis
 
-Dans VistaPanel, vérifier avant le premier envoi :
+- PHP 8.2 ou supérieur ;
+- Composer ;
+- MySQL/MariaDB en production (SQLite est utilisé pour les tests) ;
+- extensions PHP utilisées par le projet : `intl`, `mbstring`, `mysqli`, `curl` et `openssl`.
 
-- PHP 8.3 sélectionné pour le domaine (ou une version compatible avec `composer.json`, PHP 8.2 minimum) ;
-- extensions PHP `intl`, `mbstring`, `mysqli` et `curl` activées ;
-- une base MySQL créée ;
-- un certificat SSL actif avant de mettre une URL `https://` dans `app.baseURL` ;
-- le chemin FTP exact du dossier web (souvent `htdocs/`, à confirmer dans le gestionnaire FTP).
+## Installation locale
 
-Le site doit conserver la structure du projet : `app/`, `system/`, `vendor/`, `public/` et `writable/` au même niveau. Le `.htaccess` racine envoie les requêtes vers `public/`. Ne téléverser pas seulement le contenu de `public/`.
+1. Cloner le dépôt.
+2. Se placer dans `htdocs/`.
+3. Installer les dépendances : `composer install`.
+4. Copier `.env_default` vers `.env`, puis renseigner l'URL, la base de données et les clés API nécessaires.
+5. Générer une clé de chiffrement dédiée à la messagerie :
 
-## 2. Configurer l'environnement de production
+   ```bash
+   php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
+   ```
 
-1. Copier `.env.example` en `.env` sur le serveur, à la racine du projet (au même niveau que `app/` et `public/`).
-2. Remplacer toutes les valeurs d'exemple.
-3. Dans VistaPanel > MySQL Databases, reprendre le hostname, le nom de base, l'utilisateur et le mot de passe exacts. Sur un hébergement mutualisé, le hostname MySQL n'est pas nécessairement `localhost`.
-4. Générer localement une clé avec `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` puis la placer dans `encryption.key`.
-5. Vérifier `CI_ENVIRONMENT = production`, `database.default.DBDebug = false` et l'URL publique avec slash final.
-6. Ne jamais envoyer `.env` sur GitHub ni le partager dans une archive publique.
+   Copier le résultat dans `MESSAGING_ENCRYPTION_KEY`. Cette clé doit rester identique dans le temps : la remplacer rendrait illisibles les messages déjà chiffrés. Ne jamais la versionner ni la partager.
+6. Lancer les migrations nécessaires après sauvegarde de la base :
 
-## 3. Préparer les répertoires inscriptibles
+   ```bash
+   php spark migrate
+   ```
 
-Créer ces dossiers dans le gestionnaire de fichiers ByetHost si nécessaire :
+7. Démarrer le serveur de développement :
 
-- `writable/cache/`
-- `writable/logs/`
-- `writable/session/`
-- `writable/uploads/`
+   ```bash
+   php spark serve
+   ```
 
-Le processus PHP doit pouvoir écrire dans `writable/` et ses sous-dossiers. Commencer avec les permissions proposées par l'hébergeur (généralement 755/775 selon son système) ; ne pas mettre 777 sans nécessité. Le `.htaccess` de `writable/` interdit l'accès HTTP direct.
+## Configuration des API
 
-Le workflow FTP exclut volontairement tout le dossier `writable/` : les caches, logs, sessions et fichiers déposés par les utilisateurs ne seront pas écrasés par un déploiement.
+- `TMDB_API_KEY` : clé API v3 TMDB ;
+- `TMDB_API_READ_ACCESS_TOKEN` : alternative, jeton Read Access API v4 ;
+- `YOUTUBE_API_KEY` : clé YouTube Data API si la recherche vidéo est utilisée ;
+- `MESSAGING_ENCRYPTION_KEY` : clé Base64 de 32 octets pour AES-256-GCM.
 
-## 4. Configurer le déploiement GitHub Actions
+Pour TMDB, le jeton Read Access est prioritaire s'il est renseigné ; sinon la clé API v3 est utilisée.
 
-Dans GitHub > dépôt > Settings > Secrets and variables > Actions, créer ces **secrets** :
+## Déploiement sur ByetHost
 
-| Nom | Valeur |
-|---|---|
-| `FTP_SERVER` | Nom d'hôte FTP donné dans VistaPanel (sans `ftp://`) |
-| `FTP_USERNAME` | Identifiant FTP |
-| `FTP_PASSWORD` | Mot de passe FTP |
-| `FTP_SERVER_DIR` | Dossier distant exact, avec slash final (ex. `htdocs/`, à confirmer) |
+1. Sauvegarder les fichiers et la base de données existants.
+2. Transférer le projet en conservant la structure `app/`, `system/`, `vendor/`, `public/` et `writable/`.
+3. Créer le fichier `.env` sur le serveur à partir de `.env_default`, avec les paramètres de production et les secrets.
+4. Vérifier les extensions PHP, les permissions d'écriture sur `writable/` et le certificat SSL.
+5. Vérifier l'accès au site, la connexion, les formulaires, les images, les API et la messagerie.
 
-Créer aussi la variable `SITE_URL` avec l'URL publique complète, par exemple `https://exemple.byethost.../`.
+Le dépôt ne contient pas les identifiants de production ni un export SQL complet. Les migrations existantes sont des évolutions et ne remplacent pas une sauvegarde/restauration du schéma et des données de l'application.
 
-Le workflow `.github/workflows/ci-deploy.yml` :
+## Tests et contrôles
 
-- se lance sur les push vers `main`, les pull requests et manuellement ;
-- valide Composer, installe les dépendances, vérifie la syntaxe PHP et lance PHPUnit ;
-- déploie seulement après réussite des tests, sur `main` ou après déclenchement manuel ;
-- n'efface pas le dossier distant (`dangerous-clean-slate: false`) ;
-- exclut `.env`, les tests, les fichiers Docker et `writable/`.
+Le workflow GitHub Actions `.github/workflows/quality-audit.yml` contrôle la syntaxe PHP, JavaScript et CSS, audite les dépendances Composer, exécute PHPUnit et vérifie le chargement des routes.
 
-Le protocole configuré est FTP sur le port 21, car il est largement pris en charge par les comptes VistaPanel. Si le panneau fournit explicitement FTPS, on pourra remplacer `protocol: ftp` par le mode FTPS pris en charge par le serveur et l'action.
+Depuis `htdocs/`, les tests peuvent être lancés avec :
 
-## 5. Première mise en ligne
+```bash
+composer test
+```
 
-Pour le tout premier déploiement, il est recommandé de procéder manuellement :
-
-1. Sauvegarder les fichiers déjà présents sur l'hébergement.
-2. Envoyer le projet complet à la racine du dossier web, en conservant `app/`, `system/`, `vendor/`, `public/` et `writable/`.
-3. Créer le `.env` de production sur le serveur.
-4. Créer les sous-dossiers `writable` listés plus haut.
-5. Attention : cette archive ne contient pas de dump SQL ni de migration initiale complète. Les deux migrations présentes sont des évolutions de la table `item` et supposent une base déjà créée avec le schéma de l’application. Il faut donc conserver / exporter la base existante ou fournir son export SQL avant de reconstruire une base vide.
-6. Tester la page d'accueil, la connexion, les formulaires, les images, les appels API et les emails.
-7. Une fois ce test réussi, activer les secrets GitHub et pousser sur `main` pour les déploiements suivants.
-
-Ne pas lancer de migration en production sans sauvegarde de la base. Les migrations existantes peuvent être exécutées avec `php spark migrate` uniquement si un accès CLI/SSH est disponible et après vérification de leur impact. Le FTP seul ne permet pas d'exécuter `spark`.
-
-## 6. Surveillance et dépendances
-
-- `.github/workflows/monitor.yml` vérifie le code HTTP du site toutes les 6 heures et peut être lancé manuellement.
-- `.github/dependabot.yml` surveille les mises à jour Composer et GitHub Actions chaque semaine.
-- Les exécutions et erreurs des workflows sont consultables dans l'onglet Actions du dépôt.
-
-## 7. Limites à valider sur le compte réel
-
-Le ZIP ne contient ni le `.env` de production, ni les identifiants FTP, ni les identifiants MySQL, ni l'URL exacte du site. Ces éléments doivent être saisis dans VistaPanel et GitHub par le propriétaire du compte. Le déploiement ne peut donc pas être testé contre le serveur réel depuis ce paquet.
+Ne pas lancer de migration en production sans sauvegarde préalable de la base de données.

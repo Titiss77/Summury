@@ -210,7 +210,7 @@ class MediaSearchController extends BaseController
         return $results;
     }
 
-    private function searchTmdbSeries(string $query, int $limit = 8, int $detailLimit = 3): array
+    private function searchTmdbSeries(string $query, int $limit = 8, int $detailLimit = 8): array
     {
         $data = $this->tmdbGet('/search/tv', [
             'query' => $query,
@@ -293,7 +293,7 @@ class MediaSearchController extends BaseController
 
             $title = (string) ($result['title'] ?? $result['name'] ?? $result['original_name'] ?? 'Inconnu');
             $year = substr((string) ($result['release_date'] ?? $result['first_air_date'] ?? ''), 0, 4);
-            $details = 'tv' === $mediaType && count($results) < 2
+            $details = 'tv' === $mediaType && count($results) < $limit
                 ? $this->tmdbGet('/tv/'.(int) ($result['id'] ?? 0), ['language' => 'fr-FR'])
                 : [];
 

@@ -204,12 +204,6 @@ class MessageController extends BaseController
             throw PageNotFoundException::forPageNotFound('Ce membre n’est plus disponible.');
         }
 
-        $db->table('private_messages')
-            ->where('conversation_id', $conversationId)
-            ->where('sender_id !=', $userId)
-            ->where('read_at IS NULL', null, false)
-            ->update(['read_at' => date('Y-m-d H:i:s')]);
-
         $messages = $db->table('private_messages pm')
             ->select('pm.*, u.username AS sender_username')
             ->join('users u', 'u.id = pm.sender_id')
@@ -218,6 +212,23 @@ class MessageController extends BaseController
             ->limit(300)
             ->get()
             ->getResult();
+
+        // Ne marquer comme lus que les messages effectivement chargés à l'écran.
+        $receivedUnreadIds = [];
+        foreach ($messages as $message) {
+            if ((int) $message->sender_id !== $userId && $message->read_at === null) {
+                $receivedUnreadIds[] = (int) $message->id;
+            }
+        }
+        if ($receivedUnreadIds !== []) {
+            $db->table('private_messages')
+                ->where('conversation_id', $conversationId)
+                ->whereIn('id', $receivedUnreadIds)
+                ->where('sender_id !=', $userId)
+                ->where('read_at IS NULL', null, false)
+                ->update(['read_at' => date('Y-m-d H:i:s')]);
+        }
+
         $messages = array_reverse($messages);
 
         foreach ($messages as $message) {

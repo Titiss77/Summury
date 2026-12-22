@@ -104,6 +104,13 @@ class CommunityController extends BaseController
             ->get()
             ->getResult();
 
+        $publicItemsCount = (int) $db->table('item')
+            ->where('id_user', $userId)
+            ->where('is_public', 1)
+            ->where('deleted_at IS NULL', null, false)
+            ->where('id_division !=', 12)
+            ->countAllResults();
+
         $isFollowing = $currentUserId !== $userId && $db->table('community_follows')
             ->where('follower_id', $currentUserId)
             ->where('followed_id', $userId)
@@ -116,7 +123,7 @@ class CommunityController extends BaseController
             'isOwnProfile' => $currentUserId === $userId,
             'followersCount' => (int) $db->table('community_follows')->where('followed_id', $userId)->countAllResults(),
             'followingCount' => (int) $db->table('community_follows')->where('follower_id', $userId)->countAllResults(),
-            'publicItemsCount' => count($publicItems),
+            'publicItemsCount' => $publicItemsCount,
             'avatarUrl' => AvatarCatalog::getUrlById($member->avatar ?? null),
         ]);
     }
