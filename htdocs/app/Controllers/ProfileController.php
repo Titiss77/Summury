@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AvatarCatalog;
+use App\Libraries\CsvFormulaSanitizer;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
 use App\Models\ItemRevisionModel;
@@ -318,7 +319,7 @@ class ProfileController extends BaseController
                 default => 'Privée',
             };
 
-            fputcsv($stream, [
+            $csvValues = [
                 $row['id'] ?? '',
                 $row['division'] ?? '',
                 $row['sous_categorie'] ?? '',
@@ -335,7 +336,9 @@ class ProfileController extends BaseController
                 $row['description'] ?? '',
                 $row['created_at'] ?? '',
                 $row['updated_at'] ?? '',
-            ], ';');
+            ];
+            $csvValues = array_map([CsvFormulaSanitizer::class, 'sanitizeCell'], $csvValues);
+            fputcsv($stream, $csvValues, ';');
         }
 
         rewind($stream);
