@@ -9,6 +9,7 @@ on:
       - feature/mobile-profile-url-builder
       - fix/audit-and-remove-docker
       - fix/persistence-integrity
+      - fix/qa-security-hardening
   pull_request:
     branches:
       - main
