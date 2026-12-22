@@ -504,13 +504,24 @@ class MessageController extends BaseController
             ->get()
             ->getRow();
 
-        if ($existingCopy) {
-            $db->transRollback();
-            return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
-                ->with('message', 'Cette carte est déjà présente dans votre collection.');
-        }
-
         $itemModel = new \App\Models\ItemModel();
+        if ($existingCopy) {
+            $copiedItem = $itemModel->withDeleted()->find((int) $existingCopy->item_id);
+            if ($copiedItem && empty($copiedItem->deleted_at)) {
+                $db->transRollback();
+                return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
+                    ->with('message', 'Cette carte est déjà présente dans votre collection.');
+            }
+
+            // Répare une ancienne référence orpheline avant de permettre une nouvelle copie.
+            if (!$db->table('private_message_item_copies')
+                ->where('message_id', $messageId)
+                ->where('recipient_id', $userId)
+                ->delete()) {
+                $db->transRollback();
+                return redirect()->back()->with('error', 'Impossible de réparer la référence de copie.');
+            }
+        }
         $maxPosition = $db->table('item')
             ->selectMax('position')
             ->where('id_user', $userId)
@@ -546,12 +557,15 @@ class MessageController extends BaseController
         }
 
         $newItemId = (int) $itemModel->getInsertID();
-        $db->table('private_message_item_copies')->insert([
+        if (!$db->table('private_message_item_copies')->insert([
             'message_id' => $messageId,
             'recipient_id' => $userId,
             'item_id' => $newItemId,
             'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        ])) {
+            $db->transRollback();
+            return redirect()->back()->with('error', 'Impossible d’enregistrer la référence de copie.');
+        }
 
         if (!$db->transStatus()) {
             $db->transRollback();

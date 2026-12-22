@@ -5,6 +5,7 @@ namespace App\Controllers\Admin;
 use App\Controllers\BaseController;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
+use App\Libraries\RoleManagementPolicy;
 
 class UserController extends BaseController
 {
@@ -38,18 +39,21 @@ class UserController extends BaseController
             return redirect()->to('a/u')->with('error', 'Utilisateur introuvable.');
         }
 
-        // Protection : seul un SuperAdmin peut modifier un autre SuperAdmin
-        if ($user->inGroup('superadmin') && !$currentUser->inGroup('superadmin')) {
+        // Protection : seul un SuperAdmin peut modifier les comptes administrateurs
+        if (!RoleManagementPolicy::canManageTarget(
+            $currentUser->inGroup('superadmin'),
+            $user->inGroup('admin', 'superadmin')
+        )) {
             $audit = new AuditLogModel();
             $audit->logAction('Alerte Sécurité', "L'admin ID {$currentUser->id} a tenté d'accéder à la page d'édition du SuperAdmin ID {$id}.");
 
             return redirect()->to('a/u')->with('error', 'Accréditation insuffisante pour modifier cette cible.');
         }
 
-        $availableGroups = config('AuthGroups')->groups;
-        if (!$currentUser->inGroup('superadmin')) {
-            unset($availableGroups['superadmin']);
-        }
+        $availableGroups = RoleManagementPolicy::availableGroups(
+            $currentUser->inGroup('superadmin'),
+            config('AuthGroups')->groups
+        );
 
         // Récupération des statistiques détaillées de l'utilisateur
         $itemModel = new ItemModel();
@@ -83,11 +87,18 @@ class UserController extends BaseController
             return redirect()->to('a/u')->with('error', 'Utilisateur introuvable.');
         }
 
-        if ($user->inGroup('superadmin') && !$currentUser->inGroup('superadmin')) {
+        if (!RoleManagementPolicy::canManageTarget(
+            $currentUser->inGroup('superadmin'),
+            $user->inGroup('admin', 'superadmin')
+        )) {
             return redirect()->to('a/u')->with('error', 'Accréditation insuffisante pour modifier cette cible.');
         }
 
-        $availableGroups = implode(',', array_keys(config('AuthGroups')->groups));
+        $allowedGroups = array_keys(RoleManagementPolicy::availableGroups(
+            $currentUser->inGroup('superadmin'),
+            config('AuthGroups')->groups
+        ));
+        $availableGroups = implode(',', $allowedGroups);
         $rules = [
             'username' => "required|alpha_numeric_space|min_length[3]|max_length[30]|is_unique[users.username,id,{$id}]",
             'group' => "permit_empty|in_list[{$availableGroups}]",
@@ -101,18 +112,36 @@ class UserController extends BaseController
         $newUsername = $this->request->getPost('username');
         $newGroup = $this->request->getPost('group');
 
-        if ('superadmin' === $newGroup && !$currentUser->inGroup('superadmin')) {
-            $audit->logAction('Alerte Sécurité', "Tentative d'élévation de privilèges vers SuperAdmin bloquée pour la cible ID {$id}.");
+        if (is_string($newGroup) && '' !== $newGroup
+            && !RoleManagementPolicy::canAssignGroup($currentUser->inGroup('superadmin'), $newGroup)) {
+            $audit->logAction('Alerte Sécurité', "Tentative d'attribution d'un rôle privilégié bloquée pour la cible ID {$id}.");
 
-            return redirect()->to('a/u')->with('error', 'Déploiement du grade Super Admin refusé.');
+            return redirect()->to('a/u')->with('error', 'Attribution du rôle refusée.');
         }
 
         $fillData = [
             'username' => $newUsername,
         ];
         $user->fill($fillData);
-
-        if (!$users->save($user)) {
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            if (!$users->save($user)) {
+                throw new \RuntimeException("Échec de l'enregistrement du profil.");
+            }
+            if (is_string($newGroup) && '' !== $newGroup) {
+                $user->syncGroups($newGroup);
+            }
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException("La transaction de mise à jour du profil a échoué.");
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[Admin/User] Mise à jour utilisateur {id} annulée : {message}', [
+                'id' => $id,
+                'message' => $e->getMessage(),
+            ]);
             return redirect()->back()->withInput()->with('error', "Échec de l'enregistrement en base.");
         }
 
@@ -121,8 +150,7 @@ class UserController extends BaseController
             $logDetails .= "Pseudo: '{$oldUsername}' -> '{$newUsername}'. ";
         }
 
-        if ($newGroup) {
-            $user->syncGroups($newGroup);
+        if (is_string($newGroup) && '' !== $newGroup) {
             $logDetails .= "Nouveau groupe de sécurité assigné : [{$newGroup}].";
         }
 
@@ -151,7 +179,10 @@ class UserController extends BaseController
             return redirect()->to('a/u')->with('error', 'Auto-neutralisation impossible.');
         }
 
-        if ($user->inGroup('superadmin') && !$currentUser->inGroup('superadmin')) {
+        if (!RoleManagementPolicy::canManageTarget(
+            $currentUser->inGroup('superadmin'),
+            $user->inGroup('admin', 'superadmin')
+        )) {
             return redirect()->to('a/u')->with('error', 'Accréditation insuffisante pour interdire ce profil.');
         }
 
@@ -177,7 +208,10 @@ class UserController extends BaseController
             return redirect()->to('a/u')->with('error', 'Utilisateur introuvable.');
         }
 
-        if ($user->inGroup('superadmin') && !$currentUser->inGroup('superadmin')) {
+        if (!RoleManagementPolicy::canManageTarget(
+            $currentUser->inGroup('superadmin'),
+            $user->inGroup('admin', 'superadmin')
+        )) {
             return redirect()->to('a/u')->with('error', 'Accréditation insuffisante pour réhabiliter ce profil.');
         }
 

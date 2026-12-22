@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AvatarCatalog;
+use App\Libraries\CsvFormulaSanitizer;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
 use App\Models\ItemRevisionModel;
@@ -318,7 +319,7 @@ class ProfileController extends BaseController
                 default => 'Privée',
             };
 
-            fputcsv($stream, [
+            $csvValues = [
                 $row['id'] ?? '',
                 $row['division'] ?? '',
                 $row['sous_categorie'] ?? '',
@@ -335,7 +336,9 @@ class ProfileController extends BaseController
                 $row['description'] ?? '',
                 $row['created_at'] ?? '',
                 $row['updated_at'] ?? '',
-            ], ';');
+            ];
+            $csvValues = array_map([CsvFormulaSanitizer::class, 'sanitizeCell'], $csvValues);
+            fputcsv($stream, $csvValues, ';');
         }
 
         rewind($stream);
@@ -467,6 +470,28 @@ class ProfileController extends BaseController
                 ->where('is_public', 1)
                 ->update(['id_user' => 1])) {
                 throw new \RuntimeException('Échec du transfert des cartes publiques.');
+            }
+
+            $ownedItemRows = $db->table('item')
+                ->select('id')
+                ->where('id_user', $userId)
+                ->get()
+                ->getResultArray();
+            $ownedItemIds = array_map(
+                static fn (array $row): int => (int) $row['id'],
+                $ownedItemRows
+            );
+
+            if ($db->tableExists('private_message_item_copies')) {
+                $copyMappings = $db->table('private_message_item_copies')
+                    ->groupStart()
+                        ->where('recipient_id', $userId);
+                if ($ownedItemIds !== []) {
+                    $copyMappings->orWhereIn('item_id', $ownedItemIds);
+                }
+                if (!$copyMappings->groupEnd()->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des références de cartes partagées.');
+                }
             }
 
             if (!$itemModel->builder()
