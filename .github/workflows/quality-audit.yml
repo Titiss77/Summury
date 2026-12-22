@@ -11,6 +11,7 @@ on:
       - fix/persistence-integrity
       - fix/qa-security-hardening
       - feature/maintenance-mode
+      - fix/account-deletion-identities
   pull_request:
     branches:
       - main
