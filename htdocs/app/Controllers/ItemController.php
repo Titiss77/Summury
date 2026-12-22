@@ -144,7 +144,8 @@ class ItemController extends BaseController
             }
             if ('' !== trim($rawImage)) {
                 $rawImage = trim($rawImage);
-                if (!ExternalUrlGuard::isPublicHttpUrl($rawImage)) {
+                if (!ExternalUrlGuard::isPublicHttpUrl($rawImage)
+                    || null === ExternalUrlGuard::pinnedPublicRequestOptions($rawImage)) {
                     return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) valide.');
                 }
                 $data['image'] = $rawImage;
