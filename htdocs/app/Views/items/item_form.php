@@ -156,7 +156,7 @@
                     <!-- Box d'aperçu dynamique de l'image -->
                     <div
                         class="php-css-qlegso">
-                        <img id="img-preview" class="item-form-image-preview <?php echo empty($item->image) ? 'is-hidden' : ''; ?>" src="<?php echo htmlspecialchars($item->image ?? ''); ?>" alt="Aperçu">
+                        <img id="img-preview" class="item-form-image-preview <?php echo empty($item->image) ? 'is-hidden' : ''; ?>"<?php if (!empty($item->image)) : ?> src="<?php echo esc($item->image, 'attr'); ?>"<?php endif; ?> alt="Aperçu">
                         <span id="img-placeholder" class="item-form-image-placeholder <?php echo !empty($item->image) ? 'is-hidden' : ''; ?>">Aperçu</span>
                     </div>
                 </div>
