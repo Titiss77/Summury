@@ -8,6 +8,7 @@ on:
       - fix/dead-link-whitelist-4-days
       - feature/mobile-profile-url-builder
       - fix/audit-and-remove-docker
+      - fix/persistence-integrity
   pull_request:
     branches:
       - main
