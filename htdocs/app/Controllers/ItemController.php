@@ -239,7 +239,6 @@ class ItemController extends BaseController
                         'saison' => $data['saison'] ?? null,
                         'total_saisons' => $data['total_saisons'] ?? null,
                         'position' => $existing->position,
-                        'id_division' => $data['id_division'],
                         'date_sortie' => $data['date_sortie'],
                         'revision_status' => 'pending',
                     ];
