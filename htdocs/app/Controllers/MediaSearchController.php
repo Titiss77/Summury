@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Libraries\ExternalUrlGuard;
+use App\Libraries\AtomicRateLimiter;
 use Config\Services;
 
 /**
@@ -39,6 +40,15 @@ class MediaSearchController extends BaseController
 
     public function search()
     {
+        $userId = (int) auth()->id();
+        $rateLimitKey = 'media-search-user-' . $userId;
+        if ((new AtomicRateLimiter())->isExceeded($rateLimitKey, 40, 60)) {
+            return $this->response
+                ->setStatusCode(429)
+                ->setHeader('Retry-After', '60')
+                ->setJSON(['error' => 'Trop de recherches. Réessaie dans une minute.']);
+        }
+
         $rawQuery = $this->request->getGet('q');
         $query = is_string($rawQuery) ? trim($rawQuery) : '';
         $rawType = $this->request->getGet('type');
