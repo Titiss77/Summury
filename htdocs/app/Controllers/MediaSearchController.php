@@ -20,6 +20,8 @@ class MediaSearchController extends BaseController
 {
     private $client;
     private string $tmdbApiKey = '';
+    private string $tmdbAccessToken = '';
+    private array $apiErrors = [];
 
     public function __construct()
     {
@@ -32,6 +34,7 @@ class MediaSearchController extends BaseController
         ]);
 
         $this->tmdbApiKey = trim((string) env('TMDB_API_KEY', ''));
+        $this->tmdbAccessToken = trim((string) env('TMDB_API_READ_ACCESS_TOKEN', ''));
     }
 
     public function search()
@@ -65,12 +68,14 @@ class MediaSearchController extends BaseController
         // TMDB est indispensable aux recherches de films et séries. Sans clé,
         // les méthodes renvoient silencieusement un tableau vide, ce qui donne
         // à tort l'impression que le titre recherché n'existe pas.
-        if ('' === $this->tmdbApiKey && in_array($type, ['film', 'serie', 'streaming', 'autre'], true)) {
-            log_message('error', 'Auto-remplissage indisponible : TMDB_API_KEY absent de la configuration.');
+        if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken && in_array($type, ['film', 'serie', 'streaming', 'autre', 'anime'], true)) {
+            log_message('error', 'Auto-remplissage indisponible : identifiants TMDB absents de la configuration.');
             return $this->response->setStatusCode(503)->setJSON([
-                'error' => 'Le service de recherche TMDB n’est pas configuré. Ajoute TMDB_API_KEY dans le fichier .env du serveur.',
+                'error' => 'TMDB n’est pas configuré. Ajoute TMDB_API_KEY ou TMDB_API_READ_ACCESS_TOKEN dans le fichier .env du serveur.',
             ]);
         }
+
+        $this->apiErrors = [];
 
         $results = [];
 
@@ -134,6 +139,7 @@ class MediaSearchController extends BaseController
             'unified' => $results,
             'type' => $type,
             'count' => count($results),
+            'errors' => $this->apiErrors,
         ]);
     }
 
@@ -755,23 +761,40 @@ class MediaSearchController extends BaseController
 
     private function tmdbGet(string $path, array $query = []): array
     {
-        if ('' === $this->tmdbApiKey) {
+        if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken) {
+            $this->apiErrors['TMDB'] = 'Identifiant TMDB manquant.';
             return [];
         }
 
-        $query['api_key'] = $this->tmdbApiKey;
         $query['language'] ??= 'fr-FR';
+        $options = [
+            'headers' => ['Accept' => 'application/json'],
+            'query' => $query,
+        ];
+
+        // TMDB accepte la clé API v3 ou le jeton Read Access v4.
+        if ('' !== $this->tmdbAccessToken) {
+            $options['headers']['Authorization'] = 'Bearer '.$this->tmdbAccessToken;
+        } else {
+            $options['query']['api_key'] = $this->tmdbApiKey;
+        }
 
         try {
-            $response = $this->client->get('https://api.themoviedb.org/3'.$path, ['query' => $query]);
-            if (200 !== $response->getStatusCode()) {
+            $response = $this->client->get('https://api.themoviedb.org/3'.$path, $options);
+            $status = $response->getStatusCode();
+            $body = json_decode((string) $response->getBody(), true);
+
+            if ($status < 200 || $status >= 300 || !is_array($body)) {
+                $detail = is_array($body) ? (string) ($body['status_message'] ?? '') : '';
+                $this->apiErrors['TMDB'] = 'TMDB a répondu HTTP '.$status.($detail ? ' : '.$detail : '.');
+                log_message('warning', 'TMDB HTTP '.$status.' sur '.$path.($detail ? ' : '.$detail : ''));
                 return [];
             }
 
-            return json_decode((string) $response->getBody(), true) ?: [];
-        } catch (\Throwable $e) {
+            return $body;
+        } catch (\\Throwable $e) {
+            $this->apiErrors['TMDB'] = 'Impossible de joindre TMDB : '.$e->getMessage();
             log_message('warning', 'TMDB indisponible: '.$e->getMessage());
-
             return [];
         }
     }
