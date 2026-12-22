@@ -152,11 +152,29 @@ class CommunityController extends BaseController
             ->countAllResults() > 0;
 
         if (!$alreadyFollowing) {
-            $db->table('community_follows')->insert([
+            $inserted = $db->table('community_follows')->insert([
                 'follower_id' => $currentUserId,
                 'followed_id' => $userId,
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
+
+            if (!$inserted) {
+                $error = $db->error();
+                // Une requête concurrente peut avoir créé la relation après le SELECT.
+                $nowFollowing = $db->table('community_follows')
+                    ->where('follower_id', $currentUserId)
+                    ->where('followed_id', $userId)
+                    ->countAllResults() > 0;
+
+                if (!$nowFollowing) {
+                    log_message('error', '[Community] Échec abonnement {follower}->{followed}: {message}', [
+                        'follower' => $currentUserId,
+                        'followed' => $userId,
+                        'message' => $error['message'] ?? 'Erreur SQL inconnue',
+                    ]);
+                    return redirect()->back()->with('error', 'Impossible de suivre ce membre. Réessayez.');
+                }
+            }
         }
 
         return redirect()->back()->with('message', 'Vous suivez maintenant ce membre.');
