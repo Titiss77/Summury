@@ -1432,32 +1432,46 @@ document.addEventListener('DOMContentLoaded', function () {
     const imgPlaceholder = document.getElementById('img-placeholder');
 
     if (imgInput && imgPreview && imgPlaceholder) {
+        const showImagePreview = () => {
+            imgPreview.classList.remove('is-hidden');
+            imgPlaceholder.classList.add('is-hidden');
+        };
+
+        const showImagePlaceholder = (message = 'Aperçu', isError = false) => {
+            imgPreview.classList.add('is-hidden');
+            imgPlaceholder.classList.remove('is-hidden');
+            imgPlaceholder.textContent = message;
+            imgPlaceholder.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+        };
+
         imgInput.addEventListener('input', function () {
             const url = this.value.trim();
             if (url) {
+                // Réinitialiser l'état avant le chargement : la classe .is-hidden
+                // utilise !important et ne peut pas être annulée par style.display.
+                imgPreview.classList.remove('is-hidden');
+                imgPlaceholder.classList.add('is-hidden');
                 imgPreview.src = url;
-                imgPreview.style.display = 'block';
-                imgPlaceholder.style.display = 'none';
             } else {
-                imgPreview.style.display = 'none';
-                imgPlaceholder.style.display = 'block';
-                imgPlaceholder.innerText = 'Aperçu';
-                imgPlaceholder.style.color = 'var(--text-muted)';
-                imgPreview.src = '';
+                imgPreview.removeAttribute('src');
+                showImagePlaceholder();
             }
         });
 
         imgPreview.addEventListener('error', function () {
-            this.style.display = 'none';
-            imgPlaceholder.style.display = 'block';
-            imgPlaceholder.textContent = 'Erreur';
-            imgPlaceholder.style.color = 'var(--danger)';
+            showImagePlaceholder('Erreur', true);
         });
 
         imgPreview.addEventListener('load', function () {
-            imgPlaceholder.style.color = 'var(--text-muted)';
-            imgPlaceholder.innerText = 'Aperçu';
+            showImagePreview();
         });
+
+        // Gérer également l'URL déjà présente à l'ouverture du formulaire.
+        if (imgInput.value.trim()) {
+            imgPreview.src = imgInput.value.trim();
+        } else {
+            showImagePlaceholder();
+        }
     }
 
     window.toggleNewSubCategory();
