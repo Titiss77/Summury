@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
-use CodeIgniter\\Database\\BaseConnection;
-use Config\\Database;
+use CodeIgniter\Database\BaseConnection;
+use Config\Database;
 use RuntimeException;
 
 final class AtomicRateLimiter
@@ -73,7 +73,7 @@ final class AtomicRateLimiter
      * has not run CLI migrations yet. CREATE TABLE IF NOT EXISTS makes this
      * safe when two first requests arrive concurrently.
      */
-    private function ensureTableExists(\\CodeIgniter\\Database\\BaseConnection $db): void
+    private function ensureTableExists(\CodeIgniter\Database\BaseConnection $db): void
     {
         $table = $db->prefixTable('security_rate_limits');
 
@@ -81,7 +81,7 @@ final class AtomicRateLimiter
             return;
         }
 
-        $forge = \\Config\\Database::forge($db);
+        $forge = \Config\Database::forge($db);
         $forge->addField([
             'bucket_key' => [
                 'type' => 'VARCHAR',
