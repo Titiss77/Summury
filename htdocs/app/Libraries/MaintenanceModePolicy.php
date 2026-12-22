@@ -46,8 +46,12 @@ final class MaintenanceModePolicy
             return true;
         }
 
-        foreach (['forgot-password', 'assets/', 'uploads/'] as $prefix) {
-            if ($path === rtrim($prefix, '/') || str_starts_with($path, $prefix)) {
+        if ($path === 'forgot-password' || str_starts_with($path, 'forgot-password/')) {
+            return true;
+        }
+
+        foreach (['assets/', 'uploads/'] as $prefix) {
+            if (str_starts_with($path, $prefix)) {
                 return true;
             }
         }
