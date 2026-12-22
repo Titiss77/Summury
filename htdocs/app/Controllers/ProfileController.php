@@ -472,6 +472,28 @@ class ProfileController extends BaseController
                 throw new \RuntimeException('Échec du transfert des cartes publiques.');
             }
 
+            $ownedItemRows = $db->table('item')
+                ->select('id')
+                ->where('id_user', $userId)
+                ->get()
+                ->getResultArray();
+            $ownedItemIds = array_map(
+                static fn (array $row): int => (int) $row['id'],
+                $ownedItemRows
+            );
+
+            if ($db->tableExists('private_message_item_copies')) {
+                $copyMappings = $db->table('private_message_item_copies')
+                    ->groupStart()
+                        ->where('recipient_id', $userId);
+                if ($ownedItemIds !== []) {
+                    $copyMappings->orWhereIn('item_id', $ownedItemIds);
+                }
+                if (!$copyMappings->groupEnd()->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des références de cartes partagées.');
+                }
+            }
+
             if (!$itemModel->builder()
                 ->where('id_user', $userId)
                 ->delete()) {
