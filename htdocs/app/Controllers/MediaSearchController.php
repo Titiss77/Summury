@@ -68,7 +68,7 @@ class MediaSearchController extends BaseController
         // TMDB est indispensable aux recherches de films et séries. Sans clé,
         // les méthodes renvoient silencieusement un tableau vide, ce qui donne
         // à tort l'impression que le titre recherché n'existe pas.
-        if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken && in_array($type, ['film', 'serie', 'streaming', 'autre', 'anime'], true)) {
+        if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken && in_array($type, ['film', 'serie', 'streaming', 'autre'], true)) {
             log_message('error', 'Auto-remplissage indisponible : identifiants TMDB absents de la configuration.');
             return $this->response->setStatusCode(503)->setJSON([
                 'error' => 'TMDB n’est pas configuré. Ajoute TMDB_API_KEY ou TMDB_API_READ_ACCESS_TOKEN dans le fichier .env du serveur.',
