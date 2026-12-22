@@ -38,7 +38,10 @@ abstract class BaseController extends Controller
         $requestPath = $this->request !== null
             ? (string) $this->request->getUri()->getPath()
             : 'unknown';
-        $key = 'bug-report-rate-limit:' . hash(
+
+        // CodeIgniter interdit notamment les deux-points dans les clés de cache.
+        // Le suffixe est un SHA-256 hexadécimal : aucun caractère réservé ne peut y apparaître.
+        $key = 'bug-report-rate-limit-' . hash(
             'sha256',
             (string) $this->request->getIPAddress() . '|' . $requestPath
         );
@@ -56,5 +59,4 @@ abstract class BaseController extends Controller
 
         return $attempts > $maxAttempts;
     }
-
 }
