@@ -229,9 +229,9 @@ class ItemController extends BaseController
                         'original_item_id' => $id,
                         'id_user' => auth()->id(),
                         'titre' => $data['titre'],
-                        'sous_categorie' => $data['sous_categorie'] ?? $existing->sous_categorie,
+                        'sous_categorie' => $data['sous_categorie'],
                         'status' => $data['status'],
-                        'image' => $data['image'] ?? $existing->image,
+                        'image' => $data['image'],
                         'lien' => $data['lien'] ?? null,
                         'description' => $data['description'] ?? null,
                         'episode' => $data['episode'] ?? null,
@@ -239,6 +239,7 @@ class ItemController extends BaseController
                         'saison' => $data['saison'] ?? null,
                         'total_saisons' => $data['total_saisons'] ?? null,
                         'position' => $existing->position,
+                        'id_division' => $data['id_division'],
                         'date_sortie' => $data['date_sortie'],
                         'revision_status' => 'pending',
                     ];
@@ -247,7 +248,13 @@ class ItemController extends BaseController
                         $revisionData['id'] = $existingRevision['id'];
                     }
 
-                    $revisionModel->save($revisionData);
+                    if (!$revisionModel->save($revisionData)) {
+                        log_message('error', '[Item] Échec enregistrement révision carte {id}: {errors}', [
+                            'id' => $id,
+                            'errors' => json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE),
+                        ]);
+                        return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer votre proposition. Aucune modification n’a été confirmée.');
+                    }
                     $actionLog = $existingRevision ? 'Mise à jour Draft' : 'Soumission Draft';
                     $audit->logAction($actionLog, "L'utilisateur a proposé une modification pour la carte publique ID {$id} ('{$existing->titre}').");
 
@@ -266,7 +273,7 @@ class ItemController extends BaseController
                     }
                 }
 
-                if (($suggestionSelected || $existing) && $progressChanged && !empty($data['saison']) && !empty($data['episode'])) {
+                if (($suggestionSelected || $existing) && $progressChanged && $data['saison'] !== null && $data['episode'] !== null) {
                     // En édition, préserver les compteurs si TMDB/Jikan est indisponible.
                     if ($existing) {
                         $item->episode_global = $existing->episode_global;
@@ -280,7 +287,13 @@ class ItemController extends BaseController
                     }
                 }
 
-                $this->model->save($item);
+                if (!$this->model->save($item)) {
+                    log_message('error', '[Item] Échec mise à jour carte {id}: {errors}', [
+                        'id' => $id,
+                        'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                    ]);
+                    return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer les modifications de cette carte.');
+                }
 
                 if ($adminDeadLinkUpdate && $existing) {
                     $this->handleAdminDeadLinkUpdate(
@@ -302,7 +315,7 @@ class ItemController extends BaseController
 
                 $item = new Item($data);
                 // Ne récupère les totaux globaux que si l'utilisateur a choisi une suggestion.
-                if ($suggestionSelected && !empty($data['saison']) && !empty($data['episode'])) {
+                if ($suggestionSelected && $data['saison'] !== null && $data['episode'] !== null) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item, true);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
@@ -311,8 +324,17 @@ class ItemController extends BaseController
                     }
                 }
 
-                $this->model->save($item);
-                $newId = $this->model->getInsertID();
+                if (!$this->model->save($item)) {
+                    log_message('error', '[Item] Échec création carte: {errors}', [
+                        'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                    ]);
+                    return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer cette carte. Vérifie les informations saisies.');
+                }
+                $newId = (int) $this->model->getInsertID();
+                if ($newId <= 0) {
+                    log_message('error', '[Item] Création carte sans identifiant retourné.');
+                    return redirect()->back()->withInput()->with('error', 'La carte n’a pas pu être créée.');
+                }
 
                 $statutVisibility = 2 == $data['is_public'] ? 'En attente' : (1 == $data['is_public'] ? 'Publique' : 'Privée');
                 $audit->logAction('Création Carte', "Création de la carte ID {$newId} ('{$data['titre']}'). Visibilité initiale: {$statutVisibility}.");
@@ -391,7 +413,20 @@ class ItemController extends BaseController
                 $id_div = $item->id_division;
                 $titre = $item->titre;
 
-                $this->model->delete($id);
+                if (!$this->model->delete($id)) {
+                    log_message('error', '[Item] Échec suppression carte {id}: {errors}', [
+                        'id' => $id,
+                        'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                    ]);
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setStatusCode(500)->setJSON([
+                            'success' => false,
+                            'error' => 'Impossible de supprimer cette carte.',
+                            'csrf_token' => csrf_hash(),
+                        ]);
+                    }
+                    return redirect()->back()->with('error', 'Impossible de supprimer cette carte.');
+                }
                 (new AuditLogModel())->logAction('Suppression Carte', "Suppression de la carte ID {$id} ('{$titre}').");
 
                 if ($this->request->isAJAX()) {
@@ -443,7 +478,17 @@ class ItemController extends BaseController
             ]);
         }
 
-        $this->model->update($id, ['status' => $nextStatus]);
+        if (!$this->model->update($id, ['status' => $nextStatus])) {
+            log_message('error', '[Item] Échec changement statut carte {id}: {errors}', [
+                'id' => $id,
+                'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+            ]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'error' => 'Impossible d’enregistrer le changement de statut.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
         (new AuditLogModel())->logAction(
             'Changement de statut',
             "Carte ID {$id} ('{$item->titre}') : statut passé à {$nextStatus}."
