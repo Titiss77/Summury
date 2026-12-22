@@ -17,13 +17,19 @@ class HeaderCloaker implements FilterInterface
         // Supprime l'en-tête natif de PHP s'il est présent
         $response->removeHeader('X-Powered-By');
 
-        // Fausse la signature du serveur
-        $response->setHeader('Server', 'Enigma/1.0');
+        // Le nom du serveur est géré par le serveur HTTP, pas par l'application.
 
         // Bloque l'inclusion de ton site dans des iframes externes (Clickjacking)
         $response->setHeader('X-Frame-Options', 'SAMEORIGIN');
 
         // Empêche le navigateur de deviner le type de contenu (MIME Sniffing)
         $response->setHeader('X-Content-Type-Options', 'nosniff');
+        $response->setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        $response->setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+
+        if ($request->isSecure()) {
+            $response->setHeader('Strict-Transport-Security', 'max-age=31536000');
+        }
     }
 }
