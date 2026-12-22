@@ -222,6 +222,12 @@ class ItemController extends BaseController
                 }
 
                 if (1 == $existing->is_public && 0 != $data['is_public'] && !$isSuperAdmin) {
+                    // Le schéma item_revisions ne stocke pas id_division :
+                    // refuser le changement plutôt que de l'ignorer silencieusement.
+                    if ((int) $data['id_division'] !== (int) $existing->id_division) {
+                        return redirect()->back()->withInput()->with('error', 'Le déplacement d’une carte publique vers une autre division doit être effectué directement par un SuperAdmin.');
+                    }
+
                     $revisionModel = new ItemRevisionModel();
                     $existingRevision = $revisionModel->where('original_item_id', $id)->where('revision_status', 'pending')->first();
 
