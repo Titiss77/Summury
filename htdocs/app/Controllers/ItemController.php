@@ -142,12 +142,7 @@ class ItemController extends BaseController
             }
             if ('' !== trim($rawImage)) {
                 $rawImage = trim($rawImage);
-                $imageParts = parse_url($rawImage);
-                if (!filter_var($rawImage, FILTER_VALIDATE_URL)
-                    || !is_array($imageParts)
-                    || !in_array(strtolower((string) ($imageParts['scheme'] ?? '')), ['http', 'https'], true)
-                    || isset($imageParts['user'])
-                    || isset($imageParts['pass'])) {
+                if (!ExternalUrlGuard::isPublicHttpUrl($rawImage)) {
                     return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) valide.');
                 }
                 $data['image'] = $rawImage;
@@ -964,7 +959,7 @@ class ItemController extends BaseController
     {
         $urlCible = $this->request->getGet('urlCible');
         if (!is_string($urlCible) || !ExternalUrlGuard::isPublicHttpUrl($urlCible)) {
-            return $this->response->setJSON(['success' => false, 'error' => 'URL invalide.']);
+            return $this->response->setStatusCode(400)->setJSON(['success' => false, 'error' => 'URL invalide.']);
         }
 
         $urlParts = parse_url($urlCible);
@@ -982,7 +977,7 @@ class ItemController extends BaseController
         }
 
         if (!$currentConfig) {
-            return $this->response->setJSON(['success' => false, 'error' => 'Domaine non supporté.']);
+            return $this->response->setStatusCode(404)->setJSON(['success' => false, 'error' => 'Domaine non supporté.']);
         }
 
         $response = ExternalUrlGuard::fetchPublicHttpUrl(
@@ -992,7 +987,7 @@ class ItemController extends BaseController
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
         );
         if (null === $response) {
-            return $this->response->setJSON(['success' => false, 'error' => 'Domaine indisponible.']);
+            return $this->response->setStatusCode(502)->setJSON(['success' => false, 'error' => 'Domaine indisponible.']);
         }
 
         $matches = [];
@@ -1033,7 +1028,8 @@ class ItemController extends BaseController
                 'details' => ['estSurFicheAnime' => $estSurFicheAnime, 'lecteurPresent' => $lecteurPresent],
             ]);
         } catch (\Throwable $e) {
-            return $this->response->setJSON(['success' => false, 'error' => 'Timeout']);
+            log_message('warning', '[Item] Vérification de disponibilité échouée : {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(502)->setJSON(['success' => false, 'error' => 'Service externe indisponible.']);
         }
     }
 
@@ -1098,6 +1094,10 @@ class ItemController extends BaseController
                 if (!(new CronLogModel())->where('item_id', $id)->delete()) {
                     throw new \RuntimeException('Échec de la suppression des signalements associés.');
                 }
+                if ($db->tableExists('private_message_item_copies')
+                    && !$db->table('private_message_item_copies')->where('item_id', $id)->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des références de cartes partagées.');
+                }
                 if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
                     throw new \RuntimeException('Échec de la suppression des révisions associées.');
                 }
@@ -1161,6 +1161,10 @@ class ItemController extends BaseController
             try {
                 if (!(new CronLogModel())->whereIn('item_id', $itemIds)->delete()) {
                     throw new \RuntimeException('Échec de suppression des signalements de la corbeille.');
+                }
+                if ($db->tableExists('private_message_item_copies')
+                    && !$db->table('private_message_item_copies')->whereIn('item_id', $itemIds)->delete()) {
+                    throw new \RuntimeException('Échec de suppression des références de cartes partagées.');
                 }
                 if (!(new ItemRevisionModel())->whereIn('original_item_id', $itemIds)->delete()) {
                     throw new \RuntimeException('Échec de suppression des révisions de la corbeille.');
