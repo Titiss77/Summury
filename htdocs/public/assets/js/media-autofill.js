@@ -302,11 +302,16 @@
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
 
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
             if (searchId !== activeSearchId) return;
-            if (data.error) throw new Error(data.error);
+
+            if (!response.ok || data.error) {
+                const message = data.error || `Erreur HTTP ${response.status}`;
+                if (status) status.textContent = message;
+                if (clearButton) clearButton.hidden = false;
+                console.error('Auto-remplissage multi-sources :', message);
+                return;
+            }
 
             let results = Array.isArray(data.unified) ? data.unified : [];
 
