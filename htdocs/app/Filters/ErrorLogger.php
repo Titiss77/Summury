@@ -18,6 +18,13 @@ class ErrorLogger implements FilterInterface
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void
     {
         $status = $response->getStatusCode();
+        $path = trim((string) $request->getUri()->getPath(), '/');
+
+        // Ne pas faire remonter les erreurs du collecteur par son propre
+        // endpoint : cela crée des boucles/bruits de signalement (notamment 429).
+        if ($path === 'bug-report/automatic') {
+            return;
+        }
 
         // Les réponses 4xx sont conservées comme signaux faibles ; les statuts
         // attendus (authentification, validation, absence de page) sont moins graves.
