@@ -456,77 +456,108 @@ class ProfileController extends BaseController
             return redirect()->to('p?tab=danger')->with('error', 'Mot de passe incorrect. Suppression annulée.');
         }
 
-        $itemModel = new ItemModel();
-
-        $itemModel->builder()
-            ->where('id_user', $userId)
-            ->where('is_public', 1)
-            ->update(['id_user' => 1]);
-
-        $itemModel->builder()
-            ->where('id_user', $userId)
-            ->delete();
-
-        $revisionModel = new ItemRevisionModel();
-        $revisionModel->where('id_user', $userId)->delete();
-
-        // Nettoie les abonnements si le système communautaire est installé.
         $db = db_connect();
-        if ($db->tableExists('community_follows')) {
-            $db->table('community_follows')
-                ->groupStart()
-                    ->where('follower_id', $userId)
-                    ->orWhere('followed_id', $userId)
-                ->groupEnd()
-                ->delete();
-        }
+        $db->transBegin();
 
-        // Supprime les conversations et leurs messages si la messagerie est installée.
-        if ($db->tableExists('private_conversations') && $db->tableExists('private_messages')) {
-            $conversationRows = $db->table('private_conversations')
-                ->select('id')
-                ->groupStart()
-                    ->where('user_one_id', $userId)
-                    ->orWhere('user_two_id', $userId)
-                ->groupEnd()
-                ->get()
-                ->getResultArray();
+        try {
+            $itemModel = new ItemModel();
 
-            $conversationIds = array_map(
-                static fn (array $row): int => (int) $row['id'],
-                $conversationRows
-            );
+            if (!$itemModel->builder()
+                ->where('id_user', $userId)
+                ->where('is_public', 1)
+                ->update(['id_user' => 1])) {
+                throw new \RuntimeException('Échec du transfert des cartes publiques.');
+            }
 
-            if ($conversationIds !== []) {
-                if ($db->tableExists('private_message_item_copies')) {
-                    $messageRows = $db->table('private_messages')
-                        ->select('id')
-                        ->whereIn('conversation_id', $conversationIds)
-                        ->get()
-                        ->getResultArray();
+            if (!$itemModel->builder()
+                ->where('id_user', $userId)
+                ->delete()) {
+                throw new \RuntimeException('Échec de la suppression des cartes privées.');
+            }
 
-                    $messageIds = array_map(
-                        static fn (array $row): int => (int) $row['id'],
-                        $messageRows
-                    );
+            $revisionModel = new ItemRevisionModel();
+            if (!$revisionModel->where('id_user', $userId)->delete()) {
+                throw new \RuntimeException('Échec de la suppression des révisions.');
+            }
 
-                    if ($messageIds !== []) {
-                        $db->table('private_message_item_copies')
+            // Nettoie les abonnements si le système communautaire est installé.
+            if ($db->tableExists('community_follows')) {
+                if (!$db->table('community_follows')
+                    ->groupStart()
+                        ->where('follower_id', $userId)
+                        ->orWhere('followed_id', $userId)
+                    ->groupEnd()
+                    ->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des abonnements.');
+                }
+            }
+
+            // Supprime les conversations et leurs messages si la messagerie est installée.
+            if ($db->tableExists('private_conversations') && $db->tableExists('private_messages')) {
+                $conversationRows = $db->table('private_conversations')
+                    ->select('id')
+                    ->groupStart()
+                        ->where('user_one_id', $userId)
+                        ->orWhere('user_two_id', $userId)
+                    ->groupEnd()
+                    ->get()
+                    ->getResultArray();
+
+                $conversationIds = array_map(
+                    static fn (array $row): int => (int) $row['id'],
+                    $conversationRows
+                );
+
+                if ($conversationIds !== []) {
+                    if ($db->tableExists('private_message_item_copies')) {
+                        $messageRows = $db->table('private_messages')
+                            ->select('id')
+                            ->whereIn('conversation_id', $conversationIds)
+                            ->get()
+                            ->getResultArray();
+
+                        $messageIds = array_map(
+                            static fn (array $row): int => (int) $row['id'],
+                            $messageRows
+                        );
+
+                        if ($messageIds !== [] && !$db->table('private_message_item_copies')
                             ->whereIn('message_id', $messageIds)
-                            ->delete();
+                            ->delete()) {
+                            throw new \RuntimeException('Échec de la suppression des copies de cartes des messages.');
+                        }
+                    }
+
+                    if (!$db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete()) {
+                        throw new \RuntimeException('Échec de la suppression des messages privés.');
+                    }
+                    if (!$db->table('private_conversations')->whereIn('id', $conversationIds)->delete()) {
+                        throw new \RuntimeException('Échec de la suppression des conversations.');
                     }
                 }
-
-                $db->table('private_messages')->whereIn('conversation_id', $conversationIds)->delete();
-                $db->table('private_conversations')->whereIn('id', $conversationIds)->delete();
             }
+
+            $audit = new AuditLogModel();
+            $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
+
+            $users = auth()->getProvider();
+            if (!$users->delete($userId, true)) {
+                throw new \RuntimeException('Échec de la suppression du compte utilisateur.');
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('La transaction de suppression du compte a échoué.');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[Profile] Suppression compte {id} annulée : {message}', [
+                'id' => $userId,
+                'message' => $e->getMessage(),
+            ]);
+            return redirect()->to('p?tab=danger')->with('error', 'Impossible de supprimer le compte. Aucune suppression partielle n’a été conservée.');
         }
-
-        $audit = new AuditLogModel();
-        $audit->logAction('Suppression Compte', "L'utilisateur ID {$userId} ({$user->username}) a supprimé son compte définitivement. Ses cartes publiques ont été transférées à l'administration.");
-
-        $users = auth()->getProvider();
-        $users->delete($userId, true);
 
         auth()->logout();
 
