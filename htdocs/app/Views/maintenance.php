@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Maintenance — Summury</title>
+    <title>Maintenance — <?php echo env('SITENAME'); ?></title>
     <style>
         :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
         * { box-sizing: border-box; }
@@ -22,9 +22,9 @@
     <main>
         <div class="symbol" aria-hidden="true">⚙</div>
         <h1>Maintenance en cours</h1>
-        <p><?= esc($maintenanceMessage ?? 'Summury est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.') ?></p>
+        <p><?= esc($maintenanceMessage ?? env('SITENAME') . ' est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.') ?></p>
         <div class="status"><span class="dot" aria-hidden="true"></span> Service temporairement indisponible</div>
-        <footer>Summury · Merci de réessayer ultérieurement.</footer>
+        <footer><?= env('SITENAME') ?> · Merci de réessayer ultérieurement.</footer>
     </main>
 </body>
 </html>
