@@ -71,18 +71,27 @@ class ItemController extends BaseController
 
         if ($item) {
             if ((int) $item->id_division === ItemModel::PERSONAL_DIVISION_ID) {
-                $itemModel->update($id, [
+                if (!$itemModel->update($id, [
                     'is_public' => 0,
                     'status' => $item->status === 'Public' ? 'Aucun' : $item->status,
-                ]);
+                ])) {
+                    log_message('error', '[Moderation] Échec protection carte personnelle {id}.', ['id' => $id]);
+                    return redirect()->back()->with('error', 'Impossible de mettre cette carte à jour.');
+                }
                 (new AuditLogModel())->logAction('Modération : Carte personnelle gardée privée', "La carte personnelle ID {$id} ('{$item->titre}') ne peut pas être publiée.");
                 return redirect()->back()->with('error', 'Cette carte appartient à la division Personnelles et ne peut pas être publiée.');
             }
 
-            $itemModel->update($id, [
+            if (!$itemModel->update($id, [
                 'is_public' => 1,
                 'status'    => 'Public',
-            ]);
+            ])) {
+                log_message('error', '[Moderation] Échec approbation carte {id}: {errors}', [
+                    'id' => $id,
+                    'errors' => json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de publier cette carte.');
+            }
             (new AuditLogModel())->logAction('Modération : Approbation Carte', "Le SuperAdmin a validé la nouvelle publication de la carte ID {$id} ('{$item->titre}').");
         }
 
@@ -95,10 +104,16 @@ class ItemController extends BaseController
         $item = $itemModel->find($id);
 
         if ($item) {
-            $itemModel->update($id, [
+            if (!$itemModel->update($id, [
                 'is_public' => 0,
                 'status'    => 'Aucun',
-            ]);
+            ])) {
+                log_message('error', '[Moderation] Échec refus carte {id}: {errors}', [
+                    'id' => $id,
+                    'errors' => json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de refuser cette carte.');
+            }
             (new AuditLogModel())->logAction('Modération : Refus Carte', "Le SuperAdmin a refusé la publication de la carte ID {$id} ('{$item->titre}'). Rétrogradation en privée.");
         }
 
