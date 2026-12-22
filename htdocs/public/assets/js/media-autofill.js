@@ -351,11 +351,11 @@
                 }
                 return;
             }
-            if (apiErrors.length && status) {
-                status.textContent = `${results.length} résultat(s) — avertissement API : ${apiErrors.join(' | ')}`;
+            if (status) {
+                status.textContent = apiErrors.length
+                    ? `${results.length} résultat(s) — avertissement API : ${apiErrors.join(' | ')}`
+                    : `${results.length} résultat(s)`;
             }
-
-            if (status) status.textContent = `${results.length} résultat(s)`;
             container.style.display = 'block';
             if (clearButton) clearButton.hidden = false;
 
