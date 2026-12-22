@@ -15,7 +15,7 @@ final class AtomicRateLimiter
         }
 
         $db = db_connect();
-        if (!$db->tableExists('security_rate_limits', false)) {
+        if (!$db->tableExists($db->prefixTable('security_rate_limits'), false)) {
             throw new RuntimeException('La migration security_rate_limits doit être exécutée.');
         }
 
