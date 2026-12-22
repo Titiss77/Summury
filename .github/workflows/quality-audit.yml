@@ -12,6 +12,7 @@ on:
       - fix/qa-security-hardening
       - feature/maintenance-mode
       - fix/account-deletion-identities
+      - fix/production-https-rate-limit
   pull_request:
     branches:
       - main
