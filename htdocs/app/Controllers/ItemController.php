@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Entities\Item;
 use App\Libraries\ExternalUrlGuard;
+use App\Libraries\AtomicRateLimiter;
 use App\Models\AuditLogModel;
 use App\Models\CronLogModel;
 use App\Models\ItemModel;
@@ -958,6 +959,14 @@ class ItemController extends BaseController
      */
     public function checkDispo()
     {
+        $rateLimitKey = 'item-check-dispo-ip-' . hash('sha256', (string) $this->request->getIPAddress());
+        if ((new AtomicRateLimiter())->isExceeded($rateLimitKey, 120, 60)) {
+            return $this->response
+                ->setStatusCode(429)
+                ->setHeader('Retry-After', '60')
+                ->setJSON(['success' => false, 'error' => 'Trop de vérifications. Réessaie dans une minute.']);
+        }
+
         $urlCible = $this->request->getGet('urlCible');
         if (!is_string($urlCible) || !ExternalUrlGuard::isPublicHttpUrl($urlCible)) {
             return $this->response->setStatusCode(400)->setJSON(['success' => false, 'error' => 'URL invalide.']);
