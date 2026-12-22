@@ -567,49 +567,122 @@ class ItemController extends BaseController
 
     public function bulkUpdateDomain()
     {
-        if ($this->request->is('post')) {
-            $oldDomain = rtrim(str_replace(['https://', 'http://'], '', (string) $this->request->getPost('old_domain')), '/');
-            $newDomain = rtrim(str_replace(['https://', 'http://'], '', (string) $this->request->getPost('new_domain')), '/');
-
-            if (empty($oldDomain) || empty($newDomain)) {
-                return redirect()->back()->with('error', 'Les champs sont requis.');
-            }
-
-            $itemModel = new ItemModel();
-            $itemsToUpdate = $itemModel->like('lien', $oldDomain)->findAll();
-            $count = count($itemsToUpdate);
-
-            if ($count > 0) {
-                $now = date('Y-m-d H:i:s');
-                $batchData = [];
-                $itemIds = [];
-
-                foreach ($itemsToUpdate as $item) {
-                    $itemIds[] = (int) $item->id;
-                    $batchData[] = [
-                        'id'          => (int) $item->id,
-                        'lien'        => str_replace($oldDomain, $newDomain, (string) $item->lien),
-                        'link_status' => 'ok',
-                        'updated_at'  => $now,
-                    ];
-                }
-
-                $itemModel->builder()->updateBatch($batchData, 'id');
-
-                $newHost = $this->normalizeReportHost($newDomain);
-                if ($newHost !== null) {
-                    (new WhitelistModel())->upsertDomain($newHost);
-                }
-
-                (new CronLogModel())->whereIn('item_id', $itemIds)->delete();
-                (new AuditLogModel())->logAction('Maintenance', "Migration de '{$oldDomain}' vers '{$newDomain}' sur {$count} carte(s).");
-
-                return redirect()->back()->with('message', "Le domaine a été remplacé sur {$count} carte(s).");
-            }
-
-            return redirect()->back()->with('error', "Aucune carte avec le domaine '{$oldDomain}'.");
+        if (!$this->request->is('post')) {
+            return redirect()->back();
         }
-        return redirect()->back();
+
+        $oldInput = trim((string) $this->request->getPost('old_domain'));
+        $newInput = trim((string) $this->request->getPost('new_domain'));
+
+        $parseDomain = static function (string $input): ?string {
+            if ($input === '') {
+                return null;
+            }
+
+            $candidate = preg_match('~^https?://~i', $input) ? $input : 'https://' . $input;
+            $parts = parse_url($candidate);
+
+            if (!is_array($parts)
+                || empty($parts['host'])
+                || isset($parts['user'])
+                || isset($parts['pass'])
+                || isset($parts['query'])
+                || isset($parts['fragment'])
+                || (isset($parts['path']) && !in_array($parts['path'], ['', '/'], true))
+                || isset($parts['port'])) {
+                return null;
+            }
+
+            return strtolower(rtrim((string) $parts['host'], '.'));
+        };
+
+        $oldHostInput = $parseDomain($oldInput);
+        $newHost = $parseDomain($newInput);
+        $oldHost = $oldHostInput !== null ? $this->normalizeReportHost($oldHostInput) : null;
+
+        if ($oldHost === null || $newHost === null
+            || !ExternalUrlGuard::isPublicHttpUrl('https://' . $newHost . '/')) {
+            return redirect()->back()->with('error', 'Les deux domaines doivent être des noms de domaine valides, sans chemin ni paramètres.');
+        }
+
+        $itemModel = new ItemModel();
+        $itemsToUpdate = $itemModel->findAll();
+        $batchData = [];
+        $itemIds = [];
+        $now = date('Y-m-d H:i:s');
+
+        foreach ($itemsToUpdate as $item) {
+            $url = (string) ($item->lien ?? '');
+            $parts = parse_url($url);
+            if (!is_array($parts) || empty($parts['host'])) {
+                continue;
+            }
+
+            if ($this->normalizeReportHost($url) !== $oldHost) {
+                continue;
+            }
+
+            $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+            if (!in_array($scheme, ['http', 'https'], true)) {
+                continue;
+            }
+
+            $replacementUrl = $scheme . '://' . $newHost
+                . (isset($parts['port']) ? ':' . $parts['port'] : '')
+                . (string) ($parts['path'] ?? '')
+                . (isset($parts['query']) ? '?' . $parts['query'] : '')
+                . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+
+            if (!ExternalUrlGuard::isPublicHttpUrl($replacementUrl)) {
+                continue;
+            }
+
+            $itemIds[] = (int) $item->id;
+            $batchData[] = [
+                'id'          => (int) $item->id,
+                'lien'        => $replacementUrl,
+                'link_status' => 'ok',
+                'updated_at'  => $now,
+            ];
+        }
+
+        $count = count($batchData);
+        if ($count === 0) {
+            return redirect()->back()->with('error', "Aucune carte ne référence exactement le domaine '{$oldHost}'.");
+        }
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            if ($db->table('item')->updateBatch($batchData, 'id') === false) {
+                throw new \RuntimeException('Échec de la mise à jour des liens.');
+            }
+
+            (new WhitelistModel())->upsertDomain($newHost);
+
+            if (!(new CronLogModel())->whereIn('item_id', $itemIds)->delete()) {
+                throw new \RuntimeException('Échec du nettoyage des signalements associés.');
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('La transaction de remplacement de domaine a échoué.');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[Moderation] Remplacement domaine {old} vers {new} annulé : {message}', [
+                'old' => $oldHost,
+                'new' => $newHost,
+                'message' => $e->getMessage(),
+            ]);
+            return redirect()->back()->with('error', 'Impossible de remplacer le domaine. Aucune modification partielle n’a été conservée.');
+        }
+
+        (new AuditLogModel())->logAction('Maintenance', "Migration de '{$oldHost}' vers '{$newHost}' sur {$count} carte(s).");
+
+        return redirect()->back()->with('message', "Le domaine a été remplacé sur {$count} carte(s).");
     }
 
     public function falseNegativeDomain()
