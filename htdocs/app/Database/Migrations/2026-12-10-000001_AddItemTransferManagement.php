@@ -42,7 +42,8 @@ class AddItemTransferManagement extends Migration
 
     public function down(): void
     {
-        $this->db->query('DROP INDEX idx_item_transfer_owner ON item');
+        // Cet index peut préexister dans les dumps importés. Le rollback ne le
+        // supprime pas, car cette migration ne peut pas prouver qu'elle l'a créé.
         $this->forge->dropColumn('item', ['transfer_original_owner_id', 'transfer_ignored']);
     }
 }
