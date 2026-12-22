@@ -132,14 +132,42 @@ class ItemController extends BaseController
                 $updateData['link_status'] = 'ok';
             }
 
-            $itemModel->update($revision['original_item_id'], $updateData);
-            if ($adminDeadLinkUpdate && $originalItem) {
+            if (!$originalItem) {
+                return redirect()->back()->with('error', 'La carte d’origine n’existe plus. La révision reste en attente de traitement.');
+            }
+
+            $db = db_connect();
+            $db->transBegin();
+
+            try {
+                if (!$itemModel->update($revision['original_item_id'], $updateData)) {
+                    throw new \RuntimeException('Échec de mise à jour de la carte : ' . json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE));
+                }
+
+                if (!$revisionModel->update($revisionId, ['revision_status' => 'approved'])) {
+                    throw new \RuntimeException('Échec de mise à jour du statut de la révision : ' . json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE));
+                }
+
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('La transaction de modération a échoué.');
+                }
+
+                $db->transCommit();
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', '[Moderation] Approbation révision {id} annulée : {message}', [
+                    'id' => $revisionId,
+                    'message' => $e->getMessage(),
+                ]);
+                return redirect()->back()->with('error', 'Impossible d’approuver cette modification. Aucune modification partielle n’a été conservée.');
+            }
+
+            if ($adminDeadLinkUpdate) {
                 $this->handleAdminDeadLinkUpdate(
                     (string) ($originalItem->lien ?? ''),
                     (string) ($revision['lien'] ?? '')
                 );
             }
-            $revisionModel->update($revisionId, ['revision_status' => 'approved']);
 
             (new AuditLogModel())->logAction('Modération : Approbation Draft', "Validation du Draft ID {$revisionId}. Les données de la carte publique ID {$revision['original_item_id']} ('{$revision['titre']}') ont été écrasées avec succès.");
 
@@ -154,12 +182,21 @@ class ItemController extends BaseController
         $revisionModel = new ItemRevisionModel();
         $revision = $revisionModel->find($revisionId);
 
-        if ($revision) {
-            $revisionModel->update($revisionId, ['revision_status' => 'rejected']);
-            (new AuditLogModel())->logAction('Modération : Refus Draft', "Rejet du Draft ID {$revisionId} pour la carte ID {$revision['original_item_id']}. La version publique n'a pas été affectée.");
+        if (!$revision || $revision['revision_status'] !== 'pending') {
+            return redirect()->back()->with('error', 'Révision introuvable ou déjà traitée.');
         }
 
-        return redirect()->back()->with('error', 'La modification a été refusée.');
+        if (!$revisionModel->update($revisionId, ['revision_status' => 'rejected'])) {
+            log_message('error', '[Moderation] Échec du refus de la révision {id}: {errors}', [
+                'id' => $revisionId,
+                'errors' => json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE),
+            ]);
+            return redirect()->back()->with('error', 'Impossible de refuser cette modification.');
+        }
+
+        (new AuditLogModel())->logAction('Modération : Refus Draft', "Rejet du Draft ID {$revisionId} pour la carte ID {$revision['original_item_id']}. La version publique n'a pas été affectée.");
+
+        return redirect()->back()->with('message', 'La modification a été refusée.');
     }
 
     public function delete($id)
