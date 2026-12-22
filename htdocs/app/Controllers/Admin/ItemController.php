@@ -723,23 +723,40 @@ class ItemController extends BaseController
                 }
             }
             $count = count($idsToRestore);
-            if ($count > 0) {
-                $db->table('item')
+            $db->transBegin();
+
+            try {
+                if ($count > 0 && !$db->table('item')
                     ->whereIn('id', $idsToRestore)
-                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
-            }
-
-            $whitelistModel->upsertDomain($host);
-
-            $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
-            $logIdsToDelete = [];
-            foreach ($logs as $log) {
-                if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
-                    $logIdsToDelete[] = (int) $log['id'];
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')])) {
+                    throw new \RuntimeException('Échec de restauration des liens.');
                 }
-            }
-            if ($logIdsToDelete !== []) {
-                $cronLogModel->whereIn('id', $logIdsToDelete)->delete();
+
+                $whitelistModel->upsertDomain($host);
+
+                $logs = $cronLogModel->where('task_name', CronLogModel::TASK_CONFIRMED_DEAD)->findAll();
+                $logIdsToDelete = [];
+                foreach ($logs as $log) {
+                    if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $host) {
+                        $logIdsToDelete[] = (int) $log['id'];
+                    }
+                }
+                if ($logIdsToDelete !== [] && !$cronLogModel->whereIn('id', $logIdsToDelete)->delete()) {
+                    throw new \RuntimeException('Échec de suppression des alertes confirmées.');
+                }
+
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException('La transaction de correction du faux négatif a échoué.');
+                }
+
+                $db->transCommit();
+            } catch (\Throwable $e) {
+                $db->transRollback();
+                log_message('error', '[Moderation] Correction faux négatif {host} annulée : {message}', [
+                    'host' => $host,
+                    'message' => $e->getMessage(),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de corriger cette alerte. Aucune modification partielle n’a été conservée.');
             }
         }
 
