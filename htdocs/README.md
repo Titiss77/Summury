@@ -28,7 +28,11 @@ Application web de gestion de collections et de progression (films, séries, ani
    php spark migrate
    ```
 
-7. Démarrer le serveur de développement :
+   Les migrations ajoutent notamment la colonne `item.titre_original` et la table `security_rate_limits`. Elles doivent être appliquées avant d'utiliser la réinitialisation de mot de passe.
+
+7. En production, renseigner `CI_ENVIRONMENT = production`, activer HTTPS au niveau de l'hébergement/proxy et vérifier que les IP du proxy sont correctement configurées avant d'activer les cookies sécurisés et HSTS.
+
+8. Démarrer le serveur de développement :
 
    ```bash
    php spark serve
