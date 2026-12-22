@@ -36,11 +36,14 @@ final class AtomicRateLimiterTest extends CIUnitTestCase
 
         $this->assertFalse($limiter->isExceeded('bootstrap-table-test', 2, 60, 1_800_000_000));
         $this->assertTrue($db->tableExists($table, false));
-        $this->seeInDatabase('security_rate_limits', [
-            'bucket_key' => 'bootstrap-table-test',
-            'window_started_at' => 1_800_000_000,
-            'attempts' => 1,
-        ]);
+        $row = $db->table('security_rate_limits')
+            ->where('bucket_key', 'bootstrap-table-test')
+            ->get()
+            ->getRowArray();
+
+        $this->assertIsArray($row);
+        $this->assertSame(1_800_000_000, (int) $row['window_started_at']);
+        $this->assertSame(1, (int) $row['attempts']);
     }
 
     public function testAllowsConfiguredAttemptsAndBlocksTheNextAttempt(): void
