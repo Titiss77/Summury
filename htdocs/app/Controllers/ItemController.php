@@ -113,6 +113,45 @@ class ItemController extends BaseController
             }
 
             $data = $this->request->getPost();
+
+            // Normalise et valide le lien avant toute écriture. Les marqueurs
+            // de saison/épisode sont remplacés temporairement pour valider l'URL.
+            $rawLink = $data['lien'] ?? '';
+            if (!is_string($rawLink)) {
+                return redirect()->back()->withInput()->with('error', 'Le lien doit être une URL valide.');
+            }
+            $rawLink = trim($rawLink);
+            if ('' !== $rawLink) {
+                $validationLink = str_replace(
+                    ['{ep4}', '{ep3}', '{ep2}', '{ep}', '{s}'],
+                    ['0001', '001', '01', '1', '1'],
+                    $rawLink
+                );
+                if (preg_match('/[{}]/', $validationLink)
+                    || !ExternalUrlGuard::isPublicHttpUrl($validationLink)) {
+                    return redirect()->back()->withInput()->with('error', 'Le lien doit être une URL HTTP(S) publique valide. Vérifie aussi les marqueurs {s}, {ep}, {ep2}, {ep3} ou {ep4}.');
+                }
+                $data['lien'] = $rawLink;
+            } else {
+                $data['lien'] = null;
+            }
+
+            $rawImage = $data['image'] ?? '';
+            if (is_string($rawImage) && '' !== trim($rawImage)) {
+                $rawImage = trim($rawImage);
+                $imageParts = parse_url($rawImage);
+                if (!filter_var($rawImage, FILTER_VALIDATE_URL)
+                    || !is_array($imageParts)
+                    || !in_array(strtolower((string) ($imageParts['scheme'] ?? '')), ['http', 'https'], true)
+                    || isset($imageParts['user'])
+                    || isset($imageParts['pass'])) {
+                    return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) valide.');
+                }
+                $data['image'] = $rawImage;
+            } elseif ('' === trim((string) $rawImage)) {
+                $data['image'] = null;
+            }
+
             $id = $this->request->getPost('id');
             $suggestionSelected = $this->request->getPost('api_suggestion_selected') === '1';
             unset($data['api_suggestion_selected']);
