@@ -137,7 +137,10 @@ class ItemController extends BaseController
             }
 
             $rawImage = $data['image'] ?? '';
-            if (is_string($rawImage) && '' !== trim($rawImage)) {
+            if (!is_string($rawImage)) {
+                return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) valide.');
+            }
+            if ('' !== trim($rawImage)) {
                 $rawImage = trim($rawImage);
                 $imageParts = parse_url($rawImage);
                 if (!filter_var($rawImage, FILTER_VALIDATE_URL)
