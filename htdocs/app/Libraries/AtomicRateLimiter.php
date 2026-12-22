@@ -15,9 +15,7 @@ final class AtomicRateLimiter
         }
 
         $db = db_connect();
-        if (!$db->tableExists($db->prefixTable('security_rate_limits'), false)) {
-            throw new RuntimeException('La migration security_rate_limits doit être exécutée.');
-        }
+        $this->ensureTableExists($db);
 
         $now ??= time();
         $windowStart = intdiv($now, $windowSeconds) * $windowSeconds;
@@ -66,5 +64,48 @@ final class AtomicRateLimiter
             ->delete();
 
         return (int) $row['attempts'] > $limit;
+    }
+
+    /**
+     * Creates the rate-limit table on first use when a production deployment
+     * has not run CLI migrations yet. CREATE TABLE IF NOT EXISTS makes this
+     * safe when two first requests arrive concurrently.
+     */
+    private function ensureTableExists(\\CodeIgniter\\Database\\BaseConnection $db): void
+    {
+        $table = $db->prefixTable('security_rate_limits');
+
+        if ($db->tableExists($table, false)) {
+            return;
+        }
+
+        $forge = \\Config\\Database::forge($db);
+        $forge->addField([
+            'bucket_key' => [
+                'type' => 'VARCHAR',
+                'constraint' => 128,
+                'null' => false,
+            ],
+            'window_started_at' => [
+                'type' => 'BIGINT',
+                'constraint' => 20,
+                'unsigned' => true,
+                'null' => false,
+            ],
+            'attempts' => [
+                'type' => 'INT',
+                'constraint' => 10,
+                'unsigned' => true,
+                'null' => false,
+                'default' => 0,
+            ],
+        ]);
+        $forge->addKey('bucket_key', true);
+        $forge->addKey('window_started_at', false, false, 'idx_security_rate_limits_window');
+        $forge->createTable('security_rate_limits', true);
+
+        if (!$db->tableExists($table, false)) {
+            throw new RuntimeException('Impossible de créer la table security_rate_limits. Vérifiez les droits SQL du compte de production.');
+        }
     }
 }
