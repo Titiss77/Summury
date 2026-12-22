@@ -428,15 +428,19 @@ class ItemController extends BaseController
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
             $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
-            $db->table('item')
+            if (!$db->table('item')
                 ->whereIn('id', $cardIds)
-                ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
+                ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')])) {
+                throw new \RuntimeException('Échec de mise à jour des cartes signalées.');
+            }
 
-            $cronLogs->update($id, [
+            if (!$cronLogs->update($id, [
                 'task_name' => CronLogModel::TASK_CONFIRMED_DEAD,
                 'url_testee' => 'https://' . $host . '/',
                 'code_erreur' => 0,
-            ]);
+            ])) {
+                throw new \RuntimeException('Échec de mise à jour du signalement.');
+            }
             (new AuditLogModel())->logAction('Signalement confirmé', "Domaine {$host} confirmé comme mort par l’administration (" . count($cards) . ' carte(s)).');
             if (! $db->transStatus()) {
                 throw new \RuntimeException('La transaction de modération a échoué.');
@@ -476,12 +480,16 @@ class ItemController extends BaseController
                 }
             }
             if ($reportedIds !== []) {
-                $db->table('item')
+                if (!$db->table('item')
                     ->whereIn('id', $reportedIds)
-                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')]);
+                    ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')])) {
+                    throw new \RuntimeException('Échec de restauration des cartes après rejet.');
+                }
             }
 
-            $cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT]);
+            if (!$cronLogs->update($id, ['task_name' => CronLogModel::TASK_REJECTED_USER_REPORT])) {
+                throw new \RuntimeException('Échec de mise à jour du statut du signalement.');
+            }
             (new WhitelistModel())->upsertDomain($host);
 
             (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de " . WhitelistModel::PROTECTION_DAYS . " jours appliqué.");
@@ -524,12 +532,16 @@ class ItemController extends BaseController
 
             if ($cards !== []) {
                 $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
-                $db->table('item')
+                if (!$db->table('item')
                     ->whereIn('id', $cardIds)
-                    ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')]);
+                    ->update(['link_status' => 'dead', 'updated_at' => date('Y-m-d H:i:s')])) {
+                    throw new \RuntimeException('Échec de mise à jour des cartes du domaine.');
+                }
             }
 
-            $whitelistModel->delete($id);
+            if (!$whitelistModel->delete($id)) {
+                throw new \RuntimeException('Échec de retrait du domaine de la liste des domaines valides.');
+            }
 
             $existingLogs = $cronLogs->whereIn('task_name', [
                 CronLogModel::TASK_PENDING_USER_REPORT,
@@ -542,19 +554,19 @@ class ItemController extends BaseController
                     $logIdsToDelete[] = (int) $log['id'];
                 }
             }
-            if ($logIdsToDelete !== []) {
-                $cronLogs->whereIn('id', $logIdsToDelete)->delete();
+            if ($logIdsToDelete !== [] && !$cronLogs->whereIn('id', $logIdsToDelete)->delete()) {
+                throw new \RuntimeException('Échec de suppression des anciens signalements.');
             }
 
-            if ($cards !== []) {
-                $cronLogs->insert([
-                    'item_id'     => $cards[0]->id,
-                    'titre'       => $cards[0]->titre,
-                    'url_testee'  => 'https://' . $host . '/',
-                    'code_erreur' => 0,
-                    'task_name'   => CronLogModel::TASK_CONFIRMED_DEAD,
-                    'last_run'    => date('Y-m-d H:i:s'),
-                ]);
+            if ($cards !== [] && !$cronLogs->insert([
+                'item_id'     => $cards[0]->id,
+                'titre'       => $cards[0]->titre,
+                'url_testee'  => 'https://' . $host . '/',
+                'code_erreur' => 0,
+                'task_name'   => CronLogModel::TASK_CONFIRMED_DEAD,
+                'last_run'    => date('Y-m-d H:i:s'),
+            ])) {
+                throw new \RuntimeException('Échec de création du signalement confirmé.');
             }
 
             $count = count($cards);
