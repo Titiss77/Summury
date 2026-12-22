@@ -708,10 +708,16 @@ class ItemController extends BaseController
         $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
 
         if ($item && (int) $item->id_user !== 1 && ((int) $item->id_user === (int) auth()->id() || $isAdmin)) {
-            $this->model->update($id, [
+            if (!$this->model->update($id, [
                 'id_user' => 1,
                 'transfer_original_owner_id' => (int) $item->id_user,
-            ]);
+            ])) {
+                log_message('error', '[Item] Échec transfert carte {id}: {errors}', [
+                    'id' => $id,
+                    'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
+                ]);
+                return redirect()->back()->with('error', 'Impossible de transférer cette carte à l’administration.');
+            }
             (new AuditLogModel())->logAction('Transfert Carte', "La carte ID {$id} ('{$item->titre}') a été transférée à l'admin.");
 
             return redirect()->back()->with('message', "La carte a été transférée à l'admin avec succès.");
@@ -736,7 +742,10 @@ class ItemController extends BaseController
             && (int) $item->is_public === 1
             && (int) $item->id_division <= 11
         ) {
-            $this->model->update($id, ['transfer_ignored' => 1]);
+            if (!$this->model->update($id, ['transfer_ignored' => 1])) {
+                log_message('error', '[Item] Échec exclusion transfert carte {id}.', ['id' => $id]);
+                return redirect()->back()->with('error', 'Impossible de modifier cette carte.');
+            }
             (new AuditLogModel())->logAction('Carte laissée', "La carte ID {$id} ('{$item->titre}') a été retirée des propositions de transfert.");
 
             return redirect()->back()->with('message', 'La carte a été retirée des propositions de transfert.');
@@ -763,7 +772,10 @@ class ItemController extends BaseController
             && (int) $item->id_division <= 11
             && (int) $item->transfer_ignored === 1
         ) {
-            $this->model->update($id, ['transfer_ignored' => 0]);
+            if (!$this->model->update($id, ['transfer_ignored' => 0])) {
+                log_message('error', '[Item] Échec réintégration transfert carte {id}.', ['id' => $id]);
+                return redirect()->back()->with('error', 'Impossible de modifier cette carte.');
+            }
             (new AuditLogModel())->logAction('Carte reproposée', "La carte ID {$id} ('{$item->titre}') a été réintégrée aux propositions de transfert.");
 
             return redirect()->back()->with('message', 'La carte a été réintégrée aux propositions de transfert.');
@@ -793,10 +805,16 @@ class ItemController extends BaseController
             ->countAllResults() > 0;
 
         if ($originalOwnerExists) {
-            $this->model->update($id, [
+            if (!$this->model->update($id, [
                 'id_user' => $originalOwnerId,
                 'transfer_ignored' => 1,
-            ]);
+            ])) {
+                log_message('error', '[Item] Échec retour carte {id} au propriétaire {owner}.', [
+                    'id' => $id,
+                    'owner' => $originalOwnerId,
+                ]);
+                return redirect()->back()->with('error', 'Impossible de rendre cette carte à son propriétaire.');
+            }
             (new AuditLogModel())->logAction('Retour Carte', "La carte ID {$id} ('{$item->titre}') a été rendue à son propriétaire d'origine (ID {$originalOwnerId}).");
 
             return redirect()->back()->with('message', 'La carte a été rendue à son propriétaire d’origine.');
