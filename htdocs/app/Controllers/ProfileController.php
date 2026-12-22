@@ -570,11 +570,11 @@ class ProfileController extends BaseController
             // User ne supprime pas systématiquement ces identités : elles
             // continueraient donc à réserver l'adresse e-mail (et les tokens).
             if (!$db->tableExists('auth_identities')) {
-                throw new \\RuntimeException('La table des identités Shield est introuvable.');
+                throw new \RuntimeException('La table des identités Shield est introuvable.');
             }
 
             if (!$db->table('auth_identities')->where('user_id', $userId)->delete()) {
-                throw new \\RuntimeException('Échec de la suppression des identifiants d’authentification.');
+                throw new \RuntimeException('Échec de la suppression des identifiants d’authentification.');
             }
 
             $users = auth()->getProvider();
