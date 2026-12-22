@@ -248,7 +248,7 @@ class App extends BaseConfig
 
         $maxPrefix = str_contains($parts[0], ':') ? 128 : 32;
 
-        return (int) $parts[1] >= 0 && (int) $parts[1] <= $maxPrefix;
+        return (int) $parts[1] > 0 && (int) $parts[1] <= $maxPrefix;
     }
 
     /**
