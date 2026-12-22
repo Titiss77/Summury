@@ -255,6 +255,10 @@ class ItemController extends BaseController
             if (!$cronLogModel->where('item_id', $id)->delete()) {
                 throw new \RuntimeException('Échec du nettoyage des signalements liés.');
             }
+            if ($db->tableExists('private_message_item_copies')
+                && !$db->table('private_message_item_copies')->where('item_id', $id)->delete()) {
+                throw new \RuntimeException('Échec du nettoyage des références de cartes partagées.');
+            }
 
             if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
                 throw new \RuntimeException('Échec du nettoyage des révisions liées.');
