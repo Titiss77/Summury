@@ -46,7 +46,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    min-height: 48px;
     margin-bottom: 28px;
+}
+
+.sub-header-bar > .category-nav {
+    flex: 0 0 auto;
+    min-height: 44px;
+}
+
+.sub-header-bar > .sub-header-actions {
+    min-height: 44px;
 }
 
 .category-nav {
