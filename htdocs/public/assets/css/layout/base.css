@@ -48,9 +48,8 @@ a:hover {
 }
 
 .container {
-    max-width: 1440px;
+    max-width: 77%;
     margin: 0 auto;
-    padding: 0 24px;
 }
 
 .sr-only {
