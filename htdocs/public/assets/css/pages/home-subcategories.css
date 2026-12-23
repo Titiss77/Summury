@@ -1,0 +1,17 @@
+/* Sous-catégories de la page d'accueil */
+.subcategory-title--dynamic{margin:0;font-size:1.05rem;color:var(--text-main);text-transform:uppercase;font-weight:700;letter-spacing:1px}
+.subcategory-title--normal{opacity:.9}.subcategory-title--other{opacity:.6}
+.subcategory-divider{flex-grow:1;height:1px;background-color:var(--border-color)}
+.subcategory-divider--normal{opacity:.7}.subcategory-divider--other{opacity:.4}
+.cards-grid--grouped.is-multiple-groups{padding-top:0}.cards-grid--grouped.is-single-group{padding-top:15px}
+.is-future-release{color:var(--danger)!important}
+.public-option{display:flex;align-items:flex-end;padding-bottom:5px}
+.item-form-image-preview{width:100%;height:100%;object-fit:cover;display:block}
+.item-form-image-placeholder{color:var(--text-muted);font-size:.8rem;text-align:center;padding:5px}
+.is-hidden{display:none!important}
+.avatar-size-26{width:26px;height:26px}
+.avatar-size-28{width:28px;height:28px}
+.avatar-size-32{width:32px;height:32px}
+.avatar-size-38{width:38px;height:38px}
+.avatar-size-40{width:40px;height:40px}
+.avatar-size-56{width:56px;height:56px}
