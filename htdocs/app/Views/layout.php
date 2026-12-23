@@ -94,7 +94,7 @@
     <?php
     $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
     $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
-    $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/php-views.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1';
+    $viewsCssVersion = file_exists(FCPATH . 'assets/css/global/views.css') ? filemtime(FCPATH . 'assets/css/global/views.css') : '1';
     $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
     $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
@@ -104,7 +104,7 @@
     ?>
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
     <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/views.css?v=' . $viewsCssVersion); ?>">
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
@@ -179,7 +179,7 @@
 
     <header class="main-header">
         <h1>
-            <a href="<?php echo base_url('/'); ?>" class="php-css-x5z2z0">
+            <a href="<?php echo base_url('/'); ?>" class="site-brand-link">
                 <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
@@ -286,7 +286,7 @@
                         title="<?php echo $navBugCount; ?> signalement(s) non résolu(s) dans le centre de bugs"><?php echo $navBugCount; ?></span>
                     <?php } ?>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
-                    <span class="header-alert-badge php-css-1iznyu5"
+                    <span class="header-alert-badge header-alert-badge--messages"
                        
                         title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
                     <?php } ?>
@@ -325,7 +325,7 @@
                             </svg>
                             <span>Messagerie</span>
                             <?php if ($navUnreadMessagesCount > 0) { ?>
-                            <span class="header-alert-badge php-css-17er5t1"
+                            <span class="header-alert-badge profile-dropdown-badge--messages"
                                ><?php echo $navUnreadMessagesCount; ?></span>
                             <?php } ?>
                         </a>
@@ -599,24 +599,24 @@
         <?php echo $this->renderSection('content'); ?>
     </main>
 
-    <footer class="main-footer php-css-1kxcrv9"
+    <footer class="main-footer site-footer"
        >
-        <div class="container php-css-k5cc7w"
+        <div class="container site-footer-inner"
            >
             <div>
                 <h3
-                    class="php-css-1axu8az">
+                    class="site-footer-brand">
                     <img src="<?php echo base_url('favicon.ico?v=2'); ?>" alt="Logo" class="logo-footer">
                     <?php echo env('SITENAME'); ?>
                 </h3>
-                <p class="php-css-u8x9cz">
+                <p class="site-footer-description">
                     Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres
                     préférées.
                 </p>
             </div>
             <div>
-                <h4 class="php-css-1l32vf1">Navigation</h4>
-                <ul class="footer-links php-css-1vyy47e">
+                <h4 class="site-footer-heading">Navigation</h4>
+                <ul class="footer-links site-footer-links">
                     <li><a href="<?php echo base_url('/'); ?>">Accueil</a></li>
                     <?php if (auth()->loggedIn()) { ?>
                     <li><a href="<?php echo base_url('p'); ?>">Mon Profil</a></li>
@@ -630,8 +630,8 @@
                 </ul>
             </div>
             <div>
-                <h4 class="php-css-1l32vf1">Informations</h4>
-                <ul class="footer-links php-css-1vyy47e">
+                <h4 class="site-footer-heading">Informations</h4>
+                <ul class="footer-links site-footer-links">
                     <li><a href="<?php echo base_url('l'); ?>">Mentions légales</a></li>
                     <li><a href="<?php echo base_url('t'); ?>">CGU</a></li>
                     <li><a href="<?php echo base_url('v'); ?>">Politique de confidentialité</a></li>
@@ -640,8 +640,8 @@
                 </ul>
             </div>
         </div>
-        <div class="php-css-2sypah">
-            <p class="php-css-3y59hu">
+        <div class="site-footer-bottom">
+            <p class="site-footer-copyright">
                 &copy; <?php echo date('Y'); ?> <?php echo env('SITENAME'); ?>. Tous droits réservés.
             </p>
         </div>
@@ -649,13 +649,13 @@
 
     <!-- Bannière de consentement pour les cookies essentiels -->
     <div id="site-consent-box"
-        class="php-css-4sl1p5">
-        <p class="php-css-f9erj8">
+        class="site-consent-banner">
+        <p class="site-consent-text">
             Nous utilisons des cookies techniques strictement nécessaires au fonctionnement du site. En continuant, vous
-            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" class="php-css-19irvnf">En
+            acceptez leur utilisation. <a href="<?php echo base_url('v'); ?>" class="site-consent-link">En
                 savoir plus</a>.
         </p>
-        <button id="btn-understand-consent" class="btn btn-primary php-css-1pllprs"
+        <button id="btn-understand-consent" class="btn btn-primary site-consent-button"
            >Compris</button>
     </div>
 
