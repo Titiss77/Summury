@@ -1,24 +1,21 @@
-/* Summury — point d'entrée CSS ordinateur.
- * Les styles sont répartis par domaine fonctionnel pour faciliter leur maintenance.
- * Ordre volontaire : fondations, navigation, contenu, composants, profil, avatars.
- */
-@import url("../laptop/base-layout.css");
-@import url("../laptop/navigation-search.css");
-@import url("../laptop/sections-cards.css");
-@import url("../laptop/ui-components.css");
-@import url("../laptop/profile.css");
-@import url("../laptop/avatars.css");
-@import url("../laptop/navigation-progress.css");
-@import url("../laptop/bug-report.css");
+/* Summury — point d'entrée unique des styles de l'application. */
 
+/* Fondations de structure : toujours chargées en premier. */
+@import url("../layout/base.css");
 
-/* Summury — point d'entrée CSS mobile et petits écrans.
- * Ordre volontaire : tablette, téléphone, petits téléphones, formats compacts,
- * tactile, puis finitions ergonomiques communes.
- */
-@import url("../mobile/tablet.css");
-@import url("../mobile/phone.css");
-@import url("../mobile/small-phone.css");
-@import url("../mobile/compact.css");
-@import url("../mobile/touch.css");
-@import url("../mobile/responsive-polish.css");
+/* Composants et domaines fonctionnels. */
+@import url("../components/navigation.css");
+@import url("../components/cards.css");
+@import url("../components/ui.css");
+@import url("../components/profile.css");
+@import url("../components/avatars.css");
+@import url("../components/navigation-progress.css");
+@import url("../components/bug-report.css");
+
+/* Adaptations responsive : chargées après les styles de base. */
+@import url("../responsive/tablet.css");
+@import url("../responsive/mobile.css");
+@import url("../responsive/small-mobile.css");
+@import url("../responsive/compact.css");
+@import url("../responsive/touch.css");
+@import url("../responsive/polish.css");
