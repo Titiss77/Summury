@@ -1,0 +1,199 @@
+/* Summury — adaptations small-phone.
+ * Règles conservées dans l'ordre d'origine pour préserver la cascade responsive.
+ */
+
+@media (max-width: 576px) {
+    .main-header {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .main-header h1 {
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+
+    .logo-site {
+        width: 26px;
+        height: 26px;
+        margin-right: 6px;
+    }
+
+    .user-nav {
+        gap: 6px;
+        min-width: 0;
+        flex-shrink: 1;
+    }
+
+    .header-profile-name {
+        display: none;
+    }
+
+    .header-profile-btn {
+        padding: 4px 8px 4px 4px;
+    }
+
+    .btn-login,
+    .btn-register {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.75rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .profile-dropdown-menu {
+        position: fixed;
+        top: 58px;
+        left: 12px;
+        right: 12px;
+        bottom: auto;
+        width: auto;
+        max-width: none;
+        transform: none;
+    }
+
+    .sub-header-bar {
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .category-nav {
+        width: 100%;
+    }
+
+    .search-modal-backdrop {
+        padding-top: 6vh;
+    }
+
+    .search-modal-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .header-search-shortcut {
+        display: none;
+    }
+
+    .header-search-btn {
+        width: 36px;
+        padding: 0;
+        flex-shrink: 0;
+    }
+
+    .card-menu-trigger {
+        opacity: 1;
+        width: 36px;
+        height: 36px;
+    }
+
+    .drag-handle {
+        opacity: 0.75;
+    }
+
+    .card-status-row {
+        padding-left: 12px;
+    }
+
+    .command-results {
+        max-height: 38vh;
+    }
+
+    .command-result {
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 7px 4px;
+    }
+
+    .command-result-image,
+    .command-result-image-placeholder {
+        width: 34px;
+        height: 48px;
+    }
+
+    .command-result-category {
+        display: none;
+    }
+
+    .header-section-heading {
+        align-items: flex-start;
+    }
+
+    .accordion-toggle-all {
+        max-width: 108px;
+        text-align: center;
+    }
+
+    .division-title {
+        font-size: 1rem;
+        padding: 1rem;
+    }
+
+    .division-body {
+        padding: 0.9rem;
+    }
+
+    .form-container {
+        padding: 1.5rem;
+        margin: 1.5rem auto;
+        border-radius: var(--radius-md);
+    }
+
+    .card-actions-bottom {
+        flex-direction: column;
+        gap: 10px;
+        padding: 1rem;
+        align-items: stretch;
+    }
+
+    .card-actions-bottom .btn-icon {
+        width: 100%;
+        justify-content: center;
+        background: var(--bg-card);
+        padding: 10px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-color);
+    }
+
+    .toast-container {
+        right: 15px;
+        left: 15px;
+        bottom: 15px;
+    }
+
+    .toast {
+        width: 100%;
+    }
+
+    .toast-with-action {
+        gap: 8px;
+    }
+
+    .avatar-modal {
+        max-height: 92vh;
+    }
+
+    .avatar-modal-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .avatar-random-btn {
+        justify-content: center;
+    }
+
+    .avatar-tile {
+        width: 56px;
+        height: 56px;
+    }
+
+    .hero-section h1,
+    .hero-title {
+        font-size: clamp(1.6rem, 7.5vw, 2.35rem);
+        line-height: 1.15;
+    }
+
+    .hero-section p,
+    .hero-subtitle {
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+}
