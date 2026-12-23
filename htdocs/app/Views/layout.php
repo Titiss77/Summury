@@ -92,9 +92,39 @@
 
     <!-- Gestion du cache des assets -->
     <?php
-    $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
-    $viewsCssVersion = file_exists(FCPATH . 'assets/css/global/views.css') ? filemtime(FCPATH . 'assets/css/global/views.css') : '1';
+    // Feuilles de style chargées dans l'ordre de cascade attendu.
+    // Chaque fichier possède sa propre version de cache : une modification
+    // d'un module invalide uniquement ce fichier, sans bundle ni @import.
+    $stylesheets = [
+        'assets/css/global/root.css',
+        'assets/css/layout/base.css',
+        'assets/css/components/navigation.css',
+        'assets/css/components/cards.css',
+        'assets/css/components/ui.css',
+        'assets/css/components/profile.css',
+        'assets/css/components/avatars.css',
+        'assets/css/components/navigation-progress.css',
+        'assets/css/components/bug-report.css',
+        'assets/css/responsive/tablet.css',
+        'assets/css/responsive/mobile.css',
+        'assets/css/responsive/small-mobile.css',
+        'assets/css/responsive/compact.css',
+        'assets/css/responsive/touch.css',
+        'assets/css/responsive/polish.css',
+        'assets/css/layout/site-shell.css',
+        'assets/css/pages/dashboard.css',
+        'assets/css/pages/messages.css',
+        'assets/css/pages/community.css',
+        'assets/css/pages/data-tables.css',
+        'assets/css/components/status-badges.css',
+        'assets/css/pages/home.css',
+        'assets/css/pages/profile-page.css',
+        'assets/css/pages/home-subcategories.css',
+        'assets/css/pages/admin-avatars.css',
+        'assets/css/pages/admin-items.css',
+        'assets/css/pages/auth.css',
+        'assets/css/pages/bug-center.css',
+    ];
     $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
     $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
@@ -102,9 +132,13 @@
     $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
     $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     ?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/views.css?v=' . $viewsCssVersion); ?>">
+    <?php foreach ($stylesheets as $stylesheet) {
+        $stylesheetPath = FCPATH . $stylesheet;
+        $stylesheetVersion = is_file($stylesheetPath) ? filemtime($stylesheetPath) : '1';
+    ?>
+    <link rel="stylesheet"
+        href="<?php echo base_url($stylesheet . '?v=' . $stylesheetVersion); ?>">
+    <?php } ?>
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
     <meta name="csrf-token" content="<?php echo csrf_hash(); ?>">
