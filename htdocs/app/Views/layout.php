@@ -771,6 +771,15 @@
             }
         }
 
+        // Les annulations déclenchées par AbortController (ex. changement rapide
+        // de catégorie) sont un mécanisme normal, pas un incident réseau.
+        function isAbortError(error) {
+            return !!error && (
+                error.name === 'AbortError' ||
+                error.code === 20
+            );
+        }
+
         function report(type, message, extra) {
             message = String(message || '').trim().slice(0, 500);
             if (!message || pageReportCount >= maxReportsPerPage) return;
@@ -863,6 +872,9 @@
         // Promesses rejetées sans gestionnaire.
         window.addEventListener('unhandledrejection', function (event) {
             var reason = event.reason;
+            // Une annulation volontaire de requête ne doit pas polluer le centre de bugs.
+            if (isAbortError(reason)) return;
+
             report('promise', reason && reason.message ? reason.message : String(reason), {
                 stack: reason && reason.stack ? String(reason.stack).slice(0, 6000) : ''
             });
@@ -886,13 +898,18 @@
                     }
                     return response;
                 }, function (error) {
-                    var path = safePath(requestUrl);
-                    if (path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
-                        report('network', 'Échec réseau sur ' + (path || 'une requête fetch') + ' : ' + (error && error.message ? error.message : 'connexion impossible'), {
-                            source: path,
-                            stack: error && error.stack ? String(error.stack).slice(0, 6000) : ''
-                        });
+                    // fetch() rejette aussi sa promesse lorsqu'un AbortController
+                    // interrompt normalement une requête devenue inutile.
+                    if (!isAbortError(error)) {
+                        var path = safePath(requestUrl);
+                        if (path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
+                            report('network', 'Échec réseau sur ' + (path || 'une requête fetch') + ' : ' + (error && error.message ? error.message : 'connexion impossible'), {
+                                source: path,
+                                stack: error && error.stack ? String(error.stack).slice(0, 6000) : ''
+                            });
+                        }
                     }
+                    // Ne pas avaler l'erreur : le code appelant garde la main sur son traitement.
                     throw error;
                 });
             };
