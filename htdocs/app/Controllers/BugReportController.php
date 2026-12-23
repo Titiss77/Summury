@@ -52,6 +52,13 @@ class BugReportController extends BaseController
         }
 
         $payload = $this->request->getJSON(true) ?? [];
+
+        // Cloudflare injecte ce script de mesure hors du code applicatif.
+        // Son échec de chargement (notamment chez les robots) n'est pas un bug Summury.
+        $source = (string) ($payload['source'] ?? '');
+        if (str_contains($source, '/beacon.min.js/')) {
+            return $this->response->setStatusCode(204);
+        }
         $type = in_array($payload['type'] ?? '', ['javascript', 'promise', 'http', 'network', 'resource', 'console', 'console_warning', 'security', 'slow_resource'], true)
             ? (string) $payload['type']
             : 'javascript';
