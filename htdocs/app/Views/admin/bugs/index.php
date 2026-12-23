@@ -10,7 +10,7 @@
     <p><?php echo (int) $activeCount; ?> incident(s) à traiter, dont <?php echo (int) $openCount; ?> nouveau(x). Les incidents identiques sont regroupés automatiquement.</p>
 
     <div class="bug-center-filters">
-        <a class="btn btn-cancel" href="<?php echo base_url('a/bugs'); ?>">Tous</a>
+        <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=all'); ?>">Tous</a>
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=open'); ?>">Nouveaux</a>
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=in_progress'); ?>">En cours</a>
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=resolved'); ?>">Résolus</a>
