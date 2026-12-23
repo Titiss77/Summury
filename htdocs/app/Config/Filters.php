@@ -65,7 +65,9 @@ class Filters extends BaseFilters
             'before' => [
                 'maintenance',
                 'honeypot',
-                'csrf',
+                'csrf' => [
+                    'except' => ['bug-report/automatic'],
+                ],
             ],
             'after' => [
                 'antiinspect',
