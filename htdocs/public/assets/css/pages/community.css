@@ -57,37 +57,23 @@
 
 .php-css-4y4qie{font-size:1.2rem;font-weight:800;margin:0 0 1rem}
 
-.header-alert-badge--messages{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800}
 
-.profile-dropdown-badge--messages{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#dc3545;color:#fff;font-size:11px;font-weight:800}
 
-.site-footer{margin-top: 4rem; padding: 3rem 0 1.5rem; background: var(--bg-card); border-top: 1px solid var(--border-color);}
 
-.site-footer-inner{display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;}
 
-.site-footer-brand{color: var(--text-main); font-size: 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;}
 
-.site-footer-description{color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;}
 
-.site-footer-heading{color: var(--text-main); font-size: 1rem; margin-bottom: 1rem;}
 
-.site-footer-links{list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem;}
 
-.site-footer-bottom{text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border-color);}
 
-.site-footer-copyright{color: var(--text-muted); font-size: 0.85rem; margin: 0;}
 
-.site-consent-banner{display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg-card); border: 1px solid var(--border-color); padding: 15px 25px; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); z-index: 9999; flex-direction: row; align-items: center; gap: 20px; width: 90%; max-width: 600px;}
 
-.site-consent-text{margin: 0; font-size: 0.9rem; color: var(--text-main);}
 
-.site-consent-button{padding: 8px 16px; white-space: nowrap;}
 
 .php-css-10v9ukx{text-align: center; padding: 5rem 2rem; background: linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 100%); border-radius: var(--radius-md); margin-bottom: 3rem; border: 1px solid var(--border-color);}
 
 .php-css-bb6vz4{font-size: 2.8rem; color: var(--text-main); margin-bottom: 1.5rem; font-weight: 800; letter-spacing: -0.02em;}
 
-.site-consent-link{color: var(--primary);}
 
 .php-css-12bd9ge{font-size: 1.15rem; color: var(--text-muted); max-width: 700px; margin: 0 auto 2.5rem auto; line-height: 1.6;}
 
@@ -364,3 +350,4 @@
 .php-css-f7xef1{font-size: 1rem; padding: 4px 10px;}
 
 .php-css-1gtir3z{display: flex; justify-content: space-between; padding: 8px 0; align-items: center;}
+

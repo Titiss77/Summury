@@ -1,0 +1,12 @@
+/* htdocs/app/Views/auth/login.php */
+.php-css-hw7rc5{font-size: 0.85rem; font-weight: 600; color: var(--primary); text-decoration: none; transition: var(--transition);}
+/* htdocs/app/Views/auth/login.php */
+.php-css-10gt1z5{font-weight: 700; color: var(--primary); text-decoration: underline transparent; transition: text-decoration-color 0.2s;}
+
+.live-status-indicator{font-size:.8rem;font-weight:700;margin-bottom:5px;text-align:center;color:var(--info)}
+.public-option[hidden]{display:none!important}
+
+.php-css-cucers{display:inline;margin:0}
+.php-css-5o4lga{background:var(--bg-body);cursor:not-allowed;opacity:.7}
+.deleted-item-card{opacity:.8;filter:grayscale(20%)}
+.legal-contact-link{color:var(--primary)}
