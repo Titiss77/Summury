@@ -15,6 +15,9 @@
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=in_progress'); ?>">En cours</a>
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=resolved'); ?>">Résolus</a>
         <a class="btn btn-cancel" href="<?php echo base_url('a/bugs?status=ignored'); ?>">Ignorés</a>
+        <a class="btn btn-primary" href="<?php echo base_url('a/bugs/export' . (!empty($currentStatus) ? '?status=' . rawurlencode($currentStatus) : '')); ?>">
+            <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Exporter en Markdown
+        </a>
     </div>
 
     <div class="admin-table-container fade-in">
