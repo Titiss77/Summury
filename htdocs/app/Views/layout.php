@@ -210,6 +210,7 @@
                 $navPendingTotal = 0;
                 $navToAdminCount = 0;
                 $navDeadLinksCount = 0;
+                $navBugCount = 0;
                 $navUnreadMessagesCount = 0;
 
                 $navDb = db_connect();
@@ -265,6 +266,12 @@
                         ->countAllResults();
                 }
 
+                if ($navIsAdmin && $navDb->tableExists('bug_reports')) {
+                    $navBugCount = $navDb->table('bug_reports')
+                        ->whereIn('status', ['open', 'in_progress'])
+                        ->countAllResults();
+                }
+
                 $navAlertCount = $navPendingTotal + $navToAdminCount + $navDeadLinksCount;
                 ?>
             <div class="profile-dropdown" id="header-profile-dropdown">
@@ -274,6 +281,10 @@
                         <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
+                    <?php if ($navIsAdmin && $navBugCount > 0) { ?>
+                    <span class="header-alert-badge"
+                        title="<?php echo $navBugCount; ?> signalement(s) non résolu(s) dans le centre de bugs"><?php echo $navBugCount; ?></span>
+                    <?php } ?>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
                     <span class="header-alert-badge php-css-1iznyu5"
                        
@@ -338,10 +349,6 @@
                                     d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
                             </svg>
                             <span>Mon profil</span>
-                            <?php if ($navUnreadMessagesCount > 0) { ?>
-                            <span class="header-alert-badge"
-                                title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
-                            <?php } ?>
                         </a>
                         <a href="<?php echo base_url('p?tab=display'); ?>" class="profile-dropdown-item"
                             role="menuitem">
@@ -414,11 +421,7 @@
                         <a href="<?php echo base_url('a/bugs'); ?>" class="profile-dropdown-item" role="menuitem">
                             <span aria-hidden="true">⚠</span>
                             <span>Centre de bugs</span>
-                            <?php
-                            $navBugCount = $navDb->tableExists('bug_reports')
-                                ? $navDb->table('bug_reports')->whereIn('status', ['open', 'in_progress'])->countAllResults()
-                                : 0;
-                            if ($navBugCount > 0) { ?>
+                            <?php if ($navBugCount > 0) { ?>
                                 <span class="profile-dropdown-badge"><?php echo $navBugCount; ?></span>
                             <?php } ?>
                         </a>
