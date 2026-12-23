@@ -21,6 +21,7 @@ final class FooterLayoutTest extends CIUnitTestCase
         $this->assertStringContainsString('flex-direction: column;', $css);
         $this->assertStringContainsString('body > main.container', $css);
         $this->assertStringContainsString('flex: 1 0 auto;', $css);
+        $this->assertStringContainsString('width: 100%;', $css);
         $this->assertStringContainsString('body > .main-footer', $css);
         $this->assertStringContainsString('margin-top: auto !important;', $css);
     }
