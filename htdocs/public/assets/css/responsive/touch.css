@@ -1,0 +1,24 @@
+/* Summury — adaptations touch.
+ * Règles conservées dans l'ordre d'origine pour préserver la cascade responsive.
+ */
+
+@media (hover: none) and (pointer: coarse) {
+    .drag-handle {
+        opacity: 0.75;
+    }
+
+    .card-menu-trigger {
+        opacity: 1;
+    }
+
+    .profile-content .btn,
+    .profile-content button,
+    .profile-content input {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .profile-password-form .password-toggle {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
