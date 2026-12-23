@@ -25,38 +25,56 @@ class BugController extends BaseController
         return $query;
     }
 
+    private function getRequestedStatus(): string
+    {
+        $status = $this->request->getGet('status');
+
+        // Sans filtre explicite, le centre affiche uniquement les nouveaux incidents.
+        if ($status === null || $status === '') {
+            return 'open';
+        }
+
+        return $status === 'all' || in_array($status, self::STATUSES, true)
+            ? (string) $status
+            : 'open';
+    }
+
     public function index()
     {
         $db = db_connect();
-        $status = (string) $this->request->getGet('status');
-        $bugs = $this->getBugQuery($db, $status)->limit(300)->get()->getResultArray();
+        $status = $this->getRequestedStatus();
+        $bugs = $this->getBugQuery($db, $status === 'all' ? '' : $status)->limit(300)->get()->getResultArray();
 
         return view('admin/bugs/index', [
             'bugs' => $bugs,
             'openCount' => $db->table('bug_reports')->where('status', 'open')->countAllResults(),
             'activeCount' => $db->table('bug_reports')->whereIn('status', ['open', 'in_progress'])->countAllResults(),
-            'currentStatus' => in_array($status, self::STATUSES, true) ? $status : '',
+            'currentStatus' => $status,
         ]);
     }
 
     public function export()
     {
-        $status = (string) $this->request->getGet('status');
-        $status = in_array($status, self::STATUSES, true) ? $status : '';
-        $bugs = $this->getBugQuery(db_connect(), $status)->get()->getResultArray();
+        $status = $this->getRequestedStatus();
+        $query = $this->getBugQuery(db_connect(), $status === 'all' ? '' : $status);
+
+        // Les incidents résolus ne font jamais partie de l'export.
+        $bugs = $query->where('br.status !=', 'resolved')->get()->getResultArray();
 
         $statusLabels = [
             'open' => 'Nouveau',
             'in_progress' => 'En cours',
             'resolved' => 'Résolu',
             'ignored' => 'Ignoré',
+            'all' => 'Tous (hors résolus)',
         ];
         $lines = [
             '# Export du centre de suivi des bugs',
             '',
             '- Date d’export : ' . date('d/m/Y à H:i:s'),
             '- Nombre de signalements : ' . count($bugs),
-            '- Filtre : ' . ($status !== '' ? ($statusLabels[$status] ?? $status) : 'Tous les statuts'),
+            '- Filtre : ' . ($statusLabels[$status] ?? $status),
+            '- Les signalements résolus sont exclus.',
             '',
             '---',
             '',
