@@ -998,7 +998,14 @@ class ItemController extends BaseController
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CodeIgniter4/Checker',
         );
         if (null === $response) {
-            return $this->response->setStatusCode(502)->setJSON(['success' => false, 'error' => 'Domaine indisponible.']);
+            // L'indisponibilité du site tiers est un résultat de vérification,
+            // pas une panne HTTP de Summury : éviter un 502 qui déclenche
+            // inutilement le système de signalement automatique du navigateur.
+            return $this->response->setJSON([
+                'success' => false,
+                'disponible' => false,
+                'details' => ['erreur' => 'Domaine indisponible'],
+            ]);
         }
 
         $matches = [];
