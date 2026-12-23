@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filters;
 
 use App\Libraries\BugReportLogger;
+use App\Libraries\BugReportPolicy;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -18,17 +19,13 @@ class ErrorLogger implements FilterInterface
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void
     {
         $status = $response->getStatusCode();
-        $path = trim((string) $request->getUri()->getPath(), '/');
+        $path = (string) $request->getUri()->getPath();
+        $method = strtoupper((string) $request->getMethod());
 
-        // Ne pas faire remonter les erreurs du collecteur par son propre
-        // endpoint : cela crée des boucles/bruits de signalement (notamment 429).
-        if ($path === 'bug-report/automatic') {
+        if (BugReportPolicy::shouldIgnoreHttpError($path, $method, $status)) {
             return;
         }
 
-        // Les réponses 4xx sont conservées comme signaux faibles ; les statuts
-        // attendus (authentification, validation, absence de page) sont moins graves.
-        // Le corps de réponse n'est jamais stocké.
         if ($status >= 400) {
             $severity = $status >= 500 ? 'critical' : (in_array($status, [401, 403, 404, 405, 422, 429], true) ? 'info' : 'warning');
             BugReportLogger::capture(
@@ -37,8 +34,8 @@ class ErrorLogger implements FilterInterface
                 'Réponse HTTP ' . $status,
                 [
                     'status' => $status,
-                    'route' => (string) $request->getUri()->getPath(),
-                    'method' => strtoupper((string) $request->getMethod()),
+                    'route' => $path,
+                    'method' => $method,
                 ],
                 $request
             );
