@@ -103,6 +103,7 @@ $routes->group('a', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:
     $routes->post('b', 'ItemController::bulkUpdateDomain');
     $routes->get('l', 'AuditController::index');
     $routes->get('bugs', 'BugController::index');
+    $routes->get('bugs/export', 'BugController::export');
     $routes->post('bugs/(:num)', 'BugController::updateStatus/$1');
     $routes->post('fnd', 'ItemController::falseNegativeDomain');
 });
