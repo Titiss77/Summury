@@ -1,0 +1,81 @@
+/* Intégration de Simple DataTables au thème du site */
+.dataTable-wrapper {
+    font-family: inherit;
+    color: var(--text-main);
+}
+
+.dataTable-top,
+.dataTable-bottom {
+    padding: 1rem 0;
+}
+
+.dataTable-input {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.dataTable-input:focus {
+    border-color: var(--primary);
+}
+
+.dataTable-selector {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 6px;
+    outline: none;
+}
+
+.dataTable-table {
+    border-collapse: collapse;
+}
+
+.dataTable-table>thead>tr>th {
+    border-bottom: 2px solid var(--border-color);
+    color: var(--text-main);
+    font-weight: 700;
+    padding: 12px 10px;
+}
+
+.dataTable-table>tbody>tr>td {
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+    padding: 12px 10px;
+}
+
+.dataTable-table>tbody>tr:hover {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+html[data-mode="dark"] .dataTable-table>tbody>tr:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.dataTable-info {
+    color: var(--text-muted);
+}
+
+.dataTable-pagination a {
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+}
+
+.dataTable-pagination a:hover {
+    background-color: var(--border-color);
+}
+
+.dataTable-pagination .active a,
+.dataTable-pagination .active a:hover {
+    background-color: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}

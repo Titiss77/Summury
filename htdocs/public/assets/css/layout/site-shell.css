@@ -1,0 +1,24 @@
+/* Structure globale : le contenu occupe l'espace libre et le footer reste en bas. */
+html,
+body {
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+body > main.container {
+    flex: 1 0 auto;
+    width: 100%;
+}
+
+body > .main-footer {
+    flex: 0 0 auto;
+    margin-top: auto !important;
+}
+/* htdocs/app/Views/layout.php */
+.site-brand-link{color:inherit; font-family: var(--title-font-family);}
