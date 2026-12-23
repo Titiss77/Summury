@@ -27,7 +27,13 @@ class BugReportExceptionHandler implements ExceptionHandlerInterface
         int $statusCode,
         int $exitCode,
     ): void {
-        if ($statusCode >= 400) {
+        $path = (string) $request->getUri()->getPath();
+        $method = strtoupper((string) $request->getMethod());
+
+        if (
+            $statusCode >= 400
+            && !BugReportPolicy::shouldIgnoreHttpError($path, $method, $statusCode)
+        ) {
             BugReportLogger::capture(
                 'exception',
                 $statusCode >= 500 ? 'critical' : 'warning',
