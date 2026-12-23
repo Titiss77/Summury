@@ -17,6 +17,17 @@ $routes->post('bug-report', 'BugReportController::submit');
 $routes->post('bug-report/automatic', 'BugReportController::automatic');
 $routes->get('csrf-token', 'ItemController::refreshCsrfToken');
 
+// Les appareils Apple testent plusieurs noms conventionnels d’icônes.
+// Rediriger ces anciennes URL vers le favicon existant évite des 404 inutiles.
+foreach ([
+    'apple-touch-icon.png',
+    'apple-touch-icon-precomposed.png',
+    'apple-touch-icon-240x240.png',
+    'apple-touch-icon-240x240-precomposed.png',
+] as $iconPath) {
+    $routes->get($iconPath, static fn () => redirect()->to('favicon.ico'));
+}
+
 // Compatibilité avec les anciennes URL publiques (lecture seule).
 $routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
 $routes->get('p/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
