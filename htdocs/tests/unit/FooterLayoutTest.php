@@ -71,4 +71,17 @@ final class FooterLayoutTest extends CIUnitTestCase
         $this->assertStringNotContainsString('php-css-', $layout);
     }
 
+    public function testAutomaticBugReporterIgnoresExpectedFetchAbortions(): void
+    {
+        $layoutPath = dirname(__DIR__, 2) . '/app/Views/layout.php';
+        $layout = file_get_contents($layoutPath);
+
+        $this->assertIsString($layout);
+        $this->assertStringContainsString("function isAbortError(error)", $layout);
+        $this->assertStringContainsString("if (isAbortError(reason)) return;", $layout);
+        $this->assertStringContainsString("if (!isAbortError(error))", $layout);
+        $this->assertStringContainsString("throw error;", $layout);
+    }
+
+
 }
