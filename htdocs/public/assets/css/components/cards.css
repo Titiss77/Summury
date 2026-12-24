@@ -339,3 +339,15 @@ details[open].division-section .division-title {
 }
 
 
+
+
+/* Indicateur permanent des liens confirmés comme morts sur les cartes. */
+.card-dead-link-icon {
+    position: absolute;
+    z-index: 4;
+    top: 15px;
+    right: 47px;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
