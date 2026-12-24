@@ -1,6 +1,17 @@
 // ==========================================
 // 1. SYSTEME DE NOTIFICATIONS (TOASTS)
 // ==========================================
+
+
+// Informer l'utilisateur lorsqu'il clique sur une carte dont le lien est mort.
+document.addEventListener('click', (event) => {
+    const deadCard = event.target.closest('.card-link-block--dead');
+    if (!deadCard) return;
+
+    event.preventDefault();
+    window.showToast('Le site à été signalé comme mort', 'danger');
+});
+
 window.showToast = function (message, type = 'success', options = {}) {
     const container = document.getElementById('toast-container');
     if (!container) return null;
