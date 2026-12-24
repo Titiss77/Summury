@@ -25,8 +25,8 @@ class ErrorLogger implements FilterInterface
 
         if (BugReportPolicy::shouldIgnoreHttpError($path, $method, $status, $userAgent)) {
             // Le signalement est écarté du centre, mais la requête reste traçable
-            // dans les journaux applicatifs au niveau debug.
-            log_message('debug', '404 automatisée ignorée par le centre de bugs : {method} {path}', [
+            // dans les journaux applicatifs au niveau info.
+            log_message('info', '404 automatisée ignorée par le centre de bugs : {method} {path}', [
                 'method' => $method,
                 'path' => $path,
             ]);
