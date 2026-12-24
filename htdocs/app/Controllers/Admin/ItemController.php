@@ -467,6 +467,7 @@ class ItemController extends BaseController
 
         $id = (int) $id;
         $whitelistModel = new WhitelistModel();
+        $whitelistModel->deleteExpired();
         $entry = $whitelistModel->find($id);
 
         if (!$entry) {
