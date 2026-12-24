@@ -28,16 +28,16 @@ function removeDirectory(string $directory): void
 
     $items = scandir($directory);
 
-    if ($items === false) {
+    if (false === $items) {
         return;
     }
 
     foreach ($items as $item) {
-        if ($item === '.' || $item === '..') {
+        if ('.' === $item || '..' === $item) {
             continue;
         }
 
-        $path = $directory . DIRECTORY_SEPARATOR . $item;
+        $path = $directory.DIRECTORY_SEPARATOR.$item;
 
         if (is_dir($path) && !is_link($path)) {
             removeDirectory($path);
@@ -55,7 +55,7 @@ function createDirectory(string $directory): void
         return;
     }
 
-    if (!mkdir($directory, 0755, true) && !is_dir($directory)) {
+    if (!mkdir($directory, 0o755, true) && !is_dir($directory)) {
         throw new RuntimeException('Cannot create directory');
     }
 }
@@ -63,7 +63,7 @@ function createDirectory(string $directory): void
 function validArchivePath(string $path): bool
 {
     if (
-        $path === ''
+        '' === $path
         || str_starts_with($path, '/')
         || str_contains($path, "\0")
         || preg_match('/^[a-zA-Z]:/', $path)
@@ -74,7 +74,7 @@ function validArchivePath(string $path): bool
     $parts = explode('/', rtrim($path, '/'));
 
     foreach ($parts as $part) {
-        if ($part === '' || $part === '.' || $part === '..') {
+        if ('' === $part || '.' === $part || '..' === $part) {
             return false;
         }
     }
@@ -88,7 +88,7 @@ function isSafeDestination(string $baseDir, string $relativePath): bool
     $current = $baseDir;
 
     foreach ($parts as $index => $part) {
-        $current .= DIRECTORY_SEPARATOR . $part;
+        $current .= DIRECTORY_SEPARATOR.$part;
 
         if (is_link($current)) {
             return false;
@@ -119,16 +119,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 // 2. Répertoires
 // --------------------------------------------------
 
-$baseDir = realpath(__DIR__ . '/..');
+$baseDir = realpath(__DIR__.'/..');
 
-if ($baseDir === false) {
+if (false === $baseDir) {
     respond(500, [
         'ok' => false,
         'error' => 'Application directory not found',
     ]);
 }
 
-$writableDir = $baseDir . '/writable';
+$writableDir = $baseDir.'/writable';
 
 if (!is_dir($writableDir) || !is_writable($writableDir)) {
     respond(500, [
@@ -141,7 +141,7 @@ if (!is_dir($writableDir) || !is_writable($writableDir)) {
 // 3. Vérification du token
 // --------------------------------------------------
 
-$tokenFile = $writableDir . '/deploy-token.txt';
+$tokenFile = $writableDir.'/deploy-token.txt';
 
 if (!is_file($tokenFile) || !is_readable($tokenFile)) {
     respond(500, [
@@ -154,7 +154,7 @@ $expectedToken = trim((string) file_get_contents($tokenFile));
 $providedToken = $_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? '';
 
 if (
-    $expectedToken === ''
+    '' === $expectedToken
     || !is_string($providedToken)
     || !hash_equals($expectedToken, $providedToken)
 ) {
@@ -200,18 +200,18 @@ if (!class_exists(ZipArchive::class)) {
 // 5. Verrouillage des déploiements
 // --------------------------------------------------
 
-$lock = fopen($writableDir . '/deploy.lock', 'c');
+$lock = fopen($writableDir.'/deploy.lock', 'c');
 
-if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+if (false === $lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     respond(409, [
         'ok' => false,
         'error' => 'Another deployment is running',
     ]);
 }
 
-$archivePath = $writableDir . '/deploy-incoming-' . bin2hex(random_bytes(8)) . '.zip';
-$stageDir = $writableDir . '/deploy-stage-' . bin2hex(random_bytes(8));
-$backupDir = $writableDir . '/deploy-backup-' . bin2hex(random_bytes(8));
+$archivePath = $writableDir.'/deploy-incoming-'.bin2hex(random_bytes(8)).'.zip';
+$stageDir = $writableDir.'/deploy-stage-'.bin2hex(random_bytes(8));
+$backupDir = $writableDir.'/deploy-backup-'.bin2hex(random_bytes(8));
 
 $zip = null;
 $changedFiles = [];
@@ -225,7 +225,7 @@ try {
     $input = fopen('php://input', 'rb');
     $output = fopen($archivePath, 'xb');
 
-    if ($input === false || $output === false) {
+    if (false === $input || false === $output) {
         throw new RuntimeException('Cannot receive deployment archive');
     }
 
@@ -239,7 +239,7 @@ try {
     fclose($output);
 
     if (
-        $receivedBytes === false
+        false === $receivedBytes
         || $receivedBytes <= 0
         || $receivedBytes > MAX_ARCHIVE_SIZE
         || $receivedBytes !== $contentLength
@@ -271,7 +271,7 @@ try {
 
     $zip = new ZipArchive();
 
-    if ($zip->open($archivePath) !== true) {
+    if (true !== $zip->open($archivePath)) {
         throw new RuntimeException('Cannot open ZIP archive');
     }
 
@@ -293,7 +293,7 @@ try {
     $totalUncompressedSize = 0;
 
     // Première passe : validation complète avant extraction.
-    for ($i = 0; $i < $zip->numFiles; $i++) {
+    for ($i = 0; $i < $zip->numFiles; ++$i) {
         $name = $zip->getNameIndex($i);
 
         if (!is_string($name)) {
@@ -311,16 +311,16 @@ try {
 
         // Le déploiement ne doit jamais contenir les données de production.
         if (
-            $parts[0] === 'writable'
-            || $parts[0] === '.env'
-            || $normalized === 'deploy.zip'
+            'writable' === $parts[0]
+            || '.env' === $parts[0]
+            || 'deploy.zip' === $normalized
         ) {
             throw new RuntimeException('Protected path found in archive');
         }
 
         $stat = $zip->statIndex($i);
 
-        if ($stat === false) {
+        if (false === $stat) {
             throw new RuntimeException('Cannot inspect ZIP entry');
         }
 
@@ -335,9 +335,9 @@ try {
         $attributes = 0;
 
         if ($zip->getExternalAttributesIndex($i, $opsys, $attributes)) {
-            $unixMode = ($attributes >> 16) & 0170000;
+            $unixMode = ($attributes >> 16) & 0o170000;
 
-            if ($unixMode === 0120000) {
+            if (0o120000 === $unixMode) {
                 throw new RuntimeException('Symbolic links are forbidden');
             }
         }
@@ -362,7 +362,7 @@ try {
 
     $stagedFiles = [];
 
-    for ($i = 0; $i < $zip->numFiles; $i++) {
+    for ($i = 0; $i < $zip->numFiles; ++$i) {
         $name = $zip->getNameIndex($i);
 
         if (!is_string($name)) {
@@ -372,10 +372,11 @@ try {
         $name = str_replace('\\', '/', $name);
         $relativePath = rtrim($name, '/');
 
-        $destination = $stageDir . '/' . $relativePath;
+        $destination = $stageDir.'/'.$relativePath;
 
         if (str_ends_with($name, '/')) {
             createDirectory($destination);
+
             continue;
         }
 
@@ -383,14 +384,15 @@ try {
 
         $input = $zip->getStream($name);
 
-        if ($input === false) {
+        if (false === $input) {
             throw new RuntimeException('Cannot read ZIP entry');
         }
 
         $output = fopen($destination, 'xb');
 
-        if ($output === false) {
+        if (false === $output) {
             fclose($input);
+
             throw new RuntimeException('Cannot write staged file');
         }
 
@@ -399,7 +401,7 @@ try {
         fclose($input);
         fclose($output);
 
-        if ($copied === false) {
+        if (false === $copied) {
             throw new RuntimeException('Incomplete extraction');
         }
 
@@ -414,9 +416,9 @@ try {
     // --------------------------------------------------
 
     foreach ($stagedFiles as $relativePath) {
-        $source = $stageDir . '/' . $relativePath;
-        $target = $baseDir . '/' . $relativePath;
-        $backup = $backupDir . '/' . $relativePath;
+        $source = $stageDir.'/'.$relativePath;
+        $target = $baseDir.'/'.$relativePath;
+        $backup = $backupDir.'/'.$relativePath;
 
         if (!isSafeDestination($baseDir, $relativePath)) {
             throw new RuntimeException('Unsafe destination path');
@@ -438,7 +440,7 @@ try {
             }
         }
 
-        $temporaryTarget = $target . '.deploy-' . bin2hex(random_bytes(6));
+        $temporaryTarget = $target.'.deploy-'.bin2hex(random_bytes(6));
 
         if (!copy($source, $temporaryTarget)) {
             throw new RuntimeException('Cannot prepare destination file');
@@ -446,10 +448,11 @@ try {
 
         if (!rename($temporaryTarget, $target)) {
             @unlink($temporaryTarget);
+
             throw new RuntimeException('Cannot install destination file');
         }
 
-        @chmod($target, 0644);
+        @chmod($target, 0o644);
 
         $changedFiles[] = [
             'path' => $target,
@@ -476,9 +479,7 @@ try {
         'installed_files' => count($changedFiles),
         'timestamp' => date(DATE_ATOM),
     ]);
-
 } catch (Throwable $e) {
-
     if ($zip instanceof ZipArchive) {
         @$zip->close();
     }
@@ -493,7 +494,7 @@ try {
         $target = $changed['path'];
 
         if ($changed['had_previous']) {
-            $restoreTemp = $target . '.rollback-' . bin2hex(random_bytes(6));
+            $restoreTemp = $target.'.rollback-'.bin2hex(random_bytes(6));
 
             if (
                 !copy($changed['backup'], $restoreTemp)
@@ -513,7 +514,7 @@ try {
     removeDirectory($backupDir);
     @unlink($archivePath);
 
-    error_log('[DEPLOY] ' . $e->getMessage());
+    error_log('[DEPLOY] '.$e->getMessage());
 
     flock($lock, LOCK_UN);
     fclose($lock);
