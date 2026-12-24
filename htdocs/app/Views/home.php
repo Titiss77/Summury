@@ -262,7 +262,8 @@ if (empty($isAjax)) { ?>
                                     <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer"
                                         class="card-link-block">
                                     <?php } else { ?>
-                                    <div class="card-link-block card-link-block--dead" aria-disabled="true"
+                                    <div class="card-link-block card-link-block--dead" role="button" tabindex="0"
+                                        aria-label="Lien indisponible : site signalé comme mort"
                                         title="Ce lien a été déclaré mort.">
                                     <?php } ?>
                                         <div class="card-body">
@@ -432,6 +433,23 @@ if (empty($isAjax)) { ?>
 </section>
 <?php } ?>
 <?php } ?>
+
+<script>
+document.addEventListener('click', function (event) {
+    const deadCard = event.target.closest('.card-link-block--dead');
+    if (deadCard) {
+        event.preventDefault();
+        alert('Le site à été signalé comme mort');
+    }
+});
+
+document.addEventListener('keydown', function (event) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.card-link-block--dead')) {
+        event.preventDefault();
+        alert('Le site à été signalé comme mort');
+    }
+});
+</script>
 
 <script>
 window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?>;
