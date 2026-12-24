@@ -239,6 +239,13 @@ if (empty($isAjax)) { ?>
                                         aria-label="Déplacer cette carte">&#x2630;</div>
                                     <?php } ?>
 
+                                    <?php if ($isReported) { ?>
+                                    <img src="<?php echo base_url('assets/images/link-dead.svg'); ?>"
+                                        class="card-dead-link-icon" alt="Lien mort"
+                                        title="Ce lien a été déclaré mort." width="18" height="18"
+                                        loading="lazy" decoding="async">
+                                    <?php } ?>
+
                                     <div class="card-status-row">
                                         <?php if ($canToggleStatus) { ?>
                                         <button type="button" class="card-status-chip <?php echo $statusClass; ?>"
@@ -303,7 +310,7 @@ if (empty($isAjax)) { ?>
                                                 <?php echo htmlspecialchars($item->description); ?></p>
                                             <?php } ?>
 
-                                            <?php if (!$isOwner && ($isReported || $isPendingReport || $isWhitelistedReport || $canReport)) { ?>
+                                            <?php if (!$isOwner && ($isReported || $isPendingReport || $canReport)) { ?>
                                             <div class="card-report-inline">
                                                 <?php if ($isPendingReport) { ?>
                                                 <span class="dead-link-badge-inline"
@@ -312,9 +319,6 @@ if (empty($isAjax)) { ?>
                                                 <?php } elseif ($isReported) { ?>
                                                 <span class="dead-link-badge-inline"
                                                     title="Signalement traité par l’administration.">❌</span>
-                                                <?php } elseif ($isWhitelistedReport) { ?>
-                                                <span class="dead-link-badge-inline"
-                                                    title="Ce domaine a été vérifié récemment.">✔</span>
                                                 <?php } elseif ($canReport) { ?>
                                                 <button type="button" class="btn-report-link-inline"
                                                     data-id="<?php echo esc($item->id); ?>"
@@ -374,7 +378,7 @@ if (empty($isAjax)) { ?>
                                         <?php } ?>
                                     </a>
 
-                                    <?php if ($isOwner || $canReport || $isPendingReport || $isReported || $isWhitelistedReport) { ?>
+                                    <?php if ($isOwner || $canReport || $isPendingReport || $isReported) { ?>
                                     <details class="card-menu">
                                         <summary class="card-menu-trigger" aria-label="Actions de la carte"
                                             title="Actions">⋮</summary>
@@ -386,9 +390,9 @@ if (empty($isAjax)) { ?>
                                             <?php if ($canReport) { ?>
                                             <button type="button" class="card-menu-action btn-report-link-inline"
                                                 data-id="<?php echo esc($item->id); ?>">⚑ <span>Signaler</span></button>
-                                            <?php } elseif ($isPendingReport || $isReported || $isWhitelistedReport) { ?>
+                                            <?php } elseif ($isPendingReport || $isReported) { ?>
                                             <span
-                                                class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : ($isReported ? 'Lien signalé' : 'Lien vérifié'); ?></span>
+                                                class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : 'Lien déclaré mort'; ?></span>
                                             <?php } ?>
                                             <?php if ($isOwner) { ?>
                                             <form action="<?php echo base_url('d/'.$item->id); ?>" method="post"
