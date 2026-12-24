@@ -100,7 +100,11 @@ $total = (int) ($stats['total_items'] ?? 0);
                         <span class="progress-width-<?php echo (int) round($progress); ?>"></span>
                     </div>
                     <?php } ?>
+                    <?php if ('dead' === (string) ($item->link_status ?? '')) { ?>
+                    <span class="dashboard-item-action dashboard-item-action--disabled" aria-disabled="true" title="Ce lien a été déclaré mort.">Lien mort</span>
+                    <?php } else { ?>
                     <a class="dashboard-item-action" href="<?php echo esc($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer">Reprendre ↗</a>
+                    <?php } ?>
                 </div>
             </article>
             <?php } ?>
