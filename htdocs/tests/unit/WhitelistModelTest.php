@@ -14,7 +14,7 @@ final class WhitelistModelTest extends CIUnitTestCase
     {
         parent::setUp();
 
-        $forge = db_connect()->getForge();
+        $forge = \\Config\\Database::forge();
         $forge->dropTable('test_whitelist_cleanup', true);
         $forge->addField([
             'id' => [
@@ -36,7 +36,7 @@ final class WhitelistModelTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        db_connect()->getForge()->dropTable('test_whitelist_cleanup', true);
+        \\Config\\Database::forge()->dropTable('test_whitelist_cleanup', true);
 
         parent::tearDown();
     }
