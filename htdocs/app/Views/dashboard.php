@@ -91,7 +91,7 @@ $total = (int) ($stats['total_items'] ?? 0);
                 <?php } ?>
                 <div class="dashboard-item-content">
                     <span class="dashboard-item-category"><?php echo esc($item->division_nom ?? 'Collection'); ?></span>
-                    <h4 class="dashboard-item-title"><?php echo esc($item->titre); ?></h4>
+                    <h4 class="dashboard-item-title"><?php echo esc($item->titre); ?><?php if ('dead' === (string) ($item->link_status ?? '')) { ?> <img src="<?php echo base_url('assets/images/link-dead.svg'); ?>" class="card-dead-link-icon" alt="Lien mort" title="Ce lien a été déclaré mort." width="18" height="18" loading="lazy" decoding="async"><?php } ?></h4>
                     <p class="dashboard-item-meta">
                         <?php echo esc($progressLabel); ?>
                     </p>
@@ -101,7 +101,7 @@ $total = (int) ($stats['total_items'] ?? 0);
                     </div>
                     <?php } ?>
                     <?php if ('dead' === (string) ($item->link_status ?? '')) { ?>
-                    <span class="dashboard-item-action dashboard-item-action--disabled" aria-disabled="true" title="Ce lien a été déclaré mort.">Lien mort</span>
+                    <span class="dashboard-item-action dashboard-item-action--disabled" aria-disabled="true" title="Ce lien a été déclaré mort.">Lien indisponible</span>
                     <?php } else { ?>
                     <a class="dashboard-item-action" href="<?php echo esc($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer">Reprendre ↗</a>
                     <?php } ?>
