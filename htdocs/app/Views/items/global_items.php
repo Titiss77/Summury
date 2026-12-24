@@ -26,8 +26,7 @@
         data-url="<?php echo 'dead' === (string) ($item->link_status ?? '') ? '' : htmlspecialchars($item->getFinalLink()); ?>">
 
         <?php if ('dead' === (string) ($item->link_status ?? '')) { ?>
-        <div class="card-link-block card-link-block--dead" role="button" tabindex="0"
-            aria-label="Lien indisponible : site signalé comme mort" title="Ce lien a été déclaré mort.">
+        <div class="card-link-block card-link-block--dead" aria-disabled="true" title="Ce lien a été déclaré mort.">
         <?php } else { ?>
         <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer" class="card-link-block">
         <?php } ?>
@@ -213,23 +212,6 @@
     <?php } ?>
 </section>
 <?php } ?>
-
-<script>
-document.addEventListener('click', function (event) {
-    const deadCard = event.target.closest('.card-link-block--dead');
-    if (deadCard) {
-        event.preventDefault();
-        alert('Le site à été signalé comme mort');
-    }
-});
-
-document.addEventListener('keydown', function (event) {
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.card-link-block--dead')) {
-        event.preventDefault();
-        alert('Le site à été signalé comme mort');
-    }
-});
-</script>
 
 <script>
 window.siteSupportedDomains = <?php echo json_encode($supportedDomains ?? []); ?>;
