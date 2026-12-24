@@ -23,7 +23,23 @@ class WhitelistModel extends Model
      */
     public function getAllOrdered(): array
     {
+        $this->deleteExpired();
+
         return $this->orderBy('created_at', 'DESC')->findAll();
+    }
+
+    /**
+     * Supprime les domaines dont la période de protection de quatre jours est terminée.
+     *
+     * @param int|null $now Timestamp injectable pour les tests.
+     */
+    public function deleteExpired(?int $now = null): int
+    {
+        $cutoff = date('Y-m-d H:i:s', ($now ?? time()) - (self::PROTECTION_DAYS * 86400));
+
+        $this->where('created_at <=', $cutoff)->delete();
+
+        return $this->db->affectedRows();
     }
 
     /**
@@ -31,6 +47,8 @@ class WhitelistModel extends Model
      */
     public function upsertDomain(string $host): bool
     {
+        $this->deleteExpired();
+
         $now = date('Y-m-d H:i:s');
         $existing = $this->where('domain', $host)->first();
 
