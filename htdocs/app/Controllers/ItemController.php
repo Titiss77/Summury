@@ -1623,8 +1623,9 @@ class ItemController extends BaseController
             return false;
         }
 
-        $cutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
-        $entries = (new WhitelistModel())->where('created_at >=', $cutoff)->findAll();
+        $whitelistModel = new WhitelistModel();
+        $whitelistModel->deleteExpired();
+        $entries = $whitelistModel->findAll();
         foreach ($entries as $entry) {
             if ($this->reportedLinkHost((string) ($entry['domain'] ?? '')) === $normalizedHost) {
                 return true;
