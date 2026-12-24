@@ -13,6 +13,7 @@ on:
       - feature/maintenance-mode
       - fix/account-deletion-identities
       - fix/production-https-rate-limit
+      - Audit/migrate-to-php-8.5
   pull_request:
     branches:
       - main
@@ -39,9 +40,17 @@ jobs:
           extensions: curl, intl, mbstring, mysqli, openssl, pdo_sqlite, sqlite3
           coverage: none
 
+      - name: Vérifier la configuration Composer
+        working-directory: htdocs
+        run: composer validate --strict
+
       - name: Installer les dépendances PHP
         working-directory: htdocs
         run: composer install --no-interaction --prefer-dist
+
+      - name: Vérifier les exigences de la plateforme PHP
+        working-directory: htdocs
+        run: composer check-platform-reqs
 
       - name: Vérifier les vulnérabilités des dépendances PHP
         working-directory: htdocs
