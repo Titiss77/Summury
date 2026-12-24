@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Libraries\AvatarCatalog;
-use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 class CommunityController extends BaseController
 {
@@ -21,9 +21,10 @@ class CommunityController extends BaseController
             ->select('(SELECT COUNT(*) FROM community_follows cf WHERE cf.follower_id = u.id) AS following_count', false)
             ->select('(SELECT COUNT(*) FROM item i WHERE i.id_user = u.id AND i.is_public = 1 AND i.deleted_at IS NULL AND i.id_division != 12) AS public_items_count', false)
             ->where('u.id !=', $userId)
-            ->where('u.deleted_at IS NULL', null, false);
+            ->where('u.deleted_at IS NULL', null, false)
+        ;
 
-        if ($search !== '') {
+        if ('' !== $search) {
             $builder->like('u.username', $search);
         }
 
@@ -31,13 +32,15 @@ class CommunityController extends BaseController
             ->orderBy('u.created_at', 'DESC')
             ->limit(40)
             ->get()
-            ->getResult();
+            ->getResult()
+        ;
 
         $followingRows = $db->table('community_follows')
             ->select('followed_id')
             ->where('follower_id', $userId)
             ->get()
-            ->getResultArray();
+            ->getResultArray()
+        ;
         $followingIds = array_map(static fn (array $row): int => (int) $row['followed_id'], $followingRows);
 
         $activity = $db->table('item i')
@@ -52,7 +55,8 @@ class CommunityController extends BaseController
             ->orderBy('i.updated_at', 'DESC')
             ->limit(30)
             ->get()
-            ->getResult();
+            ->getResult()
+        ;
 
         $avatarUrls = [];
         foreach ($members as $member) {
@@ -86,10 +90,11 @@ class CommunityController extends BaseController
             ->where('id', $userId)
             ->where('deleted_at IS NULL', null, false)
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
         if (!$member) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Ce membre est introuvable.');
+            throw PageNotFoundException::forPageNotFound('Ce membre est introuvable.');
         }
 
         $publicItems = $db->table('item i')
@@ -102,19 +107,22 @@ class CommunityController extends BaseController
             ->orderBy('i.updated_at', 'DESC')
             ->limit(60)
             ->get()
-            ->getResult();
+            ->getResult()
+        ;
 
         $publicItemsCount = (int) $db->table('item')
             ->where('id_user', $userId)
             ->where('is_public', 1)
             ->where('deleted_at IS NULL', null, false)
             ->where('id_division !=', 12)
-            ->countAllResults();
+            ->countAllResults()
+        ;
 
         $isFollowing = $currentUserId !== $userId && $db->table('community_follows')
             ->where('follower_id', $currentUserId)
             ->where('followed_id', $userId)
-            ->countAllResults() > 0;
+            ->countAllResults() > 0
+        ;
 
         return view('community/profile', [
             'member' => $member,
@@ -140,16 +148,18 @@ class CommunityController extends BaseController
         $targetExists = $db->table('users')
             ->where('id', $userId)
             ->where('deleted_at IS NULL', null, false)
-            ->countAllResults() > 0;
+            ->countAllResults() > 0
+        ;
 
         if (!$targetExists) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+            throw PageNotFoundException::forPageNotFound();
         }
 
         $alreadyFollowing = $db->table('community_follows')
             ->where('follower_id', $currentUserId)
             ->where('followed_id', $userId)
-            ->countAllResults() > 0;
+            ->countAllResults() > 0
+        ;
 
         if (!$alreadyFollowing) {
             $inserted = $db->table('community_follows')->insert([
@@ -164,7 +174,8 @@ class CommunityController extends BaseController
                 $nowFollowing = $db->table('community_follows')
                     ->where('follower_id', $currentUserId)
                     ->where('followed_id', $userId)
-                    ->countAllResults() > 0;
+                    ->countAllResults() > 0
+                ;
 
                 if (!$nowFollowing) {
                     log_message('error', '[Community] Échec abonnement {follower}->{followed}: {message}', [
@@ -172,6 +183,7 @@ class CommunityController extends BaseController
                         'followed' => $userId,
                         'message' => $error['message'] ?? 'Erreur SQL inconnue',
                     ]);
+
                     return redirect()->back()->with('error', 'Impossible de suivre ce membre. Réessayez.');
                 }
             }
@@ -187,7 +199,8 @@ class CommunityController extends BaseController
         db_connect()->table('community_follows')
             ->where('follower_id', (int) auth()->id())
             ->where('followed_id', $userId)
-            ->delete();
+            ->delete()
+        ;
 
         return redirect()->back()->with('message', 'Vous ne suivez plus ce membre.');
     }

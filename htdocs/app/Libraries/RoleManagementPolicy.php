@@ -13,11 +13,12 @@ final class RoleManagementPolicy
 
     public static function canAssignGroup(bool $actorIsSuperAdmin, string $requestedGroup): bool
     {
-        return $actorIsSuperAdmin || $requestedGroup === 'user';
+        return $actorIsSuperAdmin || 'user' === $requestedGroup;
     }
 
     /**
      * @param array<string, array<string, string>> $groups
+     *
      * @return array<string, array<string, string>>
      */
     public static function availableGroups(bool $actorIsSuperAdmin, array $groups): array

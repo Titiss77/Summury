@@ -4,63 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use CodeIgniter\HTTP\ResponseInterface;
+use App\Libraries\AvatarCatalog;
+use App\Libraries\MessageCipher;
+use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class MessageController extends BaseController
 {
-    private function currentUserId(): int
-    {
-        return (int) auth()->id();
-    }
-
-    private function adminUserIds(): array
-    {
-        $ids = [1];
-        $db = db_connect();
-
-        if ($db->tableExists('auth_groups_users')) {
-            $rows = $db->table('auth_groups_users')
-                ->select('user_id')
-                ->whereIn('group', ['admin', 'superadmin'])
-                ->get()
-                ->getResultArray();
-
-            foreach ($rows as $row) {
-                $ids[] = (int) $row['user_id'];
-            }
-        }
-
-        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
-    }
-
-    private function isAdminUser(int $userId): bool
-    {
-        return in_array($userId, $this->adminUserIds(), true);
-    }
-
-    private function messagingTablesAvailable(): bool
-    {
-        $db = db_connect();
-
-        return $db->tableExists('private_conversations')
-            && $db->tableExists('private_messages');
-    }
-
-    private function findConversation(int $conversationId): ?object
-    {
-        $userId = $this->currentUserId();
-
-        return db_connect()->table('private_conversations')
-            ->groupStart()
-                ->where('user_one_id', $userId)
-                ->orWhere('user_two_id', $userId)
-            ->groupEnd()
-            ->where('id', $conversationId)
-            ->get()
-            ->getRow();
-    }
-
     public function index()
     {
         $userId = $this->currentUserId();
@@ -68,6 +19,7 @@ class MessageController extends BaseController
 
         if (!$this->messagingTablesAvailable()) {
             log_message('error', '[Messaging] Tables absentes. Exécuter php spark migrate.');
+
             return view('messages/index', [
                 'conversations' => [],
                 'messagingUnavailable' => true,
@@ -90,7 +42,7 @@ class MessageController extends BaseController
             [$userId, $userId, $userId, $userId]
         );
 
-        if ($query === false) {
+        if (false === $query) {
             $error = $db->error();
             log_message('error', '[Messaging] Échec du chargement des conversations : {message}', [
                 'message' => $error['message'] ?? 'Erreur SQL inconnue',
@@ -106,11 +58,11 @@ class MessageController extends BaseController
         $conversations = $query->getResult();
 
         foreach ($conversations as $conversation) {
-            $conversation->avatar_url = \App\Libraries\AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
-            $conversation->preview = trim((string) (\App\Libraries\MessageCipher::decrypt($conversation->last_message ?? null) ?? ''));
-            if ($conversation->preview === '' && !empty($conversation->last_shared_item)) {
-                $snapshot = json_decode((string) \App\Libraries\MessageCipher::decrypt((string) $conversation->last_shared_item), true);
-                $conversation->preview = 'Carte partagée : ' . (string) ($snapshot['titre'] ?? 'Œuvre');
+            $conversation->avatar_url = AvatarCatalog::getUrlById($conversation->other_avatar ?? null);
+            $conversation->preview = trim((string) (MessageCipher::decrypt($conversation->last_message ?? null) ?? ''));
+            if ('' === $conversation->preview && !empty($conversation->last_shared_item)) {
+                $snapshot = json_decode((string) MessageCipher::decrypt((string) $conversation->last_shared_item), true);
+                $conversation->preview = 'Carte partagée : '.(string) ($snapshot['titre'] ?? 'Œuvre');
             }
         }
 
@@ -137,7 +89,8 @@ class MessageController extends BaseController
             ->where('id', $userId)
             ->where('deleted_at IS NULL', null, false)
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
         if (!$recipient) {
             throw PageNotFoundException::forPageNotFound('Ce membre est introuvable.');
@@ -149,7 +102,8 @@ class MessageController extends BaseController
             ->where('user_one_id', $one)
             ->where('user_two_id', $two)
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
         if (!$existing) {
             $now = date('Y-m-d H:i:s');
@@ -162,7 +116,8 @@ class MessageController extends BaseController
                 ->where('user_one_id', $one)
                 ->where('user_two_id', $two)
                 ->get()
-                ->getRow();
+                ->getRow()
+            ;
             $conversationId = (int) ($existing->id ?? 0);
         } else {
             $conversationId = (int) $existing->id;
@@ -172,7 +127,7 @@ class MessageController extends BaseController
             return redirect()->to('messages')->with('error', 'Impossible de créer la conversation.');
         }
 
-        return redirect()->to('messages/' . $conversationId);
+        return redirect()->to('messages/'.$conversationId);
     }
 
     public function show(string $conversationId)
@@ -198,7 +153,8 @@ class MessageController extends BaseController
             ->where('id', $otherId)
             ->where('deleted_at IS NULL', null, false)
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
         if (!$other) {
             throw PageNotFoundException::forPageNotFound('Ce membre n’est plus disponible.');
@@ -211,29 +167,31 @@ class MessageController extends BaseController
             ->orderBy('pm.id', 'DESC')
             ->limit(300)
             ->get()
-            ->getResult();
+            ->getResult()
+        ;
 
         // Ne marquer comme lus que les messages effectivement chargés à l'écran.
         $receivedUnreadIds = [];
         foreach ($messages as $message) {
-            if ((int) $message->sender_id !== $userId && $message->read_at === null) {
+            if ((int) $message->sender_id !== $userId && null === $message->read_at) {
                 $receivedUnreadIds[] = (int) $message->id;
             }
         }
-        if ($receivedUnreadIds !== []) {
+        if ([] !== $receivedUnreadIds) {
             $db->table('private_messages')
                 ->where('conversation_id', $conversationId)
                 ->whereIn('id', $receivedUnreadIds)
                 ->where('sender_id !=', $userId)
                 ->where('read_at IS NULL', null, false)
-                ->update(['read_at' => date('Y-m-d H:i:s')]);
+                ->update(['read_at' => date('Y-m-d H:i:s')])
+            ;
         }
 
         $messages = array_reverse($messages);
 
         foreach ($messages as $message) {
-            $message->body = \App\Libraries\MessageCipher::decrypt($message->body);
-            $message->shared_item_snapshot = \App\Libraries\MessageCipher::decrypt($message->shared_item_snapshot);
+            $message->body = MessageCipher::decrypt($message->body);
+            $message->shared_item_snapshot = MessageCipher::decrypt($message->shared_item_snapshot);
         }
 
         $adminLimit = null;
@@ -246,19 +204,20 @@ class MessageController extends BaseController
                 ->where('pm.sender_id', $userId)
                 ->where('pm.created_at >=', $windowStart)
                 ->groupStart()
-                    ->groupStart()
-                        ->where('pc.user_one_id', $userId)
-                        ->whereIn('pc.user_two_id', $adminIds)
-                    ->groupEnd()
-                    ->orGroupStart()
-                        ->where('pc.user_two_id', $userId)
-                        ->whereIn('pc.user_one_id', $adminIds)
-                    ->groupEnd()
+                ->groupStart()
+                ->where('pc.user_one_id', $userId)
+                ->whereIn('pc.user_two_id', $adminIds)
+                ->groupEnd()
+                ->orGroupStart()
+                ->where('pc.user_two_id', $userId)
+                ->whereIn('pc.user_one_id', $adminIds)
+                ->groupEnd()
                 ->groupEnd()
                 ->orderBy('pm.created_at', 'ASC')
                 ->limit(3)
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
 
             $adminLimit = [
                 'sent' => count($adminMessages),
@@ -276,12 +235,13 @@ class MessageController extends BaseController
             ->where('id_division !=', 12)
             ->orderBy('titre', 'ASC')
             ->get()
-            ->getResult();
+            ->getResult()
+        ;
 
         return view('messages/show', [
             'conversation' => $conversation,
             'other' => $other,
-            'otherAvatarUrl' => \App\Libraries\AvatarCatalog::getUrlById($other->avatar ?? null),
+            'otherAvatarUrl' => AvatarCatalog::getUrlById($other->avatar ?? null),
             'messages' => $messages,
             'shareableItems' => $shareableItems,
             'currentUserId' => $userId,
@@ -316,12 +276,12 @@ class MessageController extends BaseController
         $recentMessages = $db->table('private_messages')
             ->where('sender_id', $this->currentUserId())
             ->where('created_at >=', date('Y-m-d H:i:s', time() - 60))
-            ->countAllResults();
+            ->countAllResults()
+        ;
 
         if ($recentMessages >= 20) {
             return redirect()->back()->with('error', 'Trop de messages envoyés. Réessaie dans une minute.');
         }
-
 
         if ($itemId > 0) {
             $db = db_connect();
@@ -333,9 +293,10 @@ class MessageController extends BaseController
                 ->where('id_user', $this->currentUserId())
                 ->where('deleted_at IS NULL', null, false)
                 ->where('id_division !=', 12)
-                ->get();
+                ->get()
+            ;
 
-            if ($itemQuery === false) {
+            if (false === $itemQuery) {
                 $error = $db->error();
                 log_message('error', '[Messaging] Échec du chargement de la carte {id} : {message}', [
                     'id' => $itemId,
@@ -354,9 +315,10 @@ class MessageController extends BaseController
             $division = $db->table('division')
                 ->select('nom')
                 ->where('id', (int) ($item['id_division'] ?? 0))
-                ->get();
+                ->get()
+            ;
 
-            $divisionRow = $division !== false ? $division->getRow() : null;
+            $divisionRow = false !== $division ? $division->getRow() : null;
             $divisionName = (string) ($divisionRow->nom ?? 'Collection');
 
             // Snapshot : la carte partagée reste consultable même si l’original est ensuite modifié.
@@ -381,13 +343,14 @@ class MessageController extends BaseController
             ];
             $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-            if ($snapshotJson === false) {
+            if (false === $snapshotJson) {
                 log_message('error', '[Messaging] Impossible d’encoder la carte {id} en JSON.', ['id' => $itemId]);
+
                 return redirect()->back()->withInput()->with('error', 'La carte contient des données qui ne peuvent pas être partagées.');
             }
         }
 
-        if ($body === '' && $snapshotJson === null) {
+        if ('' === $body && null === $snapshotJson) {
             return redirect()->back()->with('error', 'Écris un message ou sélectionne une carte à partager.');
         }
 
@@ -406,19 +369,20 @@ class MessageController extends BaseController
                 ->where('pm.sender_id', $userId)
                 ->where('pm.created_at >=', $windowStart)
                 ->groupStart()
-                    ->groupStart()
-                        ->where('pc.user_one_id', $userId)
-                        ->whereIn('pc.user_two_id', $adminIds)
-                    ->groupEnd()
-                    ->orGroupStart()
-                        ->where('pc.user_two_id', $userId)
-                        ->whereIn('pc.user_one_id', $adminIds)
-                    ->groupEnd()
+                ->groupStart()
+                ->where('pc.user_one_id', $userId)
+                ->whereIn('pc.user_two_id', $adminIds)
+                ->groupEnd()
+                ->orGroupStart()
+                ->where('pc.user_two_id', $userId)
+                ->whereIn('pc.user_one_id', $adminIds)
+                ->groupEnd()
                 ->groupEnd()
                 ->orderBy('pm.created_at', 'ASC')
                 ->limit(3)
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
 
             if (count($adminMessages) >= 3) {
                 $adminUnlockAt = strtotime((string) $adminMessages[0]['created_at']) + 86400;
@@ -427,6 +391,7 @@ class MessageController extends BaseController
                 $minutes = intdiv($remaining % 3600, 60);
                 $seconds = $remaining % 60;
                 $db->transRollback();
+
                 return redirect()->back()->with('error', sprintf(
                     'Limite atteinte : 3 messages maximum à l’administration sur 24 h. Réouverture dans %02dh %02dm %02ds.',
                     $hours,
@@ -444,21 +409,22 @@ class MessageController extends BaseController
         $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_id' => $this->currentUserId(),
-            'body' => \App\Libraries\MessageCipher::encrypt($body !== '' ? $body : null),
-            'shared_item_snapshot' => \App\Libraries\MessageCipher::encrypt($snapshotJson),
+            'body' => MessageCipher::encrypt('' !== $body ? $body : null),
+            'shared_item_snapshot' => MessageCipher::encrypt($snapshotJson),
             'created_at' => $now,
             'read_at' => null,
         ]);
         $db->table('private_conversations')
             ->where('id', $conversationId)
-            ->update(['updated_at' => $now]);
+            ->update(['updated_at' => $now])
+        ;
         $db->transComplete();
 
         if (!$db->transStatus()) {
             return redirect()->back()->with('error', 'Le message n’a pas pu être envoyé.');
         }
 
-        return redirect()->to('messages/' . $conversationId . '#messages-end');
+        return redirect()->to('messages/'.$conversationId.'#messages-end');
     }
 
     /**
@@ -479,19 +445,20 @@ class MessageController extends BaseController
             ->join('private_conversations pc', 'pc.id = pm.conversation_id')
             ->where('pm.id', $messageId)
             ->groupStart()
-                ->where('pc.user_one_id', $userId)
-                ->orWhere('pc.user_two_id', $userId)
+            ->where('pc.user_one_id', $userId)
+            ->orWhere('pc.user_two_id', $userId)
             ->groupEnd()
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
         if (!$message || (int) $message->sender_id === $userId || empty($message->shared_item_snapshot)) {
             throw PageNotFoundException::forPageNotFound('Carte partagée introuvable.');
         }
 
-        $snapshotJson = \App\Libraries\MessageCipher::decrypt($message->shared_item_snapshot);
+        $snapshotJson = MessageCipher::decrypt($message->shared_item_snapshot);
         $snapshot = json_decode((string) $snapshotJson, true);
-        if (!is_array($snapshot) || trim((string) ($snapshot['titre'] ?? '')) === '') {
+        if (!is_array($snapshot) || '' === trim((string) ($snapshot['titre'] ?? ''))) {
             return redirect()->back()->with('error', 'Les données de cette carte partagée sont invalides.');
         }
 
@@ -502,15 +469,18 @@ class MessageController extends BaseController
             ->where('message_id', $messageId)
             ->where('recipient_id', $userId)
             ->get()
-            ->getRow();
+            ->getRow()
+        ;
 
-        $itemModel = new \App\Models\ItemModel();
+        $itemModel = new ItemModel();
         if ($existingCopy) {
             $copiedItem = $itemModel->withDeleted()->find((int) $existingCopy->item_id);
             if ($copiedItem && empty($copiedItem->deleted_at)) {
                 $db->transRollback();
-                return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
-                    ->with('message', 'Cette carte est déjà présente dans votre collection.');
+
+                return redirect()->to('messages/'.(int) $message->conversation_id.'#message-'.$messageId)
+                    ->with('message', 'Cette carte est déjà présente dans votre collection.')
+                ;
             }
 
             // Répare une ancienne référence orpheline avant de permettre une nouvelle copie.
@@ -519,20 +489,22 @@ class MessageController extends BaseController
                 ->where('recipient_id', $userId)
                 ->delete()) {
                 $db->transRollback();
+
                 return redirect()->back()->with('error', 'Impossible de réparer la référence de copie.');
             }
         }
         $maxPosition = $db->table('item')
             ->selectMax('position')
             ->where('id_user', $userId)
-            ->where('id_division', \App\Models\ItemModel::PERSONAL_DIVISION_ID)
+            ->where('id_division', ItemModel::PERSONAL_DIVISION_ID)
             ->get()
-            ->getRow();
-        $position = $maxPosition && $maxPosition->position !== null ? (int) $maxPosition->position + 1 : 0;
+            ->getRow()
+        ;
+        $position = $maxPosition && null !== $maxPosition->position ? (int) $maxPosition->position + 1 : 0;
 
         $itemData = [
             'id_user' => $userId,
-            'id_division' => \App\Models\ItemModel::PERSONAL_DIVISION_ID,
+            'id_division' => ItemModel::PERSONAL_DIVISION_ID,
             'sous_categorie' => $snapshot['sous_categorie'] ?? null,
             'titre' => mb_substr((string) $snapshot['titre'], 0, 100),
             'titre_original' => $snapshot['titre_original'] ?? null,
@@ -553,6 +525,7 @@ class MessageController extends BaseController
 
         if (!$itemModel->save($itemData)) {
             $db->transRollback();
+
             return redirect()->back()->with('error', 'Impossible d’ajouter cette carte à votre collection.');
         }
 
@@ -564,18 +537,21 @@ class MessageController extends BaseController
             'created_at' => date('Y-m-d H:i:s'),
         ])) {
             $db->transRollback();
+
             return redirect()->back()->with('error', 'Impossible d’enregistrer la référence de copie.');
         }
 
         if (!$db->transStatus()) {
             $db->transRollback();
+
             return redirect()->back()->with('error', 'La copie de la carte n’a pas pu être enregistrée.');
         }
 
         $db->transCommit();
 
-        return redirect()->to('messages/' . (int) $message->conversation_id . '#message-' . $messageId)
-            ->with('success', 'Carte ajoutée à votre collection personnelle.');
+        return redirect()->to('messages/'.(int) $message->conversation_id.'#message-'.$messageId)
+            ->with('success', 'Carte ajoutée à votre collection personnelle.')
+        ;
     }
 
     public function updates(string $conversationId): ResponseInterface
@@ -583,7 +559,7 @@ class MessageController extends BaseController
         // Le polling est appelé toutes les 5 secondes. S'il reste ouvert après
         // expiration de session, il ne doit jamais alimenter la redirection Shield
         // destinée aux pages consultées manuellement avant authentification.
-        if (! auth()->loggedIn()) {
+        if (!auth()->loggedIn()) {
             session()->remove('redirect_url');
 
             return $this->response->setStatusCode(401)->setJSON([
@@ -613,21 +589,76 @@ class MessageController extends BaseController
             ->orderBy('pm.id', 'ASC')
             ->limit(50)
             ->get()
-            ->getResultArray();
+            ->getResultArray()
+        ;
 
         $db->table('private_messages')
             ->where('conversation_id', $conversationId)
             ->where('sender_id !=', $userId)
             ->where('read_at IS NULL', null, false)
             ->where('id <=', !empty($rows) ? (int) end($rows)['id'] : $afterId)
-            ->update(['read_at' => date('Y-m-d H:i:s')]);
+            ->update(['read_at' => date('Y-m-d H:i:s')])
+        ;
 
         foreach ($rows as &$row) {
-            $row['body'] = \App\Libraries\MessageCipher::decrypt($row['body']);
-            $row['shared_item_snapshot'] = \App\Libraries\MessageCipher::decrypt($row['shared_item_snapshot']);
+            $row['body'] = MessageCipher::decrypt($row['body']);
+            $row['shared_item_snapshot'] = MessageCipher::decrypt($row['shared_item_snapshot']);
         }
         unset($row);
 
         return $this->response->setJSON(['messages' => $rows]);
+    }
+
+    private function currentUserId(): int
+    {
+        return (int) auth()->id();
+    }
+
+    private function adminUserIds(): array
+    {
+        $ids = [1];
+        $db = db_connect();
+
+        if ($db->tableExists('auth_groups_users')) {
+            $rows = $db->table('auth_groups_users')
+                ->select('user_id')
+                ->whereIn('group', ['admin', 'superadmin'])
+                ->get()
+                ->getResultArray()
+            ;
+
+            foreach ($rows as $row) {
+                $ids[] = (int) $row['user_id'];
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+    }
+
+    private function isAdminUser(int $userId): bool
+    {
+        return in_array($userId, $this->adminUserIds(), true);
+    }
+
+    private function messagingTablesAvailable(): bool
+    {
+        $db = db_connect();
+
+        return $db->tableExists('private_conversations')
+            && $db->tableExists('private_messages');
+    }
+
+    private function findConversation(int $conversationId): ?object
+    {
+        $userId = $this->currentUserId();
+
+        return db_connect()->table('private_conversations')
+            ->groupStart()
+            ->where('user_one_id', $userId)
+            ->orWhere('user_two_id', $userId)
+            ->groupEnd()
+            ->where('id', $conversationId)
+            ->get()
+            ->getRow();
     }
 }

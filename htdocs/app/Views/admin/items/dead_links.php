@@ -1,4 +1,7 @@
-<?php echo $this->extend('layout'); ?>
+<?php
+use App\Models\WhitelistModel;
+
+echo $this->extend('layout'); ?>
 
 <?php echo $this->section('content'); ?>
 <div class="actions-container">
@@ -45,7 +48,7 @@
             <input type="text" name="new_domain" placeholder="Nouveau domaine (ex: https://site.fr)" required
                 class="php-css-1r0o1ry">
             <button type="submit" class="btn php-css-h799o9"
-               
+
                 onclick="return confirm('⚠️ Attention : Cette action va chercher TOUTES les cartes contenant l\'ancien domaine et les modifier. Êtes-vous sûr ?')">
                 Mettre à jour les liens
             </button>
@@ -72,14 +75,14 @@
                     <td class="php-css-nglhh8"><?php echo esc($report['last_run']); ?></td>
                     <td class="php-css-nglhh8">
                         <div class="action-links php-css-3ep11r">
-                            <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/approve'); ?>"
+                            <form action="<?php echo base_url('a/d/report/'.$report['id'].'/approve'); ?>"
                                 method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-1o000gf"
                                    >Confirmer
                                     mort</button>
                             </form>
-                            <form action="<?php echo base_url('a/d/report/' . $report['id'] . '/reject'); ?>"
+                            <form action="<?php echo base_url('a/d/report/'.$report['id'].'/reject'); ?>"
                                 method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-cqbjrn"
@@ -107,16 +110,16 @@
         <p class="php-css-1j2dn27">Aucun domaine n’a été signalé comme mort pour le moment.</p>
     </div>
     <?php
-} else {
-    $grouped = [];
-    foreach ($deadItems as $item) {
-        $url = $item['url_testee'];
-        if (!isset($grouped[$url])) {
-            $grouped[$url] = [];
+    } else {
+        $grouped = [];
+        foreach ($deadItems as $item) {
+            $url = $item['url_testee'];
+            if (!isset($grouped[$url])) {
+                $grouped[$url] = [];
+            }
+            $grouped[$url][] = $item;
         }
-        $grouped[$url][] = $item;
-    }
-    ?>
+        ?>
     <div class="admin-table-container fade-in php-css-151s2k9">
         <table class="admin-table php-css-13hlzwk">
             <thead>
@@ -147,7 +150,7 @@
                                 <?php echo csrf_field(); ?>
                                 <input type="hidden" name="url" value="<?php echo esc($url, 'attr'); ?>">
                                 <button type="submit" class="btn-action php-css-rm3ooi"
-                                   
+
                                     onclick="return confirm('Marquer ce domaine comme fonctionnel (Faux Négatif) pour toutes ces cartes ? L\'alerte disparaîtra.');">Faux
                                     Négatif</button>
                             </form>
@@ -190,20 +193,20 @@
                         <div><?php echo esc($validDomain['created_at'] ?? '-'); ?></div>
                         <?php if (!empty($validDomain['is_protected'])) { ?>
                         <small class="php-css-1ocxu66">
-                            Protection <?= \App\Models\WhitelistModel::PROTECTION_DAYS ?>j active<?php if (!empty($validDomain['expires_at'])) { ?> (jusqu’au
+                            Protection <?php echo WhitelistModel::PROTECTION_DAYS; ?>j active<?php if (!empty($validDomain['expires_at'])) { ?> (jusqu’au
                             <?php echo esc($validDomain['expires_at']); ?>)<?php } ?>
                         </small>
                         <?php } else { ?>
-                        <small class="php-css-1vkpsqq">Protection de <?= \App\Models\WhitelistModel::PROTECTION_DAYS ?>j expirée</small>
+                        <small class="php-css-1vkpsqq">Protection de <?php echo WhitelistModel::PROTECTION_DAYS; ?>j expirée</small>
                         <?php } ?>
                     </td>
                     <td class="php-css-nglhh8">
                         <div class="action-links php-css-3ep11r">
-                            <form action="<?php echo base_url('a/d/valid/' . $validDomain['id'] . '/dead'); ?>"
+                            <form action="<?php echo base_url('a/d/valid/'.$validDomain['id'].'/dead'); ?>"
                                 method="post" class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-1o000gf"
-                                   
+
                                     onclick="return confirm('Retirer ce domaine des liens valides et déclarer toutes ses cartes actives comme mortes ?');">
                                     Déclarer mort
                                 </button>

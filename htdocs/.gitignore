@@ -28,3 +28,6 @@ Thumbs.db
 *.tar.gz
 *.sql
 *.sql.gz
+
+# PHP CS Fixer configuration
+/.php-cs-fixer.php

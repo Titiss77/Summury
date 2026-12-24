@@ -16,7 +16,7 @@ final class BugReportPolicy
         int $status,
         string $userAgent = ''
     ): bool {
-        if ($status !== 404) {
+        if (404 !== $status) {
             return false;
         }
 
@@ -26,10 +26,10 @@ final class BugReportPolicy
             return true;
         }
 
-        $path = '/' . ltrim(strtolower(rawurldecode(parse_url($path, PHP_URL_PATH) ?: $path)), '/');
+        $path = '/'.ltrim(strtolower(rawurldecode(parse_url($path, PHP_URL_PATH) ?: $path)), '/');
         $method = strtoupper($method);
 
-        if ($path === '/bug-report/automatic' && $method === 'GET') {
+        if ('/bug-report/automatic' === $path && 'GET' === $method) {
             return true;
         }
 
@@ -39,17 +39,17 @@ final class BugReportPolicy
 
         $knownProbes = [
             '#^/wp(?:-json|[-/])#',
-            '#^/(?:\\.env(?:\\.|$)|\\.git(?:/|$))#',
-            '#^/(?:config|env|runtime-config|firebase-config)\\.(?:js|json|ya?ml|bak|txt)$#',
-            '#^/(?:manifest|asset-manifest)\\.json$#',
-            '#^/(?:openapi|swagger)(?:\\.json|\\.ya?ml)?$#',
-            '#^/(?:sitemap\\.xml|llms\\.txt)$#',
-            '#^/(?:phpinfo\\.php|info\\.php)$#',
-            '#^/(?:vendor|storage|backup|backups|\\.well-known/\\.env)(?:/|$)#',
+            '#^/(?:\.env(?:\.|$)|\.git(?:/|$))#',
+            '#^/(?:config|env|runtime-config|firebase-config)\.(?:js|json|ya?ml|bak|txt)$#',
+            '#^/(?:manifest|asset-manifest)\.json$#',
+            '#^/(?:openapi|swagger)(?:\.json|\.ya?ml)?$#',
+            '#^/(?:sitemap\.xml|llms\.txt)$#',
+            '#^/(?:phpinfo\.php|info\.php)$#',
+            '#^/(?:vendor|storage|backup|backups|\.well-known/\.env)(?:/|$)#',
         ];
 
         foreach ($knownProbes as $pattern) {
-            if (preg_match($pattern, $path) === 1) {
+            if (1 === preg_match($pattern, $path)) {
                 return true;
             }
         }

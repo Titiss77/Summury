@@ -84,6 +84,12 @@ class CreatePrivateMessaging extends Migration
         $this->forge->createTable('private_messages', true);
     }
 
+    public function down(): void
+    {
+        $this->forge->dropTable('private_messages', true);
+        $this->forge->dropTable('private_conversations', true);
+    }
+
     /**
      * Corrige les anciennes installations où migrations.id n'était pas AUTO_INCREMENT.
      * Le runner enregistre la migration juste après up(), donc la correction
@@ -98,11 +104,5 @@ class CreatePrivateMessaging extends Migration
         // getFieldData() n'expose pas l'attribut EXTRA sur MySQLi.
         // La modification est idempotente et conserve les identifiants existants.
         $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
-    }
-
-    public function down(): void
-    {
-        $this->forge->dropTable('private_messages', true);
-        $this->forge->dropTable('private_conversations', true);
     }
 }

@@ -6,18 +6,18 @@
     <div class="form-container fade-in php-css-zb1pht">
         <h2 class="header-title php-css-1urtum7">Nouveau mot de passe</h2>
 
-        <?php if (session()->has('message')): ?>
+        <?php if (session()->has('message')) { ?>
         <div class="alert alert-success"><?php echo esc(session('message')); ?></div>
-        <?php endif; ?>
-        <?php if (session()->has('errors')): ?>
+        <?php } ?>
+        <?php if (session()->has('errors')) { ?>
         <div class="alert alert-danger">
             <ul class="php-css-ag728u">
-                <?php foreach (session('errors') as $error): ?>
+                <?php foreach (session('errors') as $error) { ?>
                 <li><?php echo esc($error); ?></li>
-                <?php endforeach; ?>
+                <?php } ?>
             </ul>
         </div>
-        <?php endif; ?>
+        <?php } ?>
 
         <form action="<?php echo base_url('forgot-password/reset'); ?>" method="post">
             <?php echo csrf_field(); ?>

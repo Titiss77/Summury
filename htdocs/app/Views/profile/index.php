@@ -1,8 +1,11 @@
 <?php
-$activeTab = $activeTab ?? 'profile';
+
+use App\Libraries\AvatarCatalog;
+
+$activeTab ??= 'profile';
 $currentAvatarId = $currentAvatarId ?? (isset($user->avatar) ? (string) $user->avatar : '');
-$avatarCatalog = $avatarCatalog ?? [];
-$avatarTotalCount = $avatarTotalCount ?? 0;
+$avatarCatalog ??= [];
+$avatarTotalCount ??= 0;
 ?>
 
 <?php if (empty($isAjax)) { ?>
@@ -127,7 +130,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <button type="button" class="profile-avatar-trigger" data-open-avatar-modal
                             title="Changer d'avatar" aria-label="Changer d'avatar">
                             <span data-avatar-slot="member">
-                                <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar', 56); ?>
+                                <?php echo AvatarCatalog::render($user, 'profile-avatar', 56); ?>
                             </span>
                         </button>
                         <div>
@@ -157,7 +160,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                 <div class="avatar-section-row">
                     <div class="avatar-section-preview">
                         <span data-avatar-slot="section">
-                            <?php echo \App\Libraries\AvatarCatalog::render($user, 'profile-avatar-lg', 68); ?>
+                            <?php echo AvatarCatalog::render($user, 'profile-avatar-lg', 68); ?>
                         </span>
                         <div>
                             <strong>Votre avatar actuel</strong>
@@ -206,8 +209,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
             ['label' => 'Terminé', 'count' => (int) $statusTermine, 'class' => 'status-bar-termine'],
             ['label' => 'Aucun', 'count' => (int) $statusAucun, 'class' => 'status-bar-aucun'],
         ];
-        $statusTotal = max(1, (int) $totalItems);
-        ?>
+            $statusTotal = max(1, (int) $totalItems);
+            ?>
         <div class="card shadow-card profile-card">
             <div class="card-body">
                 <h3>Répartition de la collection</h3>
@@ -216,9 +219,9 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         if ($st['count'] > 0) {
                             $pct = round(($st['count'] / $statusTotal) * 100, 2); ?>
                     <span class="profile-status-segment <?php echo $st['class']; ?> progress-width-<?php echo (int) round($pct); ?>"
-                        title="<?php echo esc($st['label'] . ' : ' . $st['count']); ?>"></span>
+                        title="<?php echo esc($st['label'].' : '.$st['count']); ?>"></span>
                     <?php }
-                    } ?>
+                        } ?>
                 </div>
                 <div class="profile-status-grid">
                     <?php foreach ($statusBreakdown as $st) { ?>
@@ -243,10 +246,10 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                 <?php } else { ?>
                 <?php
                 $seriesSections = [
-                    ['title' => 'Animés / Séries en cours', 'series' => $inProgressEnCoursSeries, 'episodes' => $totalEpisodesEnCours, 'seasons' => $totalSeriesEnCours, 'empty' => 'Aucun animé / série en cours'],
-                    ['title' => 'Animés / Séries en pause', 'series' => $inProgressEnPauseSeries, 'episodes' => $totalEpisodesEnPause, 'seasons' => $totalSeriesEnPause, 'empty' => 'Aucun animé / série en pause'],
+                        ['title' => 'Animés / Séries en cours', 'series' => $inProgressEnCoursSeries, 'episodes' => $totalEpisodesEnCours, 'seasons' => $totalSeriesEnCours, 'empty' => 'Aucun animé / série en cours'],
+                        ['title' => 'Animés / Séries en pause', 'series' => $inProgressEnPauseSeries, 'episodes' => $totalEpisodesEnPause, 'seasons' => $totalSeriesEnPause, 'empty' => 'Aucun animé / série en pause'],
                 ];
-                ?>
+                    ?>
                 <?php foreach ($seriesSections as $section) { ?>
                 <section class="profile-series-section">
                     <h3><?php echo esc($section['title']); ?></h3>
@@ -290,13 +293,13 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                                     </td>
                                 </tr>
                                 <?php }
-            } ?>
+                                } ?>
                             </tbody>
                         </table>
                     </div>
                 </section>
                 <?php }
-    } ?>
+                } ?>
             </div>
         </div>
 
@@ -350,8 +353,8 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                                 class="avatar-tile <?php echo $currentAvatarId === (string) $av['id'] ? 'is-selected' : ''; ?>"
                                 data-avatar-id="<?php echo esc($av['id'], 'attr'); ?>"
                                 data-avatar-url="<?php echo esc($av['url'], 'attr'); ?>"
-                                data-avatar-search="<?php echo esc(mb_strtolower($av['label'] . ' ' . $categoryName), 'attr'); ?>"
-                                title="<?php echo esc($av['label'] . ' — ' . $categoryName, 'attr'); ?>">
+                                data-avatar-search="<?php echo esc(mb_strtolower($av['label'].' '.$categoryName), 'attr'); ?>"
+                                title="<?php echo esc($av['label'].' — '.$categoryName, 'attr'); ?>">
                                 <img src="<?php echo esc($av['url'], 'attr'); ?>"
                                     alt="<?php echo esc($av['label'], 'attr'); ?>" loading="lazy" decoding="async">
                             </button>
@@ -415,7 +418,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                                     <?php } ?>
                                 </td>
                                 <td>
-                                    <a href="<?php echo base_url('m/' . $pubItem->id); ?>"
+                                    <a href="<?php echo base_url('m/'.$pubItem->id); ?>"
                                         class="btn-icon btn-edit-sm">Modifier</a>
                                 </td>
                             </tr>
@@ -446,7 +449,7 @@ $avatarTotalCount = $avatarTotalCount ?? 0;
                         <tbody>
                             <?php foreach ($userRevisions as $rev) { ?>
                             <tr>
-                                <td><strong><?php echo esc($rev['original_titre'] ?? ('Carte #' . $rev['original_item_id'])); ?></strong>
+                                <td><strong><?php echo esc($rev['original_titre'] ?? ('Carte #'.$rev['original_item_id'])); ?></strong>
                                 </td>
                                 <td><?php echo esc($rev['titre']); ?></td>
                                 <td>

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Models\AuditLogModel;
 use App\Libraries\AtomicRateLimiter;
+use App\Models\AuditLogModel;
+use Config\Services;
 
 class PasswordResetController extends BaseController
 {
@@ -33,17 +34,18 @@ class PasswordResetController extends BaseController
 
         $emailKey = hash('sha256', strtolower($email));
         $ipKey = hash('sha256', (string) $this->request->getIPAddress());
-        $emailLimited = $this->rateLimitExceeded('reset-send-email-' . $emailKey, self::RESET_SEND_LIMIT_EMAIL);
-        $ipLimited = $this->rateLimitExceeded('reset-send-ip-' . $ipKey, self::RESET_SEND_LIMIT_IP);
+        $emailLimited = $this->rateLimitExceeded('reset-send-email-'.$emailKey, self::RESET_SEND_LIMIT_EMAIL);
+        $ipLimited = $this->rateLimitExceeded('reset-send-ip-'.$ipKey, self::RESET_SEND_LIMIT_IP);
 
         $users = auth()->getProvider();
         $user = $users->findByCredentials(['email' => $email]);
 
         if ($user && !$emailLimited && !$ipLimited) {
             $code = (string) random_int(100000, 999999);
+
             try {
                 $emailConfig = config('Email');
-                $emailService = \Config\Services::email();
+                $emailService = Services::email();
                 $emailService->initialize($emailConfig);
                 $emailService->setFrom($emailConfig->fromEmail, $emailConfig->fromName);
                 $emailService->setTo($email);
@@ -76,7 +78,7 @@ class PasswordResetController extends BaseController
             }
 
             if ($sent) {
-                cache()->save('reset-code-' . $emailKey, $code, self::RESET_CODE_TTL);
+                cache()->save('reset-code-'.$emailKey, $code, self::RESET_CODE_TTL);
             } else {
                 log_message('error', 'Erreur d’envoi de l’e-mail de réinitialisation.');
             }
@@ -108,18 +110,18 @@ class PasswordResetController extends BaseController
 
         $emailKey = hash('sha256', strtolower($email));
         $ipKey = hash('sha256', (string) $this->request->getIPAddress());
-        $emailLimited = $this->rateLimitExceeded('reset-verify-email-' . $emailKey, self::RESET_VERIFY_LIMIT_EMAIL);
-        $ipLimited = $this->rateLimitExceeded('reset-verify-ip-' . $ipKey, self::RESET_VERIFY_LIMIT_IP);
+        $emailLimited = $this->rateLimitExceeded('reset-verify-email-'.$emailKey, self::RESET_VERIFY_LIMIT_EMAIL);
+        $ipLimited = $this->rateLimitExceeded('reset-verify-ip-'.$ipKey, self::RESET_VERIFY_LIMIT_IP);
         if ($emailLimited || $ipLimited) {
-            cache()->delete('reset-code-' . $emailKey);
+            cache()->delete('reset-code-'.$emailKey);
             session()->remove('reset_verified_at');
 
             return redirect()->back()->with('error', 'Code invalide ou expiré.');
         }
 
-        $cachedCode = cache('reset-code-' . $emailKey);
+        $cachedCode = cache('reset-code-'.$emailKey);
         if (is_string($cachedCode) && hash_equals($cachedCode, $code)) {
-            cache()->delete('reset-code-' . $emailKey);
+            cache()->delete('reset-code-'.$emailKey);
             session()->set('reset_verified_at', time());
 
             return redirect()->to('forgot-password/reset')->with('message', 'Code validé. Choisissez votre nouveau mot de passe.');
@@ -171,7 +173,7 @@ class PasswordResetController extends BaseController
             "L'utilisateur ID {$user->id} a réinitialisé son mot de passe via un code de secours e-mail."
         );
 
-        cache()->delete('reset-code-' . hash('sha256', strtolower($email)));
+        cache()->delete('reset-code-'.hash('sha256', strtolower($email)));
         session()->remove(['reset_email', 'reset_verified_at']);
 
         return redirect()->to('z')->with('message', 'Votre mot de passe a été modifié avec succès. Vous pouvez maintenant vous connecter.');

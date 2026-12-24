@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
-use RuntimeException;
+use CodeIgniter\Database\BaseConnection;
+use Config\Database;
 
 final class AtomicRateLimiter
 {
     public function isExceeded(string $key, int $limit, int $windowSeconds, ?int $now = null): bool
     {
-        if ($limit < 1 || $windowSeconds < 1 || $key === '') {
-            throw new RuntimeException('Paramètres de limitation invalides.');
+        if ($limit < 1 || $windowSeconds < 1 || '' === $key) {
+            throw new \RuntimeException('Paramètres de limitation invalides.');
         }
 
         $db = db_connect();
@@ -22,7 +23,7 @@ final class AtomicRateLimiter
 
         $table = $db->prefixTable('security_rate_limits');
 
-        if ($db->DBDriver === 'MySQLi') {
+        if ('MySQLi' === $db->DBDriver) {
             $db->query(
                 "INSERT INTO {$table} (bucket_key, window_started_at, attempts)
                  VALUES (?, ?, 1)
@@ -31,7 +32,7 @@ final class AtomicRateLimiter
                     window_started_at = VALUES(window_started_at)",
                 [$key, $windowStart]
             );
-        } elseif ($db->DBDriver === 'SQLite3') {
+        } elseif ('SQLite3' === $db->DBDriver) {
             $db->query(
                 "INSERT INTO {$table} (bucket_key, window_started_at, attempts)
                  VALUES (?, ?, 1)
@@ -45,23 +46,25 @@ final class AtomicRateLimiter
                 [$key, $windowStart]
             );
         } else {
-            throw new RuntimeException('Pilote SQL non pris en charge pour le rate limiting atomique.');
+            throw new \RuntimeException('Pilote SQL non pris en charge pour le rate limiting atomique.');
         }
 
         $row = $db->table('security_rate_limits')
             ->select('attempts')
             ->where('bucket_key', $key)
             ->get()
-            ->getRowArray();
+            ->getRowArray()
+        ;
 
         if (!is_array($row) || !isset($row['attempts'])) {
-            throw new RuntimeException('Impossible de lire le compteur de limitation.');
+            throw new \RuntimeException('Impossible de lire le compteur de limitation.');
         }
 
         // Nettoyage borné des fenêtres expirées pour éviter une croissance infinie.
         $db->table('security_rate_limits')
             ->where('window_started_at <', $now - 86400)
-            ->delete();
+            ->delete()
+        ;
 
         return (int) $row['attempts'] > $limit;
     }
@@ -71,7 +74,7 @@ final class AtomicRateLimiter
      * has not run CLI migrations yet. CREATE TABLE IF NOT EXISTS makes this
      * safe when two first requests arrive concurrently.
      */
-    private function ensureTableExists(\CodeIgniter\Database\BaseConnection $db): void
+    private function ensureTableExists(BaseConnection $db): void
     {
         $table = $db->prefixTable('security_rate_limits');
 
@@ -79,7 +82,7 @@ final class AtomicRateLimiter
             return;
         }
 
-        $forge = \Config\Database::forge($db);
+        $forge = Database::forge($db);
         $forge->addField([
             'bucket_key' => [
                 'type' => 'VARCHAR',
@@ -105,7 +108,7 @@ final class AtomicRateLimiter
         $forge->createTable('security_rate_limits', true);
 
         if (!$db->tableExists($table, false)) {
-            throw new RuntimeException('Impossible de créer la table security_rate_limits. Vérifiez les droits SQL du compte de production.');
+            throw new \RuntimeException('Impossible de créer la table security_rate_limits. Vérifiez les droits SQL du compte de production.');
         }
     }
 }

@@ -42,18 +42,18 @@
                     <td><?php echo esc($item->description); ?></td>
                     <td>
                         <div class="action-links">
-                            <a href="<?php echo base_url('m/' . $item->id); ?>" class="btn-action btn-edit">Examiner</a>
-                            <form action="<?php echo base_url('a/i/' . $item->id); ?>" method="post"
+                            <a href="<?php echo base_url('m/'.$item->id); ?>" class="btn-action btn-edit">Examiner</a>
+                            <form action="<?php echo base_url('a/i/'.$item->id); ?>" method="post"
                                 class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-142ztax"
                                    >Valider</button>
                             </form>
-                            <form action="<?php echo base_url('a/i/' . $item->id . '/x'); ?>" method="post"
+                            <form action="<?php echo base_url('a/i/'.$item->id.'/x'); ?>" method="post"
                                 class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action btn-ban php-css-1aggb6m"
-                                   
+
                                     onclick="return confirm('Refuser cette carte ? Elle redeviendra privée.')">Refuser</button>
                             </form>
                         </div>
@@ -153,18 +153,18 @@
 
                     <td>
                         <div class="action-links">
-                            <form action="<?php echo base_url('a/v/' . $revision['id']); ?>" method="post"
+                            <form action="<?php echo base_url('a/v/'.$revision['id']); ?>" method="post"
                                 class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action php-css-142ztax"
-                                   
+
                                     onclick="return confirm('Approuver cette modification ? Elle écrasera la version publique actuelle.')">Approuver</button>
                             </form>
-                            <form action="<?php echo base_url('a/v/' . $revision['id'] . '/x'); ?>" method="post"
+                            <form action="<?php echo base_url('a/v/'.$revision['id'].'/x'); ?>" method="post"
                                 class="php-css-cucers">
                                 <?php echo csrf_field(); ?>
                                 <button type="submit" class="btn-action btn-ban php-css-1aggb6m"
-                                   
+
                                     onclick="return confirm('Refuser cette modification ? Elle sera rejetée sans impacter la carte publique.')">Refuser</button>
                             </form>
                         </div>

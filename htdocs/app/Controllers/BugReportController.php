@@ -63,7 +63,7 @@ class BugReportController extends BaseController
             ? (string) $payload['type']
             : 'javascript';
         $message = mb_substr(trim((string) ($payload['message'] ?? 'Erreur navigateur non détaillée')), 0, 500);
-        if ($message === '') {
+        if ('' === $message) {
             $message = 'Erreur JavaScript non détaillée';
         }
 

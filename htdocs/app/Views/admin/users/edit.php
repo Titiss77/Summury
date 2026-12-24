@@ -1,4 +1,7 @@
-<?php echo $this->extend('layout'); ?>
+<?php
+use App\Libraries\AvatarCatalog;
+
+echo $this->extend('layout'); ?>
 
 <?php echo $this->section('content'); ?>
 <div class="actions-container">
@@ -7,7 +10,7 @@
 
 <div class="container mt-5 fade-in">
     <h2 class="header-title php-css-rrk8ug">
-        <?php echo \App\Libraries\AvatarCatalog::render($user, 'admin-user-avatar-lg', 40); ?>
+        <?php echo AvatarCatalog::render($user, 'admin-user-avatar-lg', 40); ?>
         <span>Profil &amp; Modification : <?php echo esc($user->username); ?></span>
     </h2>
 

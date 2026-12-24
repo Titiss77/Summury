@@ -10,16 +10,6 @@ use Config\Services;
 
 class SeedAvatars extends BaseCommand
 {
-    protected $group       = 'Avatars';
-    protected $name        = 'avatars:seed';
-    protected $description = 'Importe automatiquement des avatars de personnages depuis AniList (animés) et TVMaze (séries / cartoons).';
-    protected $usage       = 'avatars:seed [--anime "Nom"] [--serie "Nom"] [--limit 8]';
-    protected $options     = [
-        '--anime' => 'Importer uniquement un animé précis via AniList.',
-        '--serie' => 'Importer uniquement une série ou un cartoon précis via TVMaze (vrais personnages).',
-        '--limit' => 'Nombre max de personnages par œuvre (défaut : 8).',
-    ];
-
     /**
      * Liste par défaut si aucune option --anime ou --serie n'est passée.
      */
@@ -43,12 +33,21 @@ class SeedAvatars extends BaseCommand
         'The Witcher',
         'Peaky Blinders',
     ];
+    protected $group = 'Avatars';
+    protected $name = 'avatars:seed';
+    protected $description = 'Importe automatiquement des avatars de personnages depuis AniList (animés) et TVMaze (séries / cartoons).';
+    protected $usage = 'avatars:seed [--anime "Nom"] [--serie "Nom"] [--limit 8]';
+    protected $options = [
+        '--anime' => 'Importer uniquement un animé précis via AniList.',
+        '--serie' => 'Importer uniquement une série ou un cartoon précis via TVMaze (vrais personnages).',
+        '--limit' => 'Nombre max de personnages par œuvre (défaut : 8).',
+    ];
 
     public function run(array $params): void
     {
         $singleAnime = CLI::getOption('anime');
         $singleSerie = CLI::getOption('serie');
-        $limit       = max(1, min(20, (int) (CLI::getOption('limit') ?? 8)));
+        $limit = max(1, min(20, (int) (CLI::getOption('limit') ?? 8)));
 
         $animes = [];
         $series = [];
@@ -63,13 +62,13 @@ class SeedAvatars extends BaseCommand
         }
 
         $client = Services::curlrequest([
-            'timeout'         => 10,
+            'timeout' => 10,
             'connect_timeout' => 5,
-            'http_errors'     => false,
-            'user_agent'      => 'TitissSpace/1.0 AvatarSeeder',
+            'http_errors' => false,
+            'user_agent' => 'TitissSpace/1.0 AvatarSeeder',
         ]);
 
-        $db           = db_connect();
+        $db = db_connect();
         $existingUrls = array_flip(
             array_column(
                 $db->table('avatar')->select('url')->get()->getResultArray(),
@@ -119,12 +118,12 @@ class SeedAvatars extends BaseCommand
             $response = $client->post('https://graphql.anilist.co', [
                 'headers' => [
                     'Content-Type' => 'application/json',
-                    'Accept'       => 'application/json',
+                    'Accept' => 'application/json',
                 ],
                 'json' => [
-                    'query'     => $graphql,
+                    'query' => $graphql,
                     'variables' => [
-                        'search'  => $query,
+                        'search' => $query,
                         'perPage' => $limit,
                     ],
                 ],
@@ -132,18 +131,19 @@ class SeedAvatars extends BaseCommand
 
             if (200 !== $response->getStatusCode()) {
                 CLI::error("  Erreur AniList HTTP {$response->getStatusCode()}");
+
                 return 0;
             }
 
-            $body  = json_decode((string) $response->getBody(), true);
+            $body = json_decode((string) $response->getBody(), true);
             $media = $body['data']['Media'] ?? null;
             if (!is_array($media)) {
                 return 0;
             }
 
             $categorie = trim((string) ($media['title']['english'] ?? $media['title']['romaji'] ?? $query));
-            $nodes     = $media['characters']['nodes'] ?? [];
-            $inserted  = 0;
+            $nodes = $media['characters']['nodes'] ?? [];
+            $inserted = 0;
 
             foreach ($nodes as $node) {
                 $url = trim((string) ($node['image']['large'] ?? ''));
@@ -152,8 +152,8 @@ class SeedAvatars extends BaseCommand
                 }
 
                 $db->table('avatar')->insert([
-                    'url'       => $url,
-                    'local'     => 0,
+                    'url' => $url,
+                    'local' => 0,
                     'categorie' => mb_substr($categorie, 0, 100),
                 ]);
 
@@ -163,7 +163,8 @@ class SeedAvatars extends BaseCommand
 
             return $inserted;
         } catch (\Throwable $e) {
-            CLI::error('  Exception AniList : ' . $e->getMessage());
+            CLI::error('  Exception AniList : '.$e->getMessage());
+
             return 0;
         }
     }
@@ -171,19 +172,23 @@ class SeedAvatars extends BaseCommand
     /**
      * Utilise TVMaze pour récupérer UNIQUEMENT les portraits des personnages (character.image)
      * et jamais les photos des acteurs/doubleurs (person.image).
+     *
+     * @param mixed $client
+     * @param mixed $db
      */
     private function importFromTvMaze($client, $db, string $query, int $limit, array &$existingUrls): int
     {
         try {
             $response = $client->get('https://api.tvmaze.com/singlesearch/shows', [
                 'query' => [
-                    'q'     => $query,
+                    'q' => $query,
                     'embed' => 'cast',
                 ],
             ]);
 
             if (200 !== $response->getStatusCode()) {
                 CLI::error("  Série introuvable sur TVMaze (HTTP {$response->getStatusCode()})");
+
                 return 0;
             }
 
@@ -193,8 +198,8 @@ class SeedAvatars extends BaseCommand
             }
 
             $categorie = trim((string) ($body['name'] ?? $query));
-            $cast      = $body['_embedded']['cast'] ?? [];
-            $inserted  = 0;
+            $cast = $body['_embedded']['cast'] ?? [];
+            $inserted = 0;
 
             foreach ($cast as $entry) {
                 if ($inserted >= $limit) {
@@ -213,8 +218,8 @@ class SeedAvatars extends BaseCommand
                 }
 
                 $db->table('avatar')->insert([
-                    'url'       => $url,
-                    'local'     => 0,
+                    'url' => $url,
+                    'local' => 0,
                     'categorie' => mb_substr($categorie, 0, 100),
                 ]);
 
@@ -224,7 +229,8 @@ class SeedAvatars extends BaseCommand
 
             return $inserted;
         } catch (\Throwable $e) {
-            CLI::error('  Exception TVMaze : ' . $e->getMessage());
+            CLI::error('  Exception TVMaze : '.$e->getMessage());
+
             return 0;
         }
     }

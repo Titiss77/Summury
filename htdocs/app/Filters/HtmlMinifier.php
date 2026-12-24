@@ -30,7 +30,7 @@ class HtmlMinifier implements FilterInterface
             $html = preg_replace_callback(
                 '#<(script|style|textarea|pre)\b[^>]*>.*?</\1>#is',
                 static function (array $matches) use (&$preserved): string {
-                    $key = '___MINIFY_PRESERVE_' . count($preserved) . '___';
+                    $key = '___MINIFY_PRESERVE_'.count($preserved).'___';
                     $preserved[$key] = $matches[0];
 
                     return $key;
@@ -54,7 +54,7 @@ class HtmlMinifier implements FilterInterface
 
             $minifiedHtml = preg_replace($search, $replace, $html) ?? $html;
 
-            if ($preserved !== []) {
+            if ([] !== $preserved) {
                 $minifiedHtml = strtr($minifiedHtml, $preserved);
             }
 

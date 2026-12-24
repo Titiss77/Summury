@@ -1,10 +1,12 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Controllers;
 
 use App\Entities\Item;
-use App\Libraries\ExternalUrlGuard;
 use App\Libraries\AtomicRateLimiter;
+use App\Libraries\ExternalUrlGuard;
 use App\Models\AuditLogModel;
 use App\Models\CronLogModel;
 use App\Models\ItemModel;
@@ -59,7 +61,8 @@ class ItemController extends BaseController
                 ->groupBy('id_division, sous_categorie')
                 ->orderBy('sous_categorie', 'ASC')
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
 
             foreach ($rows as $row) {
                 $divId = (int) $row['id_division'];
@@ -154,7 +157,7 @@ class ItemController extends BaseController
             }
 
             $id = $this->request->getPost('id');
-            $suggestionSelected = $this->request->getPost('api_suggestion_selected') === '1';
+            $suggestionSelected = '1' === $this->request->getPost('api_suggestion_selected');
             unset($data['api_suggestion_selected']);
             $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
             $isSuperAdmin = auth()->user()->inGroup('superadmin');
@@ -162,12 +165,12 @@ class ItemController extends BaseController
 
             $wantsPublic = $this->request->getPost('is_public');
             $data['is_public'] = $wantsPublic ? ($isSuperAdmin ? 1 : 2) : 0;
-            if ((int) ($data['id_division'] ?? 0) === ItemModel::PERSONAL_DIVISION_ID) {
+            if (ItemModel::PERSONAL_DIVISION_ID === (int) ($data['id_division'] ?? 0)) {
                 $data['is_public'] = 0;
             }
 
             $releaseDate = $this->request->getPost('date_sortie');
-            $data['date_sortie'] = empty($releaseDate) ? null : str_replace('T', ' ', (string) $releaseDate) . ':00';
+            $data['date_sortie'] = empty($releaseDate) ? null : str_replace('T', ' ', (string) $releaseDate).':00';
 
             $data['saison'] = ('' === $this->request->getPost('saison')) ? null : $this->request->getPost('saison');
             $data['total_saisons'] = ('' === $this->request->getPost('total_saisons')) ? null : $this->request->getPost('total_saisons');
@@ -183,10 +186,10 @@ class ItemController extends BaseController
                 $data['sous_categorie'] = empty($sousCatSelect) ? null : trim((string) $sousCatSelect);
             }
 
-            if ($data['is_public'] == 1) {
+            if (1 == $data['is_public']) {
                 $data['status'] = 'Public';
-            } elseif ($data['is_public'] == 0) {
-                if (empty($data['status']) || $data['status'] === 'Public') {
+            } elseif (0 == $data['is_public']) {
+                if (empty($data['status']) || 'Public' === $data['status']) {
                     $data['status'] = 'Aucun';
                 }
             }
@@ -216,6 +219,7 @@ class ItemController extends BaseController
 
                 if (!$canEdit) {
                     $audit->logAction('Violation Accès', "Tentative non autorisée de modification sur la carte ID {$id}.");
+
                     return redirect()->back()->with('error', "Vous n'avez pas les droits pour modifier cette carte.");
                 }
 
@@ -256,12 +260,13 @@ class ItemController extends BaseController
                             'id' => $id,
                             'errors' => json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE),
                         ]);
+
                         return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer votre proposition. Aucune modification n’a été confirmée.');
                     }
                     $actionLog = $existingRevision ? 'Mise à jour Draft' : 'Soumission Draft';
                     $audit->logAction($actionLog, "L'utilisateur a proposé une modification pour la carte publique ID {$id} ('{$existing->titre}').");
 
-                    return redirect()->to($this->appendReturnContext($backUrl, (int) $existing->id_division, null, 'card-' . $id))->with('message', 'Votre modification a été soumise au SuperAdmin pour validation.');
+                    return redirect()->to($this->appendReturnContext($backUrl, (int) $existing->id_division, null, 'card-'.$id))->with('message', 'Votre modification a été soumise au SuperAdmin pour validation.');
                 }
 
                 $item = new Item($data);
@@ -271,12 +276,13 @@ class ItemController extends BaseController
                     foreach (['titre', 'saison', 'episode', 'total_episodes', 'total_saisons'] as $field) {
                         if ((string) ($data[$field] ?? '') !== (string) ($existing->{$field} ?? '')) {
                             $progressChanged = true;
+
                             break;
                         }
                     }
                 }
 
-                if (($suggestionSelected || $existing) && $progressChanged && $data['saison'] !== null && $data['episode'] !== null) {
+                if (($suggestionSelected || $existing) && $progressChanged && null !== $data['saison'] && null !== $data['episode']) {
                     // En édition, préserver les compteurs si TMDB/Jikan est indisponible.
                     if ($existing) {
                         $item->episode_global = $existing->episode_global;
@@ -295,6 +301,7 @@ class ItemController extends BaseController
                         'id' => $id,
                         'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                     ]);
+
                     return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer les modifications de cette carte.');
                 }
 
@@ -318,7 +325,7 @@ class ItemController extends BaseController
 
                 $item = new Item($data);
                 // Ne récupère les totaux globaux que si l'utilisateur a choisi une suggestion.
-                if ($suggestionSelected && $data['saison'] !== null && $data['episode'] !== null) {
+                if ($suggestionSelected && null !== $data['saison'] && null !== $data['episode']) {
                     $globalData = $this->syncGlobalEpisodesWithTMDB($item, true);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
@@ -331,11 +338,13 @@ class ItemController extends BaseController
                     log_message('error', '[Item] Échec création carte: {errors}', [
                         'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                     ]);
+
                     return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer cette carte. Vérifie les informations saisies.');
                 }
                 $newId = (int) $this->model->getInsertID();
                 if ($newId <= 0) {
                     log_message('error', '[Item] Création carte sans identifiant retourné.');
+
                     return redirect()->back()->withInput()->with('error', 'La carte n’a pas pu être créée.');
                 }
 
@@ -353,51 +362,8 @@ class ItemController extends BaseController
                 $backUrl,
                 (int) $data['id_division'],
                 !empty($data['sous_categorie']) ? (string) $data['sous_categorie'] : null,
-                'card-' . $targetId,
+                'card-'.$targetId,
             ))->with('success', 'Carte enregistrée.');
-        }
-    }
-
-    /**
-     * Protège le nouveau domaine après la correction administrative d'un lien mort.
-     * L'alerte de l'ancien domaine n'est supprimée que si aucune autre carte active
-     * ne référence encore ce domaine avec un statut signalé ou mort.
-     */
-    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
-    {
-        $oldHost = $this->reportedLinkHost($oldUrl);
-        $newHost = $this->reportedLinkHost($newUrl);
-
-        if ($newHost !== null) {
-            (new WhitelistModel())->upsertDomain($newHost);
-        }
-
-        if ($oldHost === null) {
-            return;
-        }
-
-        $remainingItems = db_connect()->table('item')
-            ->select('lien')
-            ->where('deleted_at', null)
-            ->whereIn('link_status', ['reported', 'dead'])
-            ->get()->getResultArray();
-
-        foreach ($remainingItems as $remainingItem) {
-            if ($this->reportedLinkHost((string) ($remainingItem['lien'] ?? '')) === $oldHost) {
-                return;
-            }
-        }
-
-        $cronLogs = new CronLogModel();
-        $logs = $cronLogs->whereIn('task_name', [
-            CronLogModel::TASK_PENDING_USER_REPORT,
-            CronLogModel::TASK_CONFIRMED_DEAD,
-        ])->findAll();
-
-        foreach ($logs as $log) {
-            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
-                $cronLogs->delete((int) $log['id']);
-            }
         }
     }
 
@@ -428,6 +394,7 @@ class ItemController extends BaseController
                             'csrf_token' => csrf_hash(),
                         ]);
                     }
+
                     return redirect()->back()->with('error', 'Impossible de supprimer cette carte.');
                 }
                 (new AuditLogModel())->logAction('Suppression Carte', "Suppression de la carte ID {$id} ('{$titre}').");
@@ -442,7 +409,7 @@ class ItemController extends BaseController
 
                 $backUrl = $this->getSafeReturnUrl($this->request->getUserAgent()->getReferrer());
 
-                return redirect()->to($this->appendReturnContext($backUrl, (int) $id_div, null, 'div-' . $id_div));
+                return redirect()->to($this->appendReturnContext($backUrl, (int) $id_div, null, 'div-'.$id_div));
             }
         }
         if ($this->request->isAJAX()) {
@@ -452,6 +419,7 @@ class ItemController extends BaseController
                 'csrf_token' => csrf_hash(),
             ]);
         }
+
         return redirect()->back();
     }
 
@@ -473,7 +441,7 @@ class ItemController extends BaseController
             default => null,
         };
 
-        if ($nextStatus === null) {
+        if (null === $nextStatus) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'error' => 'Ce statut ne peut pas être modifié depuis la carte.',
@@ -486,6 +454,7 @@ class ItemController extends BaseController
                 'id' => $id,
                 'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
             ]);
+
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'error' => 'Impossible d’enregistrer le changement de statut.',
@@ -514,7 +483,8 @@ class ItemController extends BaseController
             ->setJSON([
                 'success' => true,
                 'csrf_token' => csrf_hash(),
-            ]);
+            ])
+        ;
     }
 
     /**
@@ -538,6 +508,7 @@ class ItemController extends BaseController
                     'csrf_token' => csrf_hash(),
                 ]);
             }
+
             return redirect()->back()->with('error', 'Vous ne pouvez pas modifier cette carte.');
         }
 
@@ -568,18 +539,18 @@ class ItemController extends BaseController
             $logMessage = "Mise à jour de la carte ID {$id} ('{$item->titre}') : Épisode passé à {$newEpisode}";
         }
 
-        if ($item->status === 'À voir' && !isset($updateData['status'])) {
+        if ('À voir' === $item->status && !isset($updateData['status'])) {
             $updateData['status'] = 'En cours';
         }
 
-        $wasComplete = $item->status === 'Terminé';
+        $wasComplete = 'Terminé' === $item->status;
         $justCompleted = ($updateData['status'] ?? null) === 'Terminé';
         $db = db_connect();
         $db->transBegin();
 
         try {
             if (!$this->model->update($id, $updateData)) {
-                throw new \RuntimeException('Échec de mise à jour de la progression : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
+                throw new \RuntimeException('Échec de mise à jour de la progression : '.json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
             }
 
             if (array_key_exists('saison', $updateData)) {
@@ -605,7 +576,7 @@ class ItemController extends BaseController
                 }
 
                 if (!$this->model->update($id, $syncData)) {
-                    throw new \RuntimeException('Échec de synchronisation de la progression globale : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
+                    throw new \RuntimeException('Échec de synchronisation de la progression globale : '.json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
                 }
             } else {
                 $newEpisodeGlobal = (int) ($item->episode_global ?? $item->episode ?? 0) + (($wasComplete || $justCompleted) ? 0 : 1);
@@ -618,11 +589,11 @@ class ItemController extends BaseController
                     'episode_global' => $newEpisodeGlobal,
                     'total_episodes_global' => $totalGlobal,
                 ])) {
-                    throw new \RuntimeException('Échec de mise à jour de la progression globale : ' . json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
+                    throw new \RuntimeException('Échec de mise à jour de la progression globale : '.json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE));
                 }
             }
 
-            if ($db->transStatus() === false) {
+            if (false === $db->transStatus()) {
                 throw new \RuntimeException('La transaction de progression a échoué.');
             }
 
@@ -705,7 +676,7 @@ class ItemController extends BaseController
         $item = $this->model->find($id);
         $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
 
-        if ($item && (int) $item->id_user !== 1 && ((int) $item->id_user === (int) auth()->id() || $isAdmin)) {
+        if ($item && 1 !== (int) $item->id_user && ((int) $item->id_user === (int) auth()->id() || $isAdmin)) {
             if (!$this->model->update($id, [
                 'id_user' => 1,
                 'transfer_original_owner_id' => (int) $item->id_user,
@@ -714,12 +685,14 @@ class ItemController extends BaseController
                     'id' => $id,
                     'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de transférer cette carte à l’administration.');
             }
             (new AuditLogModel())->logAction('Transfert Carte', "La carte ID {$id} ('{$item->titre}') a été transférée à l'admin.");
 
             return redirect()->back()->with('message', "La carte a été transférée à l'admin avec succès.");
         }
+
         return redirect()->back()->with('error', "Vous n'avez pas les droits pour effectuer cette action.");
     }
 
@@ -736,12 +709,13 @@ class ItemController extends BaseController
         if (
             $isAdmin
             && $item
-            && (int) $item->id_user !== 1
-            && (int) $item->is_public === 1
+            && 1 !== (int) $item->id_user
+            && 1 === (int) $item->is_public
             && (int) $item->id_division <= 11
         ) {
             if (!$this->model->update($id, ['transfer_ignored' => 1])) {
                 log_message('error', '[Item] Échec exclusion transfert carte {id}.', ['id' => $id]);
+
                 return redirect()->back()->with('error', 'Impossible de modifier cette carte.');
             }
             (new AuditLogModel())->logAction('Carte laissée', "La carte ID {$id} ('{$item->titre}') a été retirée des propositions de transfert.");
@@ -765,13 +739,14 @@ class ItemController extends BaseController
         if (
             $isAdmin
             && $item
-            && (int) $item->id_user !== 1
-            && (int) $item->is_public === 1
+            && 1 !== (int) $item->id_user
+            && 1 === (int) $item->is_public
             && (int) $item->id_division <= 11
-            && (int) $item->transfer_ignored === 1
+            && 1 === (int) $item->transfer_ignored
         ) {
             if (!$this->model->update($id, ['transfer_ignored' => 0])) {
                 log_message('error', '[Item] Échec réintégration transfert carte {id}.', ['id' => $id]);
+
                 return redirect()->back()->with('error', 'Impossible de modifier cette carte.');
             }
             (new AuditLogModel())->logAction('Carte reproposée', "La carte ID {$id} ('{$item->titre}') a été réintégrée aux propositions de transfert.");
@@ -792,7 +767,7 @@ class ItemController extends BaseController
         $item = $this->model->find($id);
         $isAdmin = auth()->user()->inGroup('admin', 'superadmin');
 
-        if (!$isAdmin || !$item || (int) $item->id_user !== 1) {
+        if (!$isAdmin || !$item || 1 !== (int) $item->id_user) {
             return redirect()->back()->with('error', "Cette carte ne peut pas être rendue à son propriétaire d'origine.");
         }
 
@@ -800,7 +775,8 @@ class ItemController extends BaseController
         $originalOwnerExists = $originalOwnerId > 0 && db_connect()
             ->table('users')
             ->where('id', $originalOwnerId)
-            ->countAllResults() > 0;
+            ->countAllResults() > 0
+        ;
 
         if ($originalOwnerExists) {
             if (!$this->model->update($id, [
@@ -811,6 +787,7 @@ class ItemController extends BaseController
                     'id' => $id,
                     'owner' => $originalOwnerId,
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de rendre cette carte à son propriétaire.');
             }
             (new AuditLogModel())->logAction('Retour Carte', "La carte ID {$id} ('{$item->titre}') a été rendue à son propriétaire d'origine (ID {$originalOwnerId}).");
@@ -841,14 +818,15 @@ class ItemController extends BaseController
                     static fn (int $id): bool => $id > 0
                 )));
 
-                if ($orderedIds === []) {
+                if ([] === $orderedIds) {
                     return $this->response->setJSON(['success' => true, 'message' => 'Aucun changement.', 'csrf_token' => csrf_hash()]);
                 }
 
                 $builder = $this->model->builder()
                     ->select('id')
                     ->whereIn('id', $orderedIds)
-                    ->where('deleted_at', null);
+                    ->where('deleted_at', null)
+                ;
 
                 if (!$isSuperAdmin) {
                     $builder->where('id_user', $userId);
@@ -868,8 +846,9 @@ class ItemController extends BaseController
 
                 $count = count($batchData);
                 if ($count > 0) {
-                    if ($this->model->builder()->updateBatch($batchData, 'id') === false) {
+                    if (false === $this->model->builder()->updateBatch($batchData, 'id')) {
                         log_message('error', '[Item] Échec du réordonnancement des cartes.');
+
                         return $this->response->setStatusCode(500)->setJSON([
                             'success' => false,
                             'error' => 'Impossible d’enregistrer le nouvel ordre.',
@@ -882,77 +861,8 @@ class ItemController extends BaseController
                 return $this->response->setJSON(['success' => true, 'message' => 'Ordre mis à jour.', 'csrf_token' => csrf_hash()]);
             }
         }
+
         return $this->response->setJSON(['success' => false, 'error' => 'Requête invalide.']);
-    }
-
-    /** Refuse les URL de retour fournies par le client si elles sortent de l'origine du site. */
-    private function getSafeReturnUrl(mixed $candidate): string
-    {
-        $fallback = site_url('/');
-        if (!is_string($candidate)) {
-            return $fallback;
-        }
-
-        $candidate = trim($candidate);
-        if ('' === $candidate || preg_match('/[\x00-\x20\x7f\\\\]/', $candidate)) {
-            return $fallback;
-        }
-
-        $parts = parse_url($candidate);
-        $base = parse_url((string) config('App')->baseURL);
-        if (!is_array($parts) || !is_array($base) || empty($parts['scheme']) || empty($parts['host'])) {
-            return $fallback;
-        }
-
-        $scheme = strtolower((string) $parts['scheme']);
-        $baseScheme = strtolower((string) ($base['scheme'] ?? ''));
-        $port = (int) ($parts['port'] ?? ('https' === $scheme ? 443 : 80));
-        $basePort = (int) ($base['port'] ?? ('https' === $baseScheme ? 443 : 80));
-        $basePath = rtrim((string) ($base['path'] ?? '/'), '/') ?: '/';
-        $candidatePath = (string) ($parts['path'] ?? '/');
-        for ($decodePass = 0; $decodePass < 5; ++$decodePass) {
-            $decodedPath = rawurldecode($candidatePath);
-            if ($decodedPath === $candidatePath) {
-                break;
-            }
-            $candidatePath = $decodedPath;
-        }
-        $appPathPrefix = '/' === $basePath ? '/' : $basePath . '/';
-
-        if (!in_array($scheme, ['http', 'https'], true)
-            || $scheme !== $baseScheme
-            || strtolower((string) $parts['host']) !== strtolower((string) ($base['host'] ?? ''))
-            || $port !== $basePort
-            || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\\\\\x00-\x1f\x7f]~', $candidatePath)
-            || ($candidatePath !== $basePath && !str_starts_with($candidatePath, $appPathPrefix))
-            || isset($parts['user'])
-            || isset($parts['pass'])) {
-            return $fallback;
-        }
-
-        return $candidate;
-    }
-
-    /** Ajoute le panneau et l'ancre avant tout fragment présent dans l'URL. */
-    private function appendReturnContext(string $url, int $divisionId, ?string $subCategory, string $anchor): string
-    {
-        $parts = parse_url($url);
-        $query = [];
-        parse_str((string) ($parts['query'] ?? ''), $query);
-        unset($query['open'], $query['subopen']);
-        $query['open'] = $divisionId;
-        if (null !== $subCategory && '' !== $subCategory) {
-            $query['subopen'] = $subCategory;
-        }
-
-        $baseUrl = $parts['scheme'] . '://' . $parts['host'];
-        if (isset($parts['port'])) {
-            $baseUrl .= ':' . $parts['port'];
-        }
-        $baseUrl .= $parts['path'] ?? '/';
-        $queryString = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-
-        return $baseUrl . ('' !== $queryString ? '?' . $queryString : '') . '#' . $anchor;
     }
 
     /**
@@ -960,12 +870,13 @@ class ItemController extends BaseController
      */
     public function checkDispo()
     {
-        $rateLimitKey = 'item-check-dispo-ip-' . hash('sha256', (string) $this->request->getIPAddress());
+        $rateLimitKey = 'item-check-dispo-ip-'.hash('sha256', (string) $this->request->getIPAddress());
         if ((new AtomicRateLimiter())->isExceeded($rateLimitKey, 120, 60)) {
             return $this->response
                 ->setStatusCode(429)
                 ->setHeader('Retry-After', '60')
-                ->setJSON(['success' => false, 'error' => 'Trop de vérifications. Réessaie dans une minute.']);
+                ->setJSON(['success' => false, 'error' => 'Trop de vérifications. Réessaie dans une minute.'])
+            ;
         }
 
         $urlCible = $this->request->getGet('urlCible');
@@ -980,9 +891,10 @@ class ItemController extends BaseController
 
         $currentConfig = null;
         foreach ($sites as $config) {
-            $configuredHost = strtolower((string) parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://' . $config['domain'], PHP_URL_HOST));
-            if ($host === $configuredHost || str_ends_with($host, '.' . $configuredHost)) {
+            $configuredHost = strtolower((string) parse_url(str_contains($config['domain'], '://') ? $config['domain'] : 'https://'.$config['domain'], PHP_URL_HOST));
+            if ($host === $configuredHost || str_ends_with($host, '.'.$configuredHost)) {
                 $currentConfig = $config;
+
                 break;
             }
         }
@@ -1013,7 +925,7 @@ class ItemController extends BaseController
         $episodeExtrait = $matches[1] ?? null;
 
         try {
-            if ($response['status'] === 404) {
+            if (404 === $response['status']) {
                 return $this->response->setJSON(['success' => true, 'disponible' => false, 'details' => ['erreur' => 'Page 404']]);
             }
 
@@ -1022,8 +934,9 @@ class ItemController extends BaseController
             $lecteurPresent = false;
 
             foreach ($currentConfig['ind_page'] as $indicator) {
-                if (stripos($html, $indicator) !== false) {
+                if (false !== stripos($html, $indicator)) {
                     $estSurFicheAnime = true;
+
                     break;
                 }
             }
@@ -1031,8 +944,9 @@ class ItemController extends BaseController
             if (!$estSurFicheAnime) {
                 foreach ($currentConfig['ind_lect'] as $indicator) {
                     $indicatorFinal = $episodeExtrait ? str_replace('{ep}', (string) $episodeExtrait, $indicator) : $indicator;
-                    if (stripos($html, $indicatorFinal) !== false) {
+                    if (false !== stripos($html, $indicatorFinal)) {
                         $lecteurPresent = true;
+
                         break;
                     }
                 }
@@ -1047,6 +961,7 @@ class ItemController extends BaseController
             ]);
         } catch (\Throwable $e) {
             log_message('warning', '[Item] Vérification de disponibilité échouée : {message}', ['message' => $e->getMessage()]);
+
             return $this->response->setStatusCode(502)->setJSON(['success' => false, 'error' => 'Service externe indisponible.']);
         }
     }
@@ -1075,6 +990,7 @@ class ItemController extends BaseController
                         'csrf_token' => csrf_hash(),
                     ]);
                 }
+
                 return redirect()->back()->with('error', 'Impossible de restaurer cette carte.');
             }
             (new AuditLogModel())->logAction('Restauration', "La carte ID {$id} ('{$item->titre}') a été restaurée de la corbeille.");
@@ -1096,6 +1012,7 @@ class ItemController extends BaseController
                 'csrf_token' => csrf_hash(),
             ]);
         }
+
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de restaurer cette carte.");
     }
 
@@ -1108,6 +1025,7 @@ class ItemController extends BaseController
             $titre = $item->titre;
             $db = db_connect();
             $db->transBegin();
+
             try {
                 if (!(new CronLogModel())->where('item_id', $id)->delete()) {
                     throw new \RuntimeException('Échec de la suppression des signalements associés.');
@@ -1122,7 +1040,7 @@ class ItemController extends BaseController
                 if (!$this->model->delete($id, true)) {
                     throw new \RuntimeException('Échec de la suppression définitive de la carte.');
                 }
-                if ($db->transStatus() === false) {
+                if (false === $db->transStatus()) {
                     throw new \RuntimeException('La transaction de suppression définitive a échoué.');
                 }
                 $db->transCommit();
@@ -1132,6 +1050,7 @@ class ItemController extends BaseController
                     'id' => $id,
                     'message' => $e->getMessage(),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de supprimer définitivement cette carte.');
             }
 
@@ -1139,6 +1058,7 @@ class ItemController extends BaseController
 
             return redirect()->back()->with('message', "La carte '{$titre}' a été définitivement supprimée de la base de données.");
         }
+
         return redirect()->back()->with('error', "Vous n'avez pas l'autorisation de supprimer définitivement cette carte.");
     }
 
@@ -1151,8 +1071,9 @@ class ItemController extends BaseController
         if (!$isSuperAdmin) {
             $builder->where('id_user', $userId);
         }
-        if ($builder->update(['deleted_at' => null]) === false) {
+        if (false === $builder->update(['deleted_at' => null])) {
             log_message('error', '[Item] Échec de la restauration globale de la corbeille.');
+
             return redirect()->back()->with('error', 'Impossible de restaurer les cartes de la corbeille.');
         }
 
@@ -1176,6 +1097,7 @@ class ItemController extends BaseController
             $itemIds = array_map(static fn (Item $item): int => (int) $item->id, $itemsToDelete);
             $db = db_connect();
             $db->transBegin();
+
             try {
                 if (!(new CronLogModel())->whereIn('item_id', $itemIds)->delete()) {
                     throw new \RuntimeException('Échec de suppression des signalements de la corbeille.');
@@ -1190,20 +1112,312 @@ class ItemController extends BaseController
                 if (!$this->model->builder()->whereIn('id', $itemIds)->delete()) {
                     throw new \RuntimeException('Échec de suppression des cartes de la corbeille.');
                 }
-                if ($db->transStatus() === false) {
+                if (false === $db->transStatus()) {
                     throw new \RuntimeException('La transaction de vidage de la corbeille a échoué.');
                 }
                 $db->transCommit();
             } catch (\Throwable $e) {
                 $db->transRollback();
                 log_message('error', '[Item] Vidage corbeille annulé : {message}', ['message' => $e->getMessage()]);
+
                 return redirect()->back()->with('error', 'Impossible de vider la corbeille. Aucune suppression partielle n’a été conservée.');
             }
 
-            (new AuditLogModel())->logAction('Vidage Corbeille', 'La corbeille a été vidée définitivement (' . count($itemIds) . ' cartes détruites).');
+            (new AuditLogModel())->logAction('Vidage Corbeille', 'La corbeille a été vidée définitivement ('.count($itemIds).' cartes détruites).');
         }
 
         return redirect()->back()->with('message', 'Vos cartes supprimées ont été vidées définitivement.');
+    }
+
+    public function reportLink()
+    {
+        if (!auth()->loggedIn()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Vous devez être connecté pour signaler un lien.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $json = $this->request->getJSON();
+        $itemId = filter_var($json->id ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (false === $itemId) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => 'ID de carte invalide.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $item = $this->model->find($itemId);
+        if (!$item || empty($item->lien)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Carte introuvable ou lien vide.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+        if (ItemModel::PERSONAL_DIVISION_ID === (int) $item->id_division) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Les cartes personnelles sont privées et ne peuvent pas être signalées.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $host = $this->reportedLinkHost((string) $item->lien);
+        if (null === $host) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => 'Le lien de cette carte ne contient pas de domaine valide.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+        if ($rateLimitMessage = $this->reportRateLimitMessage()) {
+            return $this->response->setStatusCode(429)->setJSON([
+                'success' => false,
+                'message' => $rateLimitMessage,
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+        if ($this->isWhitelistedReportHost($host)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après '.WhitelistModel::PROTECTION_DAYS.' jours.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        $db = db_connect();
+        $lockName = 'deadlink_'.substr(hash('sha256', $host), 0, 48);
+        $lockedHost = $host;
+        $lock = $db->query('SELECT GET_LOCK(?, 8) AS acquired', [$lockName])->getRowArray();
+        if (1 !== (int) ($lock['acquired'] ?? 0)) {
+            return $this->response->setStatusCode(503)->setJSON([
+                'success' => false,
+                'message' => 'Le signalement est temporairement occupé. Réessayez.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        }
+
+        try {
+            $db->transBegin();
+            $item = $this->model->find($itemId);
+            if (!$item || empty($item->lien)) {
+                $db->transRollback();
+
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Carte introuvable ou lien vide.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+            if (ItemModel::PERSONAL_DIVISION_ID === (int) $item->id_division) {
+                $db->transRollback();
+
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Les cartes personnelles sont privées et ne peuvent pas être signalées.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+            $host = $this->reportedLinkHost((string) $item->lien);
+            if (null === $host || $host !== $lockedHost) {
+                $db->transRollback();
+
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Le lien de cette carte a changé. Rechargez la page avant de le signaler.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+            if ($this->isWhitelistedReportHost($host)) {
+                $db->transRollback();
+
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après '.WhitelistModel::PROTECTION_DAYS.' jours.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+            if ($this->domainAlreadyReported($host)) {
+                $db->transRollback();
+
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Ce domaine a déjà un signalement en attente ou traité.',
+                    'csrf_token' => csrf_hash(),
+                ]);
+            }
+
+            $domainItems = $this->activeItemsForReportHost($host);
+            if ([] === $domainItems) {
+                throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
+            }
+
+            $domainItemIds = array_map(static fn ($d): int => (int) $d->id, $domainItems);
+            $db->table('item')
+                ->whereIn('id', $domainItemIds)
+                ->update(['link_status' => 'reported', 'updated_at' => date('Y-m-d H:i:s')])
+            ;
+
+            $now = date('Y-m-d H:i:s');
+            $cronLogId = (new CronLogModel())->insert([
+                'task_name' => CronLogModel::TASK_PENDING_USER_REPORT,
+                'last_run' => $now,
+                'item_id' => $itemId,
+                'titre' => $item->titre,
+                'url_testee' => 'https://'.$host.'/',
+                'code_erreur' => 0,
+            ]);
+            if (!$cronLogId) {
+                throw new \RuntimeException('Impossible d’enregistrer l’historique du signalement.');
+            }
+
+            $auditId = (new AuditLogModel())->logAction(
+                'Signalement Utilisateur',
+                auth()->user()->username." a signalé {$host} comme mort (carte ID {$itemId})."
+            );
+            if (!$auditId || !$db->transStatus()) {
+                throw new \RuntimeException('Impossible d’enregistrer le journal d’audit.');
+            }
+
+            $db->transCommit();
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Signalement enregistré. Merci pour votre aide !',
+                'csrf_token' => csrf_hash(),
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[ReportLink] Échec du signalement du domaine {host}: {message}', [
+                'host' => $host,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Le signalement n’a pas pu être enregistré. Réessayez plus tard.',
+                'csrf_token' => csrf_hash(),
+            ]);
+        } finally {
+            $db->query('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
+    }
+
+    /**
+     * Protège le nouveau domaine après la correction administrative d'un lien mort.
+     * L'alerte de l'ancien domaine n'est supprimée que si aucune autre carte active
+     * ne référence encore ce domaine avec un statut signalé ou mort.
+     */
+    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
+    {
+        $oldHost = $this->reportedLinkHost($oldUrl);
+        $newHost = $this->reportedLinkHost($newUrl);
+
+        if (null !== $newHost) {
+            (new WhitelistModel())->upsertDomain($newHost);
+        }
+
+        if (null === $oldHost) {
+            return;
+        }
+
+        $remainingItems = db_connect()->table('item')
+            ->select('lien')
+            ->where('deleted_at', null)
+            ->whereIn('link_status', ['reported', 'dead'])
+            ->get()->getResultArray()
+        ;
+
+        foreach ($remainingItems as $remainingItem) {
+            if ($this->reportedLinkHost((string) ($remainingItem['lien'] ?? '')) === $oldHost) {
+                return;
+            }
+        }
+
+        $cronLogs = new CronLogModel();
+        $logs = $cronLogs->whereIn('task_name', [
+            CronLogModel::TASK_PENDING_USER_REPORT,
+            CronLogModel::TASK_CONFIRMED_DEAD,
+        ])->findAll();
+
+        foreach ($logs as $log) {
+            if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
+                $cronLogs->delete((int) $log['id']);
+            }
+        }
+    }
+
+    /** Refuse les URL de retour fournies par le client si elles sortent de l'origine du site. */
+    private function getSafeReturnUrl(mixed $candidate): string
+    {
+        $fallback = site_url('/');
+        if (!is_string($candidate)) {
+            return $fallback;
+        }
+
+        $candidate = trim($candidate);
+        if ('' === $candidate || preg_match('/[\x00-\x20\x7f\\\]/', $candidate)) {
+            return $fallback;
+        }
+
+        $parts = parse_url($candidate);
+        $base = parse_url((string) config('App')->baseURL);
+        if (!is_array($parts) || !is_array($base) || empty($parts['scheme']) || empty($parts['host'])) {
+            return $fallback;
+        }
+
+        $scheme = strtolower((string) $parts['scheme']);
+        $baseScheme = strtolower((string) ($base['scheme'] ?? ''));
+        $port = (int) ($parts['port'] ?? ('https' === $scheme ? 443 : 80));
+        $basePort = (int) ($base['port'] ?? ('https' === $baseScheme ? 443 : 80));
+        $basePath = rtrim((string) ($base['path'] ?? '/'), '/') ?: '/';
+        $candidatePath = (string) ($parts['path'] ?? '/');
+        for ($decodePass = 0; $decodePass < 5; ++$decodePass) {
+            $decodedPath = rawurldecode($candidatePath);
+            if ($decodedPath === $candidatePath) {
+                break;
+            }
+            $candidatePath = $decodedPath;
+        }
+        $appPathPrefix = '/' === $basePath ? '/' : $basePath.'/';
+
+        if (!in_array($scheme, ['http', 'https'], true)
+            || $scheme !== $baseScheme
+            || strtolower((string) $parts['host']) !== strtolower((string) ($base['host'] ?? ''))
+            || $port !== $basePort
+            || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\\\\\x00-\x1f\x7f]~', $candidatePath)
+            || ($candidatePath !== $basePath && !str_starts_with($candidatePath, $appPathPrefix))
+            || isset($parts['user'])
+            || isset($parts['pass'])) {
+            return $fallback;
+        }
+
+        return $candidate;
+    }
+
+    /** Ajoute le panneau et l'ancre avant tout fragment présent dans l'URL. */
+    private function appendReturnContext(string $url, int $divisionId, ?string $subCategory, string $anchor): string
+    {
+        $parts = parse_url($url);
+        $query = [];
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        unset($query['open'], $query['subopen']);
+        $query['open'] = $divisionId;
+        if (null !== $subCategory && '' !== $subCategory) {
+            $query['subopen'] = $subCategory;
+        }
+
+        $baseUrl = $parts['scheme'].'://'.$parts['host'];
+        if (isset($parts['port'])) {
+            $baseUrl .= ':'.$parts['port'];
+        }
+        $baseUrl .= $parts['path'] ?? '/';
+        $queryString = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+
+        return $baseUrl.('' !== $queryString ? '?'.$queryString : '').'#'.$anchor;
     }
 
     private function syncGlobalEpisodesWithTMDB(Item $item, bool $updateSeasonTotal = false): array
@@ -1239,7 +1453,7 @@ class ItemController extends BaseController
 
         // Même authentification que MediaSearchController : jeton v4 prioritaire.
         if ('' !== $accessToken) {
-            $options['headers']['Authorization'] = 'Bearer ' . $accessToken;
+            $options['headers']['Authorization'] = 'Bearer '.$accessToken;
         } else {
             $options['query']['api_key'] = $apiKey;
         }
@@ -1254,7 +1468,7 @@ class ItemController extends BaseController
                 $tvId = (int) ($searchBody['results'][0]['id'] ?? 0);
 
                 if ($tvId > 0) {
-                    $tvResponse = $client->get('https://api.themoviedb.org/3/tv/' . $tvId, $options);
+                    $tvResponse = $client->get('https://api.themoviedb.org/3/tv/'.$tvId, $options);
 
                     if (200 === $tvResponse->getStatusCode()) {
                         $tvBody = json_decode((string) $tvResponse->getBody(), true);
@@ -1295,7 +1509,7 @@ class ItemController extends BaseController
                 }
             }
         } catch (\Throwable $e) {
-            log_message('warning', 'Synchronisation des épisodes TMDB impossible : ' . $e->getMessage());
+            log_message('warning', 'Synchronisation des épisodes TMDB impossible : '.$e->getMessage());
         }
 
         $result = [
@@ -1318,7 +1532,7 @@ class ItemController extends BaseController
         ]);
 
         try {
-            $jikanUrl = 'https://api.jikan.moe/v4/anime?q=' . urlencode($titre . ' season ' . $saison) . '&limit=1';
+            $jikanUrl = 'https://api.jikan.moe/v4/anime?q='.urlencode($titre.' season '.$saison).'&limit=1';
             $response = $client->get($jikanUrl);
 
             if (200 === $response->getStatusCode()) {
@@ -1341,27 +1555,29 @@ class ItemController extends BaseController
         }
 
         $user = auth()->user();
-        return (int) $item->id_user === (int) auth()->id() ||
-            $user->inGroup('admin', 'superadmin');
+
+        return (int) $item->id_user === (int) auth()->id()
+            || $user->inGroup('admin', 'superadmin');
     }
 
     private function reportedLinkHost(string $url): ?string
     {
         $url = trim($url);
-        if ($url === '') {
+        if ('' === $url) {
             return null;
         }
         if (str_starts_with($url, '//')) {
-            $url = 'https:' . $url;
+            $url = 'https:'.$url;
         } elseif (!preg_match('~^https?://~i', $url)) {
-            $url = 'https://' . $url;
+            $url = 'https://'.$url;
         }
 
         $host = parse_url($url, PHP_URL_HOST);
-        if (!is_string($host) || $host === '') {
+        if (!is_string($host) || '' === $host) {
             return null;
         }
         $host = strtolower(rtrim($host, '.'));
+
         return (string) preg_replace('/^www\./i', '', $host);
     }
 
@@ -1374,7 +1590,8 @@ class ItemController extends BaseController
             ->whereIn('task_name', [CronLogModel::TASK_CONFIRMED_DEAD, CronLogModel::TASK_PENDING_USER_REPORT])
             ->like('url_testee', $host)
             ->get()
-            ->getResultArray();
+            ->getResultArray()
+        ;
         foreach ($logs as $log) {
             if ($this->reportedLinkHost((string) ($log['url_testee'] ?? '')) === $host) {
                 return true;
@@ -1388,7 +1605,8 @@ class ItemController extends BaseController
             ->whereIn('link_status', ['reported', 'dead'])
             ->like('lien', $host)
             ->get()
-            ->getResultArray();
+            ->getResultArray()
+        ;
         foreach ($deadItems as $deadItem) {
             if ($this->reportedLinkHost((string) ($deadItem['lien'] ?? '')) === $host) {
                 return true;
@@ -1401,7 +1619,7 @@ class ItemController extends BaseController
     private function isWhitelistedReportHost(string $host): bool
     {
         $normalizedHost = $this->reportedLinkHost($host);
-        if ($normalizedHost === null) {
+        if (null === $normalizedHost) {
             return false;
         }
 
@@ -1412,6 +1630,7 @@ class ItemController extends BaseController
                 return true;
             }
         }
+
         return false;
     }
 
@@ -1433,6 +1652,7 @@ class ItemController extends BaseController
         if ($userDay >= self::USER_REPORT_LIMIT_PER_DAY || $ipDay >= self::IP_REPORT_LIMIT_PER_DAY) {
             return 'Limite quotidienne de signalements atteinte.';
         }
+
         return null;
     }
 
@@ -1446,175 +1666,7 @@ class ItemController extends BaseController
                 $matches[] = $candidate;
             }
         }
+
         return $matches;
-    }
-
-    public function reportLink()
-    {
-        if (!auth()->loggedIn()) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Vous devez être connecté pour signaler un lien.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-
-        $json = $this->request->getJSON();
-        $itemId = filter_var($json->id ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($itemId === false) {
-            return $this->response->setStatusCode(400)->setJSON([
-                'success' => false,
-                'message' => 'ID de carte invalide.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-
-        $item = $this->model->find($itemId);
-        if (!$item || empty($item->lien)) {
-            return $this->response->setStatusCode(404)->setJSON([
-                'success' => false,
-                'message' => 'Carte introuvable ou lien vide.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-        if ((int) $item->id_division === ItemModel::PERSONAL_DIVISION_ID) {
-            return $this->response->setStatusCode(403)->setJSON([
-                'success' => false,
-                'message' => 'Les cartes personnelles sont privées et ne peuvent pas être signalées.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-
-        $host = $this->reportedLinkHost((string) $item->lien);
-        if ($host === null) {
-            return $this->response->setStatusCode(400)->setJSON([
-                'success' => false,
-                'message' => 'Le lien de cette carte ne contient pas de domaine valide.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-        if ($rateLimitMessage = $this->reportRateLimitMessage()) {
-            return $this->response->setStatusCode(429)->setJSON([
-                'success' => false,
-                'message' => $rateLimitMessage,
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-        if ($this->isWhitelistedReportHost($host)) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-
-        $db = db_connect();
-        $lockName = 'deadlink_' . substr(hash('sha256', $host), 0, 48);
-        $lockedHost = $host;
-        $lock = $db->query('SELECT GET_LOCK(?, 8) AS acquired', [$lockName])->getRowArray();
-        if ((int) ($lock['acquired'] ?? 0) !== 1) {
-            return $this->response->setStatusCode(503)->setJSON([
-                'success' => false,
-                'message' => 'Le signalement est temporairement occupé. Réessayez.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        }
-
-        try {
-            $db->transBegin();
-            $item = $this->model->find($itemId);
-            if (!$item || empty($item->lien)) {
-                $db->transRollback();
-                return $this->response->setStatusCode(404)->setJSON([
-                    'success' => false,
-                    'message' => 'Carte introuvable ou lien vide.',
-                    'csrf_token' => csrf_hash(),
-                ]);
-            }
-            if ((int) $item->id_division === ItemModel::PERSONAL_DIVISION_ID) {
-                $db->transRollback();
-                return $this->response->setStatusCode(403)->setJSON([
-                    'success' => false,
-                    'message' => 'Les cartes personnelles sont privées et ne peuvent pas être signalées.',
-                    'csrf_token' => csrf_hash(),
-                ]);
-            }
-            $host = $this->reportedLinkHost((string) $item->lien);
-            if ($host === null || $host !== $lockedHost) {
-                $db->transRollback();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Le lien de cette carte a changé. Rechargez la page avant de le signaler.',
-                    'csrf_token' => csrf_hash(),
-                ]);
-            }
-            if ($this->isWhitelistedReportHost($host)) {
-                $db->transRollback();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Ce domaine a été confirmé fonctionnel récemment. Il pourra être signalé à nouveau après ' . WhitelistModel::PROTECTION_DAYS . ' jours.',
-                    'csrf_token' => csrf_hash(),
-                ]);
-            }
-            if ($this->domainAlreadyReported($host)) {
-                $db->transRollback();
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Ce domaine a déjà un signalement en attente ou traité.',
-                    'csrf_token' => csrf_hash(),
-                ]);
-            }
-
-            $domainItems = $this->activeItemsForReportHost($host);
-            if ($domainItems === []) {
-                throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
-            }
-
-            $domainItemIds = array_map(static fn ($d): int => (int) $d->id, $domainItems);
-            $db->table('item')
-                ->whereIn('id', $domainItemIds)
-                ->update(['link_status' => 'reported', 'updated_at' => date('Y-m-d H:i:s')]);
-
-            $now = date('Y-m-d H:i:s');
-            $cronLogId = (new CronLogModel())->insert([
-                'task_name' => CronLogModel::TASK_PENDING_USER_REPORT,
-                'last_run' => $now,
-                'item_id' => $itemId,
-                'titre' => $item->titre,
-                'url_testee' => 'https://' . $host . '/',
-                'code_erreur' => 0,
-            ]);
-            if (!$cronLogId) {
-                throw new \RuntimeException('Impossible d’enregistrer l’historique du signalement.');
-            }
-
-            $auditId = (new AuditLogModel())->logAction(
-                'Signalement Utilisateur',
-                auth()->user()->username . " a signalé {$host} comme mort (carte ID {$itemId})."
-            );
-            if (!$auditId || !$db->transStatus()) {
-                throw new \RuntimeException('Impossible d’enregistrer le journal d’audit.');
-            }
-
-            $db->transCommit();
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Signalement enregistré. Merci pour votre aide !',
-                'csrf_token' => csrf_hash(),
-            ]);
-        } catch (\Throwable $e) {
-            $db->transRollback();
-            log_message('error', '[ReportLink] Échec du signalement du domaine {host}: {message}', [
-                'host' => $host,
-                'message' => $e->getMessage(),
-            ]);
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'Le signalement n’a pas pu être enregistré. Réessayez plus tard.',
-                'csrf_token' => csrf_hash(),
-            ]);
-        } finally {
-            $db->query('SELECT RELEASE_LOCK(?)', [$lockName]);
-        }
     }
 }

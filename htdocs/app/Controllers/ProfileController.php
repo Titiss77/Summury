@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Controllers;
 
@@ -84,7 +86,8 @@ class ProfileController extends BaseController
                 ->where('id_user', $userId)
                 ->whereIn('is_public', [1, 2])
                 ->orderBy('updated_at', 'DESC')
-                ->findAll();
+                ->findAll()
+            ;
 
             $data['userRevisions'] = db_connect()->table('item_revisions ir')
                 ->select('ir.id, ir.original_item_id, ir.titre, ir.revision_status, i.titre AS original_titre')
@@ -93,27 +96,32 @@ class ProfileController extends BaseController
                 ->orderBy('ir.id', 'DESC')
                 ->limit(25)
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
 
             $data['userReports'] = (new AuditLogModel())
                 ->where('user_id', $userId)
                 ->where('action', 'Signalement Utilisateur')
                 ->orderBy('created_at', 'DESC')
-                ->findAll(20);
+                ->findAll(20)
+            ;
         } elseif ('data' === $activeTab) {
             $data['totalItems'] = $itemModel
                 ->where('id_user', $userId)
-                ->countAllResults();
+                ->countAllResults()
+            ;
 
             $data['deletedItemsCount'] = (new ItemModel())
                 ->onlyDeleted()
                 ->where('id_user', $userId)
-                ->countAllResults();
+                ->countAllResults()
+            ;
         } elseif ('security' === $activeTab) {
             $data['recentLogs'] = (new AuditLogModel())
                 ->where('user_id', $userId)
                 ->orderBy('created_at', 'DESC')
-                ->findAll(15);
+                ->findAll(15)
+            ;
         }
 
         return view('profile/index', $data);
@@ -135,42 +143,45 @@ class ProfileController extends BaseController
 
         if (!in_array($palette, self::ALLOWED_PALETTES, true) || !in_array($mode, self::ALLOWED_MODES, true)) {
             return $this->response->setStatusCode(400)->setJSON([
-                'success'    => false,
-                'message'    => 'Thème invalide.',
+                'success' => false,
+                'message' => 'Thème invalide.',
                 'csrf_token' => csrf_hash(),
             ]);
         }
 
         $db = db_connect();
+
         try {
             $updated = $db->table('users')
                 ->where('id', $userId)
                 ->update([
                     'theme_palette' => $palette,
-                    'theme_mode'    => $mode,
-                ]);
+                    'theme_mode' => $mode,
+                ])
+            ;
 
             if (false === $updated) {
                 $dbError = $db->error();
+
                 throw new \RuntimeException($dbError['message'] ?? 'Échec de la requête UPDATE.');
             }
         } catch (\Throwable $e) {
             log_message('error', '[Theme] Erreur sauvegarde thème utilisateur {id}: {message}', [
-                'id'      => $userId,
+                'id' => $userId,
                 'message' => $e->getMessage(),
             ]);
 
             return $this->response->setStatusCode(500)->setJSON([
-                'success'    => false,
-                'message'    => 'Impossible d\'enregistrer le thème en base.',
+                'success' => false,
+                'message' => 'Impossible d\'enregistrer le thème en base.',
                 'csrf_token' => csrf_hash(),
             ]);
         }
 
         return $this->response->setJSON([
-            'success'    => true,
-            'palette'    => $palette,
-            'mode'       => $mode,
+            'success' => true,
+            'palette' => $palette,
+            'mode' => $mode,
             'csrf_token' => csrf_hash(),
         ]);
     }
@@ -194,8 +205,8 @@ class ProfileController extends BaseController
         if ('' !== $avatarStr && !AvatarCatalog::isValid($avatarStr)) {
             if ($isAjax) {
                 return $this->response->setStatusCode(400)->setJSON([
-                    'success'    => false,
-                    'message'    => 'Avatar invalide.',
+                    'success' => false,
+                    'message' => 'Avatar invalide.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
@@ -209,10 +220,12 @@ class ProfileController extends BaseController
         try {
             $updated = $db->table('users')
                 ->where('id', $userId)
-                ->update(['avatar' => $finalAvatarId]);
+                ->update(['avatar' => $finalAvatarId])
+            ;
 
             if (false === $updated) {
                 $dbError = $db->error();
+
                 throw new \RuntimeException($dbError['message'] ?? 'Échec de la requête UPDATE.');
             }
 
@@ -220,14 +233,14 @@ class ProfileController extends BaseController
             (new AuditLogModel())->logAction('Modification Avatar', "L'utilisateur ID {$userId} a changé son avatar ({$label}).");
         } catch (\Throwable $e) {
             log_message('error', '[Avatar] Erreur mise à jour avatar utilisateur {id}: {message}', [
-                'id'      => $userId,
+                'id' => $userId,
                 'message' => $e->getMessage(),
             ]);
 
             if ($isAjax) {
                 return $this->response->setStatusCode(500)->setJSON([
-                    'success'    => false,
-                    'message'    => 'Impossible de mettre à jour votre avatar.',
+                    'success' => false,
+                    'message' => 'Impossible de mettre à jour votre avatar.',
                     'csrf_token' => csrf_hash(),
                 ]);
             }
@@ -241,11 +254,11 @@ class ProfileController extends BaseController
 
         if ($isAjax) {
             return $this->response->setJSON([
-                'success'    => true,
-                'avatar'     => null !== $finalAvatarId ? (string) $finalAvatarId : '',
+                'success' => true,
+                'avatar' => null !== $finalAvatarId ? (string) $finalAvatarId : '',
                 'avatar_url' => AvatarCatalog::getUrlById($finalAvatarId),
-                'initial'    => mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1)),
-                'message'    => $message,
+                'initial' => mb_strtoupper(mb_substr((string) ($user->username ?? 'U'), 0, 1)),
+                'message' => $message,
                 'csrf_token' => csrf_hash(),
             ]);
         }
@@ -269,9 +282,10 @@ class ProfileController extends BaseController
             ->orderBy('i.id_division', 'ASC')
             ->orderBy('i.position', 'ASC')
             ->get()
-            ->getResultArray();
+            ->getResultArray()
+        ;
 
-        (new AuditLogModel())->logAction('Export Données', 'Export de la collection au format ' . strtoupper($format) . ' (' . count($rows) . ' carte(s)).');
+        (new AuditLogModel())->logAction('Export Données', 'Export de la collection au format '.strtoupper($format).' ('.count($rows).' carte(s)).');
 
         $dateSuffix = date('Y-m-d');
 
@@ -286,7 +300,8 @@ class ProfileController extends BaseController
             return $this->response
                 ->setHeader('Content-Type', 'application/json; charset=UTF-8')
                 ->setHeader('Content-Disposition', "attachment; filename=\"collection-{$dateSuffix}.json\"")
-                ->setBody((string) $payload);
+                ->setBody((string) $payload)
+            ;
         }
 
         $stream = fopen('php://temp', 'r+');
@@ -348,14 +363,15 @@ class ProfileController extends BaseController
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
             ->setHeader('Content-Disposition', "attachment; filename=\"collection-{$dateSuffix}.csv\"")
-            ->setBody((string) $csvContent);
+            ->setBody((string) $csvContent)
+        ;
     }
 
     public function updatePassword()
     {
         $rules = [
             'current_password' => 'required',
-            'new_password'     => 'required|min_length[12]',
+            'new_password' => 'required|min_length[12]',
             'confirm_password' => 'required|matches[new_password]',
         ];
 
@@ -367,7 +383,7 @@ class ProfileController extends BaseController
         $user = auth()->user();
 
         $credentials = [
-            'email'    => $user->email,
+            'email' => $user->email,
             'password' => $this->request->getPost('current_password'),
         ];
         $authenticator = auth('session')->getAuthenticator();
@@ -398,7 +414,7 @@ class ProfileController extends BaseController
         }
 
         $rules = [
-            'new_email'          => 'required|valid_email|is_unique[auth_identities.secret]',
+            'new_email' => 'required|valid_email|is_unique[auth_identities.secret]',
             'password_for_email' => 'required',
         ];
 
@@ -408,7 +424,7 @@ class ProfileController extends BaseController
 
         $users = auth()->getProvider();
         $credentials = [
-            'email'    => $user->email,
+            'email' => $user->email,
             'password' => $this->request->getPost('password_for_email'),
         ];
         $authenticator = auth('session')->getAuthenticator();
@@ -436,7 +452,7 @@ class ProfileController extends BaseController
         $userId = (int) $user->id;
 
         // L'identifiant 1 est réservé au compte propriétaire des contenus transférés à l'administration.
-        if ($userId === 1) {
+        if (1 === $userId) {
             return redirect()->to('p?tab=danger')->with('error', 'Le compte administrateur principal ne peut pas être supprimé.');
         }
 
@@ -449,7 +465,7 @@ class ProfileController extends BaseController
         }
 
         $credentials = [
-            'email'    => $user->email,
+            'email' => $user->email,
             'password' => $this->request->getPost('password_for_deletion'),
         ];
         $authenticator = auth('session')->getAuthenticator();
@@ -476,7 +492,8 @@ class ProfileController extends BaseController
                 ->select('id')
                 ->where('id_user', $userId)
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
             $ownedItemIds = array_map(
                 static fn (array $row): int => (int) $row['id'],
                 $ownedItemRows
@@ -485,8 +502,9 @@ class ProfileController extends BaseController
             if ($db->tableExists('private_message_item_copies')) {
                 $copyMappings = $db->table('private_message_item_copies')
                     ->groupStart()
-                        ->where('recipient_id', $userId);
-                if ($ownedItemIds !== []) {
+                    ->where('recipient_id', $userId)
+                ;
+                if ([] !== $ownedItemIds) {
                     $copyMappings->orWhereIn('item_id', $ownedItemIds);
                 }
                 if (!$copyMappings->groupEnd()->delete()) {
@@ -509,8 +527,8 @@ class ProfileController extends BaseController
             if ($db->tableExists('community_follows')) {
                 if (!$db->table('community_follows')
                     ->groupStart()
-                        ->where('follower_id', $userId)
-                        ->orWhere('followed_id', $userId)
+                    ->where('follower_id', $userId)
+                    ->orWhere('followed_id', $userId)
                     ->groupEnd()
                     ->delete()) {
                     throw new \RuntimeException('Échec de la suppression des abonnements.');
@@ -522,31 +540,33 @@ class ProfileController extends BaseController
                 $conversationRows = $db->table('private_conversations')
                     ->select('id')
                     ->groupStart()
-                        ->where('user_one_id', $userId)
-                        ->orWhere('user_two_id', $userId)
+                    ->where('user_one_id', $userId)
+                    ->orWhere('user_two_id', $userId)
                     ->groupEnd()
                     ->get()
-                    ->getResultArray();
+                    ->getResultArray()
+                ;
 
                 $conversationIds = array_map(
                     static fn (array $row): int => (int) $row['id'],
                     $conversationRows
                 );
 
-                if ($conversationIds !== []) {
+                if ([] !== $conversationIds) {
                     if ($db->tableExists('private_message_item_copies')) {
                         $messageRows = $db->table('private_messages')
                             ->select('id')
                             ->whereIn('conversation_id', $conversationIds)
                             ->get()
-                            ->getResultArray();
+                            ->getResultArray()
+                        ;
 
                         $messageIds = array_map(
                             static fn (array $row): int => (int) $row['id'],
                             $messageRows
                         );
 
-                        if ($messageIds !== [] && !$db->table('private_message_item_copies')
+                        if ([] !== $messageIds && !$db->table('private_message_item_copies')
                             ->whereIn('message_id', $messageIds)
                             ->delete()) {
                             throw new \RuntimeException('Échec de la suppression des copies de cartes des messages.');
@@ -582,7 +602,7 @@ class ProfileController extends BaseController
                 throw new \RuntimeException('Échec de la suppression du compte utilisateur.');
             }
 
-            if ($db->transStatus() === false) {
+            if (false === $db->transStatus()) {
                 throw new \RuntimeException('La transaction de suppression du compte a échoué.');
             }
 
@@ -593,6 +613,7 @@ class ProfileController extends BaseController
                 'id' => $userId,
                 'message' => $e->getMessage(),
             ]);
+
             return redirect()->to('p?tab=danger')->with('error', 'Impossible de supprimer le compte. Aucune suppression partielle n’a été conservée.');
         }
 
@@ -632,6 +653,6 @@ class ProfileController extends BaseController
 
         $monthName = $months[(int) date('n', $timestamp)] ?? '';
 
-        return 'Depuis ' . $monthName . ' ' . date('Y', $timestamp);
+        return 'Depuis '.$monthName.' '.date('Y', $timestamp);
     }
 }

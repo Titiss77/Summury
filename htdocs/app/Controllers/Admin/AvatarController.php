@@ -13,22 +13,15 @@ use Config\Services;
 
 class AvatarController extends BaseController
 {
-    private function checkSuperAdmin(): void
-    {
-        if (!auth()->loggedIn() || !auth()->user()->inGroup('superadmin')) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-    }
-
     public function index()
     {
         $this->checkSuperAdmin();
 
         return view('admin/avatars/index', [
-            'categories'    => $this->getExistingCategories(),
+            'categories' => $this->getExistingCategories(),
             'searchResults' => null,
-            'query'         => '',
-            'limit'         => 7,
+            'query' => '',
+            'limit' => 7,
         ]);
     }
 
@@ -44,10 +37,10 @@ class AvatarController extends BaseController
         }
 
         $client = Services::curlrequest([
-            'timeout'         => 8,
+            'timeout' => 8,
             'connect_timeout' => 4,
-            'http_errors'     => false,
-            'user_agent'      => 'TitissSpace/1.0 AdminAvatarSearch',
+            'http_errors' => false,
+            'user_agent' => 'TitissSpace/1.0 AdminAvatarSearch',
         ]);
 
         $results = [
@@ -57,10 +50,10 @@ class AvatarController extends BaseController
         ];
 
         return view('admin/avatars/index', [
-            'categories'    => $this->getExistingCategories(),
+            'categories' => $this->getExistingCategories(),
             'searchResults' => $results,
-            'query'         => $query,
-            'limit'         => $limit,
+            'query' => $query,
+            'limit' => $limit,
         ]);
     }
 
@@ -69,8 +62,8 @@ class AvatarController extends BaseController
         $this->checkSuperAdmin();
 
         $categorie = trim((string) $this->request->getPost('categorie'));
-        $source    = trim((string) $this->request->getPost('source'));
-        $urlsJson  = (string) $this->request->getPost('urls_json');
+        $source = trim((string) $this->request->getPost('source'));
+        $urlsJson = (string) $this->request->getPost('urls_json');
 
         $urls = json_decode($urlsJson, true);
         if ('' === $categorie || !is_array($urls) || [] === $urls) {
@@ -78,7 +71,7 @@ class AvatarController extends BaseController
         }
 
         $categorie = mb_substr($categorie, 0, 100);
-        $db        = db_connect();
+        $db = db_connect();
 
         $existingUrls = array_flip(
             array_column(
@@ -88,7 +81,7 @@ class AvatarController extends BaseController
         );
 
         $toInsert = [];
-        $skipped  = 0;
+        $skipped = 0;
 
         foreach ($urls as $rawUrl) {
             $url = trim((string) $rawUrl);
@@ -97,12 +90,13 @@ class AvatarController extends BaseController
             }
             if (isset($existingUrls[$url])) {
                 ++$skipped;
+
                 continue;
             }
 
             $toInsert[] = [
-                'url'       => $url,
-                'local'     => 0,
+                'url' => $url,
+                'local' => 0,
                 'categorie' => $categorie,
             ];
             $existingUrls[$url] = true;
@@ -138,7 +132,7 @@ class AvatarController extends BaseController
             return redirect()->to('a/av')->with('error', 'Catégorie invalide.');
         }
 
-        $db    = db_connect();
+        $db = db_connect();
         $count = $db->table('avatar')->where('categorie', $categorie)->countAllResults();
 
         if ($count <= 0) {
@@ -156,15 +150,22 @@ class AvatarController extends BaseController
         return redirect()->to('a/av')->with('message', "Catégorie « {$categorie} » supprimée ({$count} avatar(s) retiré(s)).");
     }
 
+    private function checkSuperAdmin(): void
+    {
+        if (!auth()->loggedIn() || !auth()->user()->inGroup('superadmin')) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+    }
+
     private function getExistingCategories(): array
     {
         $grouped = AvatarCatalog::getGroupedCatalog();
-        $list    = [];
+        $list = [];
 
         foreach ($grouped as $catName => $items) {
             $list[] = [
-                'name'     => $catName,
-                'count'    => count($items),
+                'name' => $catName,
+                'count' => count($items),
                 'previews' => array_slice($items, 0, 6),
             ];
         }
@@ -175,10 +176,10 @@ class AvatarController extends BaseController
     private function fetchAniListPack($client, string $query, int $limit): array
     {
         $pack = [
-            'source'    => 'AniList',
+            'source' => 'AniList',
             'categorie' => $query,
-            'items'     => [],
-            'error'     => null,
+            'items' => [],
+            'error' => null,
         ];
 
         $graphql = <<<'GRAPHQL'
@@ -199,12 +200,12 @@ class AvatarController extends BaseController
             $response = $client->post('https://graphql.anilist.co', [
                 'headers' => [
                     'Content-Type' => 'application/json',
-                    'Accept'       => 'application/json',
+                    'Accept' => 'application/json',
                 ],
                 'json' => [
-                    'query'     => $graphql,
+                    'query' => $graphql,
                     'variables' => [
-                        'search'  => $query,
+                        'search' => $query,
                         'perPage' => $limit,
                     ],
                 ],
@@ -212,10 +213,11 @@ class AvatarController extends BaseController
 
             if (200 !== $response->getStatusCode()) {
                 $pack['error'] = "Aucun résultat (HTTP {$response->getStatusCode()}).";
+
                 return $pack;
             }
 
-            $body  = json_decode((string) $response->getBody(), true);
+            $body = json_decode((string) $response->getBody(), true);
             $media = $body['data']['Media'] ?? null;
             if (!is_array($media)) {
                 return $pack;
@@ -229,7 +231,7 @@ class AvatarController extends BaseController
                 }
                 $pack['items'][] = [
                     'name' => trim((string) ($node['name']['full'] ?? 'Personnage')),
-                    'url'  => $url,
+                    'url' => $url,
                 ];
             }
         } catch (\Throwable $e) {
@@ -242,16 +244,16 @@ class AvatarController extends BaseController
     private function fetchTvMazePack($client, string $query, int $limit): array
     {
         $pack = [
-            'source'    => 'TVMaze (Séries & Cartoons)',
+            'source' => 'TVMaze (Séries & Cartoons)',
             'categorie' => $query,
-            'items'     => [],
-            'error'     => null,
+            'items' => [],
+            'error' => null,
         ];
 
         try {
             $response = $client->get('https://api.tvmaze.com/singlesearch/shows', [
                 'query' => [
-                    'q'     => $query,
+                    'q' => $query,
                     'embed' => 'cast',
                 ],
             ]);
@@ -266,7 +268,7 @@ class AvatarController extends BaseController
             }
 
             $pack['categorie'] = trim((string) ($body['name'] ?? $query));
-            $seen              = [];
+            $seen = [];
 
             foreach ($body['_embedded']['cast'] ?? [] as $entry) {
                 if (count($pack['items']) >= $limit) {
@@ -283,10 +285,10 @@ class AvatarController extends BaseController
                     continue;
                 }
 
-                $seen[$url]      = true;
+                $seen[$url] = true;
                 $pack['items'][] = [
                     'name' => trim((string) ($entry['character']['name'] ?? 'Personnage')),
-                    'url'  => $url,
+                    'url' => $url,
                 ];
             }
         } catch (\Throwable $e) {
@@ -299,16 +301,16 @@ class AvatarController extends BaseController
     private function fetchJikanPack($client, string $query, int $limit): array
     {
         $pack = [
-            'source'    => 'Jikan (MyAnimeList)',
+            'source' => 'Jikan (MyAnimeList)',
             'categorie' => $query,
-            'items'     => [],
-            'error'     => null,
+            'items' => [],
+            'error' => null,
         ];
 
         try {
             $searchResp = $client->get('https://api.jikan.moe/v4/anime', [
                 'query' => [
-                    'q'     => $query,
+                    'q' => $query,
                     'limit' => 1,
                 ],
             ]);
@@ -318,12 +320,12 @@ class AvatarController extends BaseController
             }
 
             $searchBody = json_decode((string) $searchResp->getBody(), true);
-            $first      = $searchBody['data'][0] ?? null;
+            $first = $searchBody['data'][0] ?? null;
             if (!is_array($first) || empty($first['mal_id'])) {
                 return $pack;
             }
 
-            $malId             = (int) $first['mal_id'];
+            $malId = (int) $first['mal_id'];
             $pack['categorie'] = trim((string) ($first['title_english'] ?? $first['title'] ?? $query));
 
             $charsResp = $client->get("https://api.jikan.moe/v4/anime/{$malId}/characters");
@@ -332,7 +334,7 @@ class AvatarController extends BaseController
             }
 
             $charsBody = json_decode((string) $charsResp->getBody(), true);
-            $chars     = $charsBody['data'] ?? [];
+            $chars = $charsBody['data'] ?? [];
 
             usort($chars, static function (array $a, array $b): int {
                 $roleA = ($a['role'] ?? '') === 'Main' ? 1 : 0;
@@ -356,7 +358,7 @@ class AvatarController extends BaseController
 
                 $pack['items'][] = [
                     'name' => trim((string) ($entry['character']['name'] ?? 'Personnage')),
-                    'url'  => $url,
+                    'url' => $url,
                 ];
             }
         } catch (\Throwable $e) {

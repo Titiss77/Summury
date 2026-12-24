@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Libraries\DatabaseLogCleanup;
 use CodeIgniter\Controller;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -26,7 +27,7 @@ abstract class BaseController extends Controller
         parent::initController($request, $response, $logger);
 
         // Entretien automatique de la base, limité à une exécution par jour.
-        \App\Libraries\DatabaseLogCleanup::runOnceDaily();
+        DatabaseLogCleanup::runOnceDaily();
     }
 
     /**
@@ -35,22 +36,23 @@ abstract class BaseController extends Controller
      */
     protected function isRateLimited(int $maxAttempts, int $windowSeconds = 3600): bool
     {
-        $requestPath = $this->request !== null
+        $requestPath = null !== $this->request
             ? (string) $this->request->getUri()->getPath()
             : 'unknown';
 
         // CodeIgniter interdit notamment les deux-points dans les clés de cache.
         // Le suffixe est un SHA-256 hexadécimal : aucun caractère réservé ne peut y apparaître.
-        $key = 'bug-report-rate-limit-' . hash(
+        $key = 'bug-report-rate-limit-'.hash(
             'sha256',
-            (string) $this->request->getIPAddress() . '|' . $requestPath
+            (string) $this->request->getIPAddress().'|'.$requestPath
         );
 
         $cache = service('cache');
         $attempts = $cache->get($key);
 
-        if ($attempts === null || $attempts === false) {
+        if (null === $attempts || false === $attempts) {
             $cache->save($key, 1, $windowSeconds);
+
             return false;
         }
 

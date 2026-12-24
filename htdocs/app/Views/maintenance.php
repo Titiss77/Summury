@@ -22,9 +22,9 @@
     <main>
         <div class="symbol" aria-hidden="true">⚙</div>
         <h1>Maintenance en cours</h1>
-        <p><?= esc($maintenanceMessage ?? env('SITENAME') . ' est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.') ?></p>
+        <p><?php echo esc($maintenanceMessage ?? env('SITENAME').' est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.'); ?></p>
         <div class="status"><span class="dot" aria-hidden="true"></span> Service temporairement indisponible</div>
-        <footer><?= env('SITENAME') ?> · Merci de réessayer ultérieurement.</footer>
+        <footer><?php echo env('SITENAME'); ?> · Merci de réessayer ultérieurement.</footer>
     </main>
 </body>
 </html>

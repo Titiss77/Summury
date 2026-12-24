@@ -50,8 +50,8 @@
             <div class="form-check php-css-5ats6q">
                 <label class="form-check-label php-css-4dpnr0">
                     <input type="checkbox" name="remember" class="form-check-input" <?php if (old('remember', true)) {
-                                echo 'checked';
-                            } ?>>
+                        echo 'checked';
+                    } ?>>
                     Se souvenir de moi
                 </label>
             </div>

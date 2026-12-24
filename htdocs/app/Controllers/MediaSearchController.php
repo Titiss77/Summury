@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Libraries\ExternalUrlGuard;
 use App\Libraries\AtomicRateLimiter;
+use App\Libraries\ExternalUrlGuard;
 use Config\Services;
 
 /**
@@ -41,12 +41,13 @@ class MediaSearchController extends BaseController
     public function search()
     {
         $userId = (int) auth()->id();
-        $rateLimitKey = 'media-search-user-' . $userId;
+        $rateLimitKey = 'media-search-user-'.$userId;
         if ((new AtomicRateLimiter())->isExceeded($rateLimitKey, 40, 60)) {
             return $this->response
                 ->setStatusCode(429)
                 ->setHeader('Retry-After', '60')
-                ->setJSON(['error' => 'Trop de recherches. Réessaie dans une minute.']);
+                ->setJSON(['error' => 'Trop de recherches. Réessaie dans une minute.'])
+            ;
         }
 
         $rawQuery = $this->request->getGet('q');
@@ -80,6 +81,7 @@ class MediaSearchController extends BaseController
         // à tort l'impression que le titre recherché n'existe pas.
         if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken && in_array($type, ['film', 'serie', 'streaming', 'autre'], true)) {
             log_message('error', 'Auto-remplissage indisponible : identifiants TMDB absents de la configuration.');
+
             return $this->response->setStatusCode(503)->setJSON([
                 'error' => 'TMDB n’est pas configuré. Ajoute TMDB_API_KEY ou TMDB_API_READ_ACCESS_TOKEN dans le fichier .env du serveur.',
             ]);
@@ -520,6 +522,7 @@ class MediaSearchController extends BaseController
         $apiKey = trim((string) env('YOUTUBE_API_KEY'));
         if ('' === $apiKey) {
             $this->apiErrors['YouTube'] = 'YOUTUBE_API_KEY absent : la recherche vidéo est désactivée.';
+
             return [];
         }
 
@@ -544,12 +547,14 @@ class MediaSearchController extends BaseController
                 $message = (string) ($body['error']['message'] ?? '');
                 $this->apiErrors['YouTube'] = 'YouTube API HTTP '.$status.($message ? ' : '.$message : '.');
                 log_message('warning', $this->apiErrors['YouTube']);
+
                 return [];
             }
 
             $body = json_decode((string) $response->getBody(), true);
             if (!is_array($body)) {
                 $this->apiErrors['YouTube'] = 'Réponse YouTube API invalide.';
+
                 return [];
             }
             $results = [];
@@ -783,6 +788,7 @@ class MediaSearchController extends BaseController
     {
         if ('' === $this->tmdbApiKey && '' === $this->tmdbAccessToken) {
             $this->apiErrors['TMDB'] = 'Identifiant TMDB manquant.';
+
             return [];
         }
 
@@ -808,6 +814,7 @@ class MediaSearchController extends BaseController
                 $detail = is_array($body) ? (string) ($body['status_message'] ?? '') : '';
                 $this->apiErrors['TMDB'] = 'TMDB a répondu HTTP '.$status.($detail ? ' : '.$detail : '.');
                 log_message('warning', 'TMDB HTTP '.$status.' sur '.$path.($detail ? ' : '.$detail : ''));
+
                 return [];
             }
 
@@ -815,6 +822,7 @@ class MediaSearchController extends BaseController
         } catch (\Throwable $e) {
             $this->apiErrors['TMDB'] = 'Impossible de joindre TMDB : '.$e->getMessage();
             log_message('warning', 'TMDB indisponible: '.$e->getMessage());
+
             return [];
         }
     }

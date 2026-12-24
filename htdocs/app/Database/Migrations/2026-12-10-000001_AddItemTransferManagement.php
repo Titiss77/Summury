@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Database\Migrations;
 
@@ -6,7 +8,7 @@ use CodeIgniter\Database\Migration;
 
 class AddItemTransferManagement extends Migration
 {
-    public function up() : void
+    public function up(): void
     {
         // Répare la clé primaire de l'historique des migrations si elle a été créée sans AUTO_INCREMENT.
         // CodeIgniter insère une nouvelle ligne sans fournir la valeur de "id".

@@ -48,7 +48,7 @@ final class ExternalUrlGuard
      * Resolve the destination once and pin cURL to those addresses so DNS cannot
      * change between validation and connection.
      *
-     * @return array<int, list<string>>|array{}|null
+     * @return null|array<int, list<string>>|array{}
      */
     public static function pinnedPublicRequestOptions(string $url): ?array
     {
@@ -101,11 +101,11 @@ final class ExternalUrlGuard
         $port = (int) ($parts['port'] ?? ('https' === $scheme ? 443 : 80));
         $resolve = [];
         foreach ($addresses as $address) {
-            $curlAddress = str_contains($address, ':') ? '[' . $address . ']' : $address;
+            $curlAddress = str_contains($address, ':') ? '['.$address.']' : $address;
             $resolve[] = $curlAddress;
         }
 
-        return [constant('CURLOPT_RESOLVE') => [$host . ':' . $port . ':' . implode(',', $resolve)]];
+        return [constant('CURLOPT_RESOLVE') => [$host.':'.$port.':'.implode(',', $resolve)]];
     }
 
     /**
@@ -113,7 +113,8 @@ final class ExternalUrlGuard
      * DNS is resolved once and pinned to the validated public addresses.
      *
      * @param list<string> $headers
-     * @return array{status: int, body: string}|null
+     *
+     * @return null|array{status: int, body: string}
      */
     public static function fetchPublicHttpUrl(
         string $url,
@@ -161,6 +162,7 @@ final class ExternalUrlGuard
                     }
 
                     $body .= $chunk;
+
                     return strlen($chunk);
                 },
             ];

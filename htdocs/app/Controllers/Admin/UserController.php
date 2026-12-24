@@ -1,11 +1,13 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\RoleManagementPolicy;
 use App\Models\AuditLogModel;
 use App\Models\ItemModel;
-use App\Libraries\RoleManagementPolicy;
 
 class UserController extends BaseController
 {
@@ -65,14 +67,14 @@ class UserController extends BaseController
             'title' => "Modifier l'utilisateur",
             'availableGroups' => $availableGroups,
             'stats' => $stats,
-            'series' => $series
+            'series' => $series,
         ];
 
         return view('admin/users/edit', $data);
     }
 
     /**
-     * Processus de mise à jour des paramètres du profil administrateur / rôles
+     * Processus de mise à jour des paramètres du profil administrateur / rôles.
      *
      * @param mixed $id
      */
@@ -125,6 +127,7 @@ class UserController extends BaseController
         $user->fill($fillData);
         $db = db_connect();
         $db->transBegin();
+
         try {
             if (!$users->save($user)) {
                 throw new \RuntimeException("Échec de l'enregistrement du profil.");
@@ -132,8 +135,8 @@ class UserController extends BaseController
             if (is_string($newGroup) && '' !== $newGroup) {
                 $user->syncGroups($newGroup);
             }
-            if ($db->transStatus() === false) {
-                throw new \RuntimeException("La transaction de mise à jour du profil a échoué.");
+            if (false === $db->transStatus()) {
+                throw new \RuntimeException('La transaction de mise à jour du profil a échoué.');
             }
             $db->transCommit();
         } catch (\Throwable $e) {
@@ -142,6 +145,7 @@ class UserController extends BaseController
                 'id' => $id,
                 'message' => $e->getMessage(),
             ]);
+
             return redirect()->back()->withInput()->with('error', "Échec de l'enregistrement en base.");
         }
 

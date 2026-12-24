@@ -9,19 +9,16 @@ use CodeIgniter\Debug\ExceptionHandlerInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\Exceptions as ExceptionsConfig;
-use Throwable;
 
 /**
  * Centralise les exceptions PHP avant de déléguer l'affichage à CodeIgniter.
  */
 class BugReportExceptionHandler implements ExceptionHandlerInterface
 {
-    public function __construct(private ExceptionsConfig $config)
-    {
-    }
+    public function __construct(private ExceptionsConfig $config) {}
 
     public function handle(
-        Throwable $exception,
+        \Throwable $exception,
         RequestInterface $request,
         ResponseInterface $response,
         int $statusCode,
@@ -38,7 +35,7 @@ class BugReportExceptionHandler implements ExceptionHandlerInterface
             BugReportLogger::capture(
                 'exception',
                 $statusCode >= 500 ? 'critical' : 'warning',
-                $exception::class . ': ' . $exception->getMessage(),
+                $exception::class.': '.$exception->getMessage(),
                 [
                     'exception_class' => $exception::class,
                     'file' => clean_path($exception->getFile()),

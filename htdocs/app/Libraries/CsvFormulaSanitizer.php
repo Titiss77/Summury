@@ -13,8 +13,8 @@ final class CsvFormulaSanitizer
         }
 
         $text = (string) $value;
-        if (preg_match('/^[\p{Z}\s]*[=+@-]/u', $text) === 1) {
-            return "'" . $text;
+        if (1 === preg_match('/^[\p{Z}\s]*[=+@-]/u', $text)) {
+            return "'".$text;
         }
 
         return $text;

@@ -1,4 +1,7 @@
-<?php echo $this->extend('layout'); ?>
+<?php
+use App\Libraries\AvatarCatalog;
+
+echo $this->extend('layout'); ?>
 
 <?php echo $this->section('content'); ?>
 <!-- Implémentation de Simple DataTables pour trier et paginer les utilisateurs (JS) -->
@@ -40,7 +43,7 @@
                         <td class="php-css-nwy5in"><?php echo esc($user->id); ?></td>
                         <td>
                             <div class="php-css-j66r9p">
-                                <?php echo \App\Libraries\AvatarCatalog::render($user, 'admin-user-avatar', 28); ?>
+                                <?php echo AvatarCatalog::render($user, 'admin-user-avatar', 28); ?>
                                 <strong><?php echo esc($user->username); ?></strong>
                             </div>
                         </td>
@@ -54,22 +57,22 @@
                         <td class="php-css-1vkpsqq"><?php echo esc($user->email); ?></td>
                         <td>
                             <div class="action-links">
-                                <a href="<?php echo base_url('a/u/' . $user->id); ?>"
+                                <a href="<?php echo base_url('a/u/'.$user->id); ?>"
                                     class="btn-action btn-edit">Modifier</a>
                                 <?php if ($user->isBanned()) { ?>
-                                <form action="<?php echo base_url('a/u/' . $user->id . '/b'); ?>" method="post"
+                                <form action="<?php echo base_url('a/u/'.$user->id.'/b'); ?>" method="post"
                                     class="php-css-cucers">
                                     <?php echo csrf_field(); ?>
                                     <button type="submit" class="btn-action btn-unban php-css-1a9swb9"
-                                       
+
                                         onclick="return confirm('Réhabiliter cet utilisateur ?')">Débannir</button>
                                 </form>
                                 <?php } else { ?>
-                                <form action="<?php echo base_url('a/u/' . $user->id . '/x'); ?>" method="post"
+                                <form action="<?php echo base_url('a/u/'.$user->id.'/x'); ?>" method="post"
                                     class="php-css-cucers">
                                     <?php echo csrf_field(); ?>
                                     <button type="submit" class="btn-action btn-ban php-css-1a9swb9"
-                                       
+
                                         onclick="return confirm('Suspendre ce compte ?')">Bannir</button>
                                 </form>
                                 <?php } ?>

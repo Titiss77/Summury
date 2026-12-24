@@ -5,43 +5,43 @@ echo $this->section('content');
 
 <main class="community-profile-page">
     <section class="community-profile-hero">
-        <?php if ($avatarUrl) : ?><img class="community-profile-avatar" src="<?= esc($avatarUrl) ?>" alt="" loading="lazy"><?php else : ?><div class="community-profile-avatar community-profile-initial"><?= esc(mb_strtoupper(mb_substr($member->username, 0, 1))) ?></div><?php endif; ?>
+        <?php if ($avatarUrl) { ?><img class="community-profile-avatar" src="<?php echo esc($avatarUrl); ?>" alt="" loading="lazy"><?php } else { ?><div class="community-profile-avatar community-profile-initial"><?php echo esc(mb_strtoupper(mb_substr($member->username, 0, 1))); ?></div><?php } ?>
         <div class="community-profile-info">
-            <h2><?= esc($member->username) ?></h2>
-            <p>Membre Summury depuis <?= esc(date('m/Y', strtotime((string) $member->created_at))) ?></p>
+            <h2><?php echo esc($member->username); ?></h2>
+            <p>Membre Summury depuis <?php echo esc(date('m/Y', strtotime((string) $member->created_at))); ?></p>
             <div class="community-profile-stats">
-                <span><strong><?= $followersCount ?></strong> abonnés</span>
-                <span><strong><?= $followingCount ?></strong> abonnements</span>
-                <span><strong><?= $publicItemsCount ?></strong> œuvres publiques affichées</span>
+                <span><strong><?php echo $followersCount; ?></strong> abonnés</span>
+                <span><strong><?php echo $followingCount; ?></strong> abonnements</span>
+                <span><strong><?php echo $publicItemsCount; ?></strong> œuvres publiques affichées</span>
             </div>
         </div>
-        <?php if (!$isOwnProfile) : ?>
+        <?php if (!$isOwnProfile) { ?>
         <div class="community-profile-follow php-css-1vgc6ll">
-        <form method="post" action="<?= base_url('messages/start/' . (int) $member->id) ?>">
-            <?= csrf_field() ?>
+        <form method="post" action="<?php echo base_url('messages/start/'.(int) $member->id); ?>">
+            <?php echo csrf_field(); ?>
             <button type="submit" class="secondary">Envoyer un message</button>
         </form>
-        <form method="post" action="<?= base_url('community/' . ($isFollowing ? 'unfollow' : 'follow') . '/' . (int) $member->id) ?>">
-            <?= csrf_field() ?>
-            <button type="submit" class="<?= $isFollowing ? 'secondary' : '' ?>"><?= $isFollowing ? 'Ne plus suivre' : 'Suivre ce membre' ?></button>
+        <form method="post" action="<?php echo base_url('community/'.($isFollowing ? 'unfollow' : 'follow').'/'.(int) $member->id); ?>">
+            <?php echo csrf_field(); ?>
+            <button type="submit" class="<?php echo $isFollowing ? 'secondary' : ''; ?>"><?php echo $isFollowing ? 'Ne plus suivre' : 'Suivre ce membre'; ?></button>
         </form>
         </div>
-        <?php endif; ?>
+        <?php } ?>
     </section>
 
     <h3 class="php-css-4y4qie">Collection publique</h3>
-    <?php if (!empty($publicItems)) : ?>
+    <?php if (!empty($publicItems)) { ?>
     <div class="community-profile-grid">
-        <?php foreach ($publicItems as $item) : ?>
+        <?php foreach ($publicItems as $item) { ?>
         <article class="community-profile-item">
-            <?php if (!empty($item->image)) : ?><img src="<?= esc($item->image) ?>" alt="" loading="lazy"><?php else : ?><div class="community-profile-item-placeholder"></div><?php endif; ?>
+            <?php if (!empty($item->image)) { ?><img src="<?php echo esc($item->image); ?>" alt="" loading="lazy"><?php } else { ?><div class="community-profile-item-placeholder"></div><?php } ?>
             <div class="community-profile-item-body">
-                <strong><?= esc($item->titre) ?></strong>
-                <small><?= esc($item->division_nom ?? 'Collection') ?> · <?= esc($item->status ?? '') ?></small>
+                <strong><?php echo esc($item->titre); ?></strong>
+                <small><?php echo esc($item->division_nom ?? 'Collection'); ?> · <?php echo esc($item->status ?? ''); ?></small>
             </div>
         </article>
-        <?php endforeach; ?>
+        <?php } ?>
     </div>
-    <?php else : ?><div class="community-profile-empty">Ce membre n'a pas encore d'œuvre publique.</div><?php endif; ?>
+    <?php } else { ?><div class="community-profile-empty">Ce membre n'a pas encore d'œuvre publique.</div><?php } ?>
 </main>
 <?php echo $this->endSection(); ?>

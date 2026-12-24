@@ -12,7 +12,7 @@ final class AvatarCatalog
     /**
      * Cache en mémoire pour la durée de la requête HTTP courante.
      *
-     * @var array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>|null
+     * @var null|array<int, array{id: int, label: string, url: string, raw_url: string, local: bool, categorie: string}>
      */
     private static ?array $cache = null;
 
@@ -42,12 +42,13 @@ final class AvatarCatalog
                 ->orderBy('categorie', 'ASC')
                 ->orderBy('id', 'ASC')
                 ->get()
-                ->getResultArray();
+                ->getResultArray()
+            ;
 
             foreach ($rows as $row) {
                 $id = (int) ($row['id'] ?? 0);
                 $rawUrl = trim((string) ($row['url'] ?? ''));
-                $isLocal = (int) ($row['local'] ?? 1) === 1;
+                $isLocal = 1 === (int) ($row['local'] ?? 1);
                 $categorie = trim((string) ($row['categorie'] ?? ''));
 
                 if ($id <= 0 || '' === $rawUrl) {
@@ -55,18 +56,18 @@ final class AvatarCatalog
                 }
 
                 $map[$id] = [
-                    'id'        => $id,
-                    'label'     => self::extractLabel($rawUrl, $id),
-                    'url'       => self::resolveUrl($rawUrl, $isLocal),
-                    'raw_url'   => $rawUrl,
-                    'local'     => $isLocal,
+                    'id' => $id,
+                    'label' => self::extractLabel($rawUrl, $id),
+                    'url' => self::resolveUrl($rawUrl, $isLocal),
+                    'raw_url' => $rawUrl,
+                    'local' => $isLocal,
                     'categorie' => '' !== $categorie ? $categorie : 'Autres',
                 ];
             }
 
             cache()->save(self::CACHE_KEY, $map, self::CACHE_TTL);
         } catch (\Throwable $e) {
-            log_message('error', '[AvatarCatalog] Erreur lecture table avatar : ' . $e->getMessage());
+            log_message('error', '[AvatarCatalog] Erreur lecture table avatar : '.$e->getMessage());
         }
 
         self::$cache = $map;
@@ -132,8 +133,8 @@ final class AvatarCatalog
     {
         $avatarId = $user->avatar ?? null;
         $username = (string) ($user->username ?? 'U');
-        $initial  = mb_strtoupper(mb_substr($username, 0, 1));
-        $url      = self::getUrlById($avatarId);
+        $initial = mb_strtoupper(mb_substr($username, 0, 1));
+        $url = self::getUrlById($avatarId);
 
         if (null !== $url) {
             return sprintf(
@@ -182,7 +183,7 @@ final class AvatarCatalog
 
         $clean = ltrim($rawUrl, '/');
         if (!str_starts_with($clean, 'avatar/')) {
-            $clean = 'avatar/' . $clean;
+            $clean = 'avatar/'.$clean;
         }
 
         return base_url($clean);
@@ -193,7 +194,7 @@ final class AvatarCatalog
         $path = parse_url($rawUrl, PHP_URL_PATH) ?: $rawUrl;
         $filename = pathinfo($path, PATHINFO_FILENAME);
         if ('' === $filename) {
-            return 'Avatar #' . $id;
+            return 'Avatar #'.$id;
         }
 
         return ucfirst(str_replace(['-', '_'], ' ', $filename));

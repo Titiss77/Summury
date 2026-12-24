@@ -63,7 +63,7 @@
                         <div class="php-css-1y8tz7n">
                             <span class="badge badge-season">S. <span
                                     id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                        echo ' / ' . htmlspecialchars($item->total_saisons);
+                                        echo ' / '.htmlspecialchars($item->total_saisons);
                                     } ?></span>
                         </div>
                         <?php } ?>
@@ -72,7 +72,7 @@
                         <div class="php-css-1y8tz7n">
                             <span class="badge badge-episode">Ép. <span
                                     id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->episode); ?></span><?php if (!empty($item->total_episodes)) {
-                                        echo ' / ' . htmlspecialchars((string) $item->total_episodes);
+                                        echo ' / '.htmlspecialchars((string) $item->total_episodes);
                                     } ?></span>
                         </div>
                         <?php } ?>
@@ -89,7 +89,7 @@
             </a>
 
             <div class="card-actions-bottom php-css-1bm3fuh">
-                <form action="<?php echo base_url('rr/' . $item->id); ?>" method="post"
+                <form action="<?php echo base_url('rr/'.$item->id); ?>" method="post"
                     class="php-css-cucers">
                     <?php echo csrf_field(); ?>
                     <button type="submit" class="btn-icon btn-edit-sm php-css-1qkbaty"
@@ -97,7 +97,7 @@
                         Restaurer
                     </button>
                 </form>
-                <form action="<?php echo base_url('rd/' . $item->id); ?>" method="post"
+                <form action="<?php echo base_url('rd/'.$item->id); ?>" method="post"
                     class="php-css-cucers">
                     <?php echo csrf_field(); ?>
                     <button type="submit"

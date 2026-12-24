@@ -10,13 +10,13 @@
 
     <!-- STYLES -->
     <?php
-    $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $welcomeCssVersion = file_exists(FCPATH . 'assets/css/global/welcome-message.css') ? filemtime(FCPATH . 'assets/css/global/welcome-message.css') : '1';
+    $rootCssVersion = file_exists(FCPATH.'assets/css/global/root.css') ? filemtime(FCPATH.'assets/css/global/root.css') : '1';
+    $welcomeCssVersion = file_exists(FCPATH.'assets/css/global/welcome-message.css') ? filemtime(FCPATH.'assets/css/global/welcome-message.css') : '1';
     ?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/welcome-message.css?v=' . $welcomeCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v='.$rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/welcome-message.css?v='.$welcomeCssVersion); ?>">
 
-    
+
 </head>
 
 <body>

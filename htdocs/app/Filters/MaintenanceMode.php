@@ -8,7 +8,6 @@ use App\Libraries\MaintenanceModePolicy;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use Throwable;
 
 final class MaintenanceMode implements FilterInterface
 {
@@ -24,9 +23,9 @@ final class MaintenanceMode implements FilterInterface
 
                 if (auth()->loggedIn()) {
                     $user = auth()->user();
-                    $isPrivileged = $user !== null && $user->inGroup('admin', 'superadmin');
+                    $isPrivileged = null !== $user && $user->inGroup('admin', 'superadmin');
                 }
-            } catch (Throwable $exception) {
+            } catch (\Throwable $exception) {
                 // En cas d'échec de lecture de la session, l'accès reste bloqué.
                 log_message('warning', '[Maintenance] Vérification du rôle administrateur impossible : {message}', [
                     'message' => $exception->getMessage(),
@@ -43,7 +42,7 @@ final class MaintenanceMode implements FilterInterface
             'Summury est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.'
         ));
 
-        if ($message === '') {
+        if ('' === $message) {
             $message = 'Summury est temporairement indisponible. Nous effectuons une maintenance afin d’améliorer le service.';
         }
 
@@ -54,12 +53,13 @@ final class MaintenanceMode implements FilterInterface
             ->setStatusCode(503)
             ->setHeader('Retry-After', (string) $retryAfter)
             ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
-            ->setHeader('X-Robots-Tag', 'noindex, nofollow');
+            ->setHeader('X-Robots-Tag', 'noindex, nofollow')
+        ;
 
         $accept = strtolower($request->getHeaderLine('Accept'));
         $requestedWith = strtolower($request->getHeaderLine('X-Requested-With'));
 
-        if (str_contains($accept, 'application/json') || $requestedWith === 'xmlhttprequest') {
+        if (str_contains($accept, 'application/json') || 'xmlhttprequest' === $requestedWith) {
             return $response->setJSON([
                 'status' => 503,
                 'error' => 'maintenance',
@@ -73,7 +73,5 @@ final class MaintenanceMode implements FilterInterface
         ]));
     }
 
-    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void
-    {
-    }
+    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void {}
 }

@@ -12,9 +12,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 class ErrorLogger implements FilterInterface
 {
-    public function before(RequestInterface $request, $arguments = null): void
-    {
-    }
+    public function before(RequestInterface $request, $arguments = null): void {}
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void
     {
@@ -30,6 +28,7 @@ class ErrorLogger implements FilterInterface
                 'method' => $method,
                 'path' => $path,
             ]);
+
             return;
         }
 
@@ -38,7 +37,7 @@ class ErrorLogger implements FilterInterface
             BugReportLogger::capture(
                 'http',
                 $severity,
-                'Réponse HTTP ' . $status,
+                'Réponse HTTP '.$status,
                 [
                     'status' => $status,
                     'route' => $path,

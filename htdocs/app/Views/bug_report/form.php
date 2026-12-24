@@ -31,7 +31,7 @@
             <label for="bug-expected">Résultat attendu (facultatif)</label>
             <textarea id="bug-expected" name="expected" rows="2" maxlength="1000"><?php echo esc(old('expected')); ?></textarea>
         </div>
-        <input type="hidden" name="page" value="<?php echo esc('/' . trim((string) uri_string(), '/')); ?>">
+        <input type="hidden" name="page" value="<?php echo esc('/'.trim((string) uri_string(), '/')); ?>">
         <button type="submit" class="btn btn-primary">Envoyer le signalement</button>
     </form>
 </div>

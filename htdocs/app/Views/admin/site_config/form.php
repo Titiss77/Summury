@@ -60,7 +60,7 @@
         <div class="form-group">
             <div class="form-check">
                 <input type="checkbox" id="is_active" name="is_active" class="form-check-input" value="1"
-                    <?php echo (!isset($config) || $config['is_active'] == 1) ? 'checked' : ''; ?>>
+                    <?php echo (!isset($config) || 1 == $config['is_active']) ? 'checked' : ''; ?>>
                 <label for="is_active" class="form-check-label php-css-6e5w1p"
                    >Activer le parsing pour ce domaine</label>
             </div>

@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
@@ -38,7 +40,7 @@ class ItemController extends BaseController
             ];
 
             foreach ($fieldsToCompare as $field => $label) {
-                $oldValue = $revision['original_' . $field] ?? '';
+                $oldValue = $revision['original_'.$field] ?? '';
                 $newValue = $revision[$field] ?? '';
 
                 if ('date_sortie' === $field && (!empty($oldValue) || !empty($newValue))) {
@@ -70,26 +72,29 @@ class ItemController extends BaseController
         $item = $itemModel->find($id);
 
         if ($item) {
-            if ((int) $item->id_division === ItemModel::PERSONAL_DIVISION_ID) {
+            if (ItemModel::PERSONAL_DIVISION_ID === (int) $item->id_division) {
                 if (!$itemModel->update($id, [
                     'is_public' => 0,
-                    'status' => $item->status === 'Public' ? 'Aucun' : $item->status,
+                    'status' => 'Public' === $item->status ? 'Aucun' : $item->status,
                 ])) {
                     log_message('error', '[Moderation] Échec protection carte personnelle {id}.', ['id' => $id]);
+
                     return redirect()->back()->with('error', 'Impossible de mettre cette carte à jour.');
                 }
                 (new AuditLogModel())->logAction('Modération : Carte personnelle gardée privée', "La carte personnelle ID {$id} ('{$item->titre}') ne peut pas être publiée.");
+
                 return redirect()->back()->with('error', 'Cette carte appartient à la division Personnelles et ne peut pas être publiée.');
             }
 
             if (!$itemModel->update($id, [
                 'is_public' => 1,
-                'status'    => 'Public',
+                'status' => 'Public',
             ])) {
                 log_message('error', '[Moderation] Échec approbation carte {id}: {errors}', [
                     'id' => $id,
                     'errors' => json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de publier cette carte.');
             }
             (new AuditLogModel())->logAction('Modération : Approbation Carte', "Le SuperAdmin a validé la nouvelle publication de la carte ID {$id} ('{$item->titre}').");
@@ -106,12 +111,13 @@ class ItemController extends BaseController
         if ($item) {
             if (!$itemModel->update($id, [
                 'is_public' => 0,
-                'status'    => 'Aucun',
+                'status' => 'Aucun',
             ])) {
                 log_message('error', '[Moderation] Échec refus carte {id}: {errors}', [
                     'id' => $id,
                     'errors' => json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de refuser cette carte.');
             }
             (new AuditLogModel())->logAction('Modération : Refus Carte', "Le SuperAdmin a refusé la publication de la carte ID {$id} ('{$item->titre}'). Rétrogradation en privée.");
@@ -156,14 +162,14 @@ class ItemController extends BaseController
 
             try {
                 if (!$itemModel->update($revision['original_item_id'], $updateData)) {
-                    throw new \RuntimeException('Échec de mise à jour de la carte : ' . json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE));
+                    throw new \RuntimeException('Échec de mise à jour de la carte : '.json_encode($itemModel->errors(), JSON_UNESCAPED_UNICODE));
                 }
 
                 if (!$revisionModel->update($revisionId, ['revision_status' => 'approved'])) {
-                    throw new \RuntimeException('Échec de mise à jour du statut de la révision : ' . json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE));
+                    throw new \RuntimeException('Échec de mise à jour du statut de la révision : '.json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE));
                 }
 
-                if ($db->transStatus() === false) {
+                if (false === $db->transStatus()) {
                     throw new \RuntimeException('La transaction de modération a échoué.');
                 }
 
@@ -174,6 +180,7 @@ class ItemController extends BaseController
                     'id' => $revisionId,
                     'message' => $e->getMessage(),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible d’approuver cette modification. Aucune modification partielle n’a été conservée.');
             }
 
@@ -197,7 +204,7 @@ class ItemController extends BaseController
         $revisionModel = new ItemRevisionModel();
         $revision = $revisionModel->find($revisionId);
 
-        if (!$revision || $revision['revision_status'] !== 'pending') {
+        if (!$revision || 'pending' !== $revision['revision_status']) {
             return redirect()->back()->with('error', 'Révision introuvable ou déjà traitée.');
         }
 
@@ -206,6 +213,7 @@ class ItemController extends BaseController
                 'id' => $revisionId,
                 'errors' => json_encode($revisionModel->errors(), JSON_UNESCAPED_UNICODE),
             ]);
+
             return redirect()->back()->with('error', 'Impossible de refuser cette modification.');
         }
 
@@ -235,12 +243,12 @@ class ItemController extends BaseController
 
             foreach ($associatedReports as $report) {
                 $host = $this->normalizeReportHost((string) ($report['url_testee'] ?? ''));
-                $remainingCards = $host === null ? [] : array_values(array_filter(
+                $remainingCards = null === $host ? [] : array_values(array_filter(
                     $this->activeCardsForReportHost($host),
                     static fn ($card) => (int) $card->id !== (int) $id
                 ));
 
-                if ($remainingCards !== []) {
+                if ([] !== $remainingCards) {
                     if (!$cronLogModel->update($report['id'], [
                         'item_id' => $remainingCards[0]->id,
                         'titre' => $remainingCards[0]->titre,
@@ -270,7 +278,7 @@ class ItemController extends BaseController
                 throw new \RuntimeException('Échec de la suppression définitive de la carte.');
             }
 
-            if ($db->transStatus() === false) {
+            if (false === $db->transStatus()) {
                 throw new \RuntimeException('La transaction de suppression a échoué.');
             }
 
@@ -281,6 +289,7 @@ class ItemController extends BaseController
                 'id' => $id,
                 'message' => $e->getMessage(),
             ]);
+
             return redirect()->back()->with('error', 'Impossible de supprimer définitivement cette carte. Aucune modification partielle n’a été conservée.');
         }
 
@@ -295,17 +304,18 @@ class ItemController extends BaseController
             ->select('id AS item_id, titre, lien AS url_testee')
             ->where('link_status', 'dead')
             ->where('deleted_at', null)
-            ->get()->getResultArray();
+            ->get()->getResultArray()
+        ;
 
         $domains = [];
         $normalizedDeadItems = [];
         foreach ($deadItems as $deadItem) {
             $domain = $this->normalizeReportHost((string) ($deadItem['url_testee'] ?? ''));
-            if ($domain === null) {
+            if (null === $domain) {
                 continue;
             }
             $domains[$domain] = $domain;
-            $deadItem['url_testee'] = 'https://' . $domain . '/';
+            $deadItem['url_testee'] = 'https://'.$domain.'/';
             $normalizedDeadItems[] = $deadItem;
         }
         $domains = array_values($domains);
@@ -315,120 +325,55 @@ class ItemController extends BaseController
         $validDomains = [];
         foreach ($whitelistModel->getAllOrdered() as $entry) {
             $host = $this->normalizeReportHost((string) ($entry['domain'] ?? ''));
-            if ($host === null) {
+            if (null === $host) {
                 continue;
             }
 
-            $url = 'https://' . $host . '/';
-            if (! ExternalUrlGuard::isPublicHttpUrl($url)) {
+            $url = 'https://'.$host.'/';
+            if (!ExternalUrlGuard::isPublicHttpUrl($url)) {
                 continue;
             }
 
             $validDomains[] = [
-                'id'           => (int) $entry['id'],
-                'host'         => $host,
-                'url'          => $url,
-                'created_at'   => $entry['created_at'] ?? null,
+                'id' => (int) $entry['id'],
+                'host' => $host,
+                'url' => $url,
+                'created_at' => $entry['created_at'] ?? null,
                 'is_protected' => $whitelistModel->isProtectionActive($entry['created_at'] ?? null),
-                'expires_at'   => $whitelistModel->getProtectionExpiresAt($entry['created_at'] ?? null),
+                'expires_at' => $whitelistModel->getProtectionExpiresAt($entry['created_at'] ?? null),
             ];
         }
 
         return view('admin/items/dead_links', [
-            'deadItems'      => $normalizedDeadItems,
+            'deadItems' => $normalizedDeadItems,
             'pendingReports' => (new CronLogModel())->where('task_name', CronLogModel::TASK_PENDING_USER_REPORT)->orderBy('last_run', 'ASC')->findAll(),
-            'domains'        => $domains,
-            'validDomains'   => $validDomains,
+            'domains' => $domains,
+            'validDomains' => $validDomains,
         ]);
-    }
-
-    /**
-     * Protège le nouveau domaine après une correction administrative et retire
-     * l'ancienne alerte uniquement si aucune autre carte ne la justifie.
-     */
-    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
-    {
-        $oldHost = $this->normalizeReportHost($oldUrl);
-        $newHost = $this->normalizeReportHost($newUrl);
-
-        if ($newHost !== null) {
-            (new WhitelistModel())->upsertDomain($newHost);
-        }
-
-        if ($oldHost === null) {
-            return;
-        }
-
-        $items = db_connect()->table('item')
-            ->select('lien')
-            ->where('deleted_at', null)
-            ->whereIn('link_status', ['reported', 'dead'])
-            ->get()->getResultArray();
-
-        foreach ($items as $item) {
-            if ($this->normalizeReportHost((string) ($item['lien'] ?? '')) === $oldHost) {
-                return;
-            }
-        }
-
-        $cronLogs = new CronLogModel();
-        $logs = $cronLogs->whereIn('task_name', [
-            CronLogModel::TASK_PENDING_USER_REPORT,
-            CronLogModel::TASK_CONFIRMED_DEAD,
-        ])->findAll();
-
-        foreach ($logs as $log) {
-            if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
-                $cronLogs->delete((int) $log['id']);
-            }
-        }
-    }
-
-    private function normalizeReportHost(string $url): ?string
-    {
-        if (! preg_match('~^https?://~i', $url) && ! str_starts_with($url, '//')) {
-            $url = 'https://' . $url;
-        } elseif (str_starts_with($url, '//')) {
-            $url = 'https:' . $url;
-        }
-        $host = parse_url($url, PHP_URL_HOST);
-        if (! is_string($host) || $host === '') {
-            return null;
-        }
-        return (string) preg_replace('/^www\./i', '', strtolower(rtrim($host, '.')));
-    }
-
-    private function activeCardsForReportHost(string $host): array
-    {
-        $candidates = (new ItemModel())->getActiveNonPersonalCandidatesByHost($host);
-
-        return array_values(array_filter(
-            $candidates,
-            fn ($item) => $this->normalizeReportHost((string) $item->lien) === $host
-        ));
     }
 
     public function approveUserLinkReport(string $id)
     {
-        if (! ctype_digit($id) || (int) $id < 1) {
+        if (!ctype_digit($id) || (int) $id < 1) {
             return redirect()->back()->with('error', 'Identifiant de signalement invalide.');
         }
         $id = (int) $id;
         $cronLogs = new CronLogModel();
         $report = $cronLogs->find($id);
-        if (! $report || $report['task_name'] !== CronLogModel::TASK_PENDING_USER_REPORT) {
+        if (!$report || CronLogModel::TASK_PENDING_USER_REPORT !== $report['task_name']) {
             return redirect()->back()->with('error', 'Ce signalement est introuvable ou déjà traité.');
         }
 
         $host = $this->normalizeReportHost((string) $report['url_testee']);
-        if ($host === null) {
+        if (null === $host) {
             return redirect()->back()->with('error', 'Le domaine du signalement est invalide.');
         }
         $db = db_connect();
         $db->transBegin();
+
         try {
             $cards = $this->activeCardsForReportHost($host);
-            if ($cards === []) {
+            if ([] === $cards) {
                 throw new \RuntimeException('Aucune carte active ne correspond à ce domaine.');
             }
             $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
@@ -440,50 +385,53 @@ class ItemController extends BaseController
 
             if (!$cronLogs->update($id, [
                 'task_name' => CronLogModel::TASK_CONFIRMED_DEAD,
-                'url_testee' => 'https://' . $host . '/',
+                'url_testee' => 'https://'.$host.'/',
                 'code_erreur' => 0,
             ])) {
                 throw new \RuntimeException('Échec de mise à jour du signalement.');
             }
-            (new AuditLogModel())->logAction('Signalement confirmé', "Domaine {$host} confirmé comme mort par l’administration (" . count($cards) . ' carte(s)).');
-            if (! $db->transStatus()) {
+            (new AuditLogModel())->logAction('Signalement confirmé', "Domaine {$host} confirmé comme mort par l’administration (".count($cards).' carte(s)).');
+            if (!$db->transStatus()) {
                 throw new \RuntimeException('La transaction de modération a échoué.');
             }
             $db->transCommit();
+
             return redirect()->back()->with('message', "Le domaine {$host} est confirmé comme mort.");
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Échec de confirmation du signalement {id}: {message}', ['id' => $id, 'message' => $e->getMessage()]);
+
             return redirect()->back()->with('error', 'Le signalement n’a pas pu être confirmé.');
         }
     }
 
     public function rejectUserLinkReport(string $id)
     {
-        if (! ctype_digit($id) || (int) $id < 1) {
+        if (!ctype_digit($id) || (int) $id < 1) {
             return redirect()->back()->with('error', 'Identifiant de signalement invalide.');
         }
         $id = (int) $id;
         $cronLogs = new CronLogModel();
         $report = $cronLogs->find($id);
-        if (! $report || $report['task_name'] !== CronLogModel::TASK_PENDING_USER_REPORT) {
+        if (!$report || CronLogModel::TASK_PENDING_USER_REPORT !== $report['task_name']) {
             return redirect()->back()->with('error', 'Ce signalement est introuvable ou déjà traité.');
         }
 
         $host = $this->normalizeReportHost((string) $report['url_testee']);
-        if ($host === null) {
+        if (null === $host) {
             return redirect()->back()->with('error', 'Le domaine du signalement est invalide.');
         }
         $db = db_connect();
         $db->transBegin();
+
         try {
             $reportedIds = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
-                if ($card->link_status === 'reported') {
+                if ('reported' === $card->link_status) {
                     $reportedIds[] = (int) $card->id;
                 }
             }
-            if ($reportedIds !== []) {
+            if ([] !== $reportedIds) {
                 if (!$db->table('item')
                     ->whereIn('id', $reportedIds)
                     ->update(['link_status' => 'ok', 'updated_at' => date('Y-m-d H:i:s')])) {
@@ -496,22 +444,24 @@ class ItemController extends BaseController
             }
             (new WhitelistModel())->upsertDomain($host);
 
-            (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de " . WhitelistModel::PROTECTION_DAYS . " jours appliqué.");
-            if (! $db->transStatus()) {
+            (new AuditLogModel())->logAction('Signalement rejeté', "Signalement du domaine {$host} rejeté par l’administration; délai de protection de ".WhitelistModel::PROTECTION_DAYS.' jours appliqué.');
+            if (!$db->transStatus()) {
                 throw new \RuntimeException('La transaction de modération a échoué.');
             }
             $db->transCommit();
-            return redirect()->back()->with('message', "Signalement rejeté. {$host} est protégé contre les nouveaux signalements pendant " . WhitelistModel::PROTECTION_DAYS . " jours.");
+
+            return redirect()->back()->with('message', "Signalement rejeté. {$host} est protégé contre les nouveaux signalements pendant ".WhitelistModel::PROTECTION_DAYS.' jours.');
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Échec du rejet du signalement {id}: {message}', ['id' => $id, 'message' => $e->getMessage()]);
+
             return redirect()->back()->with('error', 'Le signalement n’a pas pu être rejeté.');
         }
     }
 
     public function declareValidDomainDead(string $id)
     {
-        if (! ctype_digit($id) || (int) $id < 1) {
+        if (!ctype_digit($id) || (int) $id < 1) {
             return redirect()->back()->with('error', 'Identifiant de domaine invalide.');
         }
 
@@ -519,22 +469,23 @@ class ItemController extends BaseController
         $whitelistModel = new WhitelistModel();
         $entry = $whitelistModel->find($id);
 
-        if (! $entry) {
+        if (!$entry) {
             return redirect()->back()->with('error', 'Ce domaine valide est introuvable ou a déjà été retiré.');
         }
 
         $host = $this->normalizeReportHost((string) ($entry['domain'] ?? ''));
-        if ($host === null) {
+        if (null === $host) {
             return redirect()->back()->with('error', 'Le domaine enregistré est invalide.');
         }
 
         $db = db_connect();
         $db->transBegin();
+
         try {
             $cards = $this->activeCardsForReportHost($host);
             $cronLogs = new CronLogModel();
 
-            if ($cards !== []) {
+            if ([] !== $cards) {
                 $cardIds = array_map(static fn ($c): int => (int) $c->id, $cards);
                 if (!$db->table('item')
                     ->whereIn('id', $cardIds)
@@ -558,17 +509,17 @@ class ItemController extends BaseController
                     $logIdsToDelete[] = (int) $log['id'];
                 }
             }
-            if ($logIdsToDelete !== [] && !$cronLogs->whereIn('id', $logIdsToDelete)->delete()) {
+            if ([] !== $logIdsToDelete && !$cronLogs->whereIn('id', $logIdsToDelete)->delete()) {
                 throw new \RuntimeException('Échec de suppression des anciens signalements.');
             }
 
-            if ($cards !== [] && !$cronLogs->insert([
-                'item_id'     => $cards[0]->id,
-                'titre'       => $cards[0]->titre,
-                'url_testee'  => 'https://' . $host . '/',
+            if ([] !== $cards && !$cronLogs->insert([
+                'item_id' => $cards[0]->id,
+                'titre' => $cards[0]->titre,
+                'url_testee' => 'https://'.$host.'/',
                 'code_erreur' => 0,
-                'task_name'   => CronLogModel::TASK_CONFIRMED_DEAD,
-                'last_run'    => date('Y-m-d H:i:s'),
+                'task_name' => CronLogModel::TASK_CONFIRMED_DEAD,
+                'last_run' => date('Y-m-d H:i:s'),
             ])) {
                 throw new \RuntimeException('Échec de création du signalement confirmé.');
             }
@@ -579,13 +530,13 @@ class ItemController extends BaseController
                 "Le domaine {$host} a été retiré des domaines valides et déclaré comme mort par l’administration ({$count} carte(s) impactée(s))."
             );
 
-            if (! $db->transStatus()) {
+            if (!$db->transStatus()) {
                 throw new \RuntimeException('La transaction de passage en lien mort a échoué.');
             }
 
             $db->transCommit();
 
-            if ($count === 0) {
+            if (0 === $count) {
                 return redirect()->back()->with('message', "Le domaine {$host} a été retiré des domaines valides (aucune carte active associée).");
             }
 
@@ -593,9 +544,10 @@ class ItemController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'Échec du passage en lien mort pour le domaine valide {id}: {message}', [
-                'id'      => $id,
+                'id' => $id,
                 'message' => $e->getMessage(),
             ]);
+
             return redirect()->back()->with('error', 'Impossible de déclarer ce domaine comme mort.');
         }
     }
@@ -610,11 +562,11 @@ class ItemController extends BaseController
         $newInput = trim((string) $this->request->getPost('new_domain'));
 
         $parseDomain = static function (string $input): ?string {
-            if ($input === '') {
+            if ('' === $input) {
                 return null;
             }
 
-            $candidate = preg_match('~^https?://~i', $input) ? $input : 'https://' . $input;
+            $candidate = preg_match('~^https?://~i', $input) ? $input : 'https://'.$input;
             $parts = parse_url($candidate);
 
             if (!is_array($parts)
@@ -633,10 +585,10 @@ class ItemController extends BaseController
 
         $oldHostInput = $parseDomain($oldInput);
         $newHost = $parseDomain($newInput);
-        $oldHost = $oldHostInput !== null ? $this->normalizeReportHost($oldHostInput) : null;
+        $oldHost = null !== $oldHostInput ? $this->normalizeReportHost($oldHostInput) : null;
 
-        if ($oldHost === null || $newHost === null
-            || !ExternalUrlGuard::isPublicHttpUrl('https://' . $newHost . '/')) {
+        if (null === $oldHost || null === $newHost
+            || !ExternalUrlGuard::isPublicHttpUrl('https://'.$newHost.'/')) {
             return redirect()->back()->with('error', 'Les deux domaines doivent être des noms de domaine valides, sans chemin ni paramètres.');
         }
 
@@ -662,11 +614,11 @@ class ItemController extends BaseController
                 continue;
             }
 
-            $replacementUrl = $scheme . '://' . $newHost
-                . (isset($parts['port']) ? ':' . $parts['port'] : '')
-                . (string) ($parts['path'] ?? '')
-                . (isset($parts['query']) ? '?' . $parts['query'] : '')
-                . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+            $replacementUrl = $scheme.'://'.$newHost
+                .(isset($parts['port']) ? ':'.$parts['port'] : '')
+                .(string) ($parts['path'] ?? '')
+                .(isset($parts['query']) ? '?'.$parts['query'] : '')
+                .(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
 
             if (!ExternalUrlGuard::isPublicHttpUrl($replacementUrl)) {
                 continue;
@@ -674,15 +626,15 @@ class ItemController extends BaseController
 
             $itemIds[] = (int) $item->id;
             $batchData[] = [
-                'id'          => (int) $item->id,
-                'lien'        => $replacementUrl,
+                'id' => (int) $item->id,
+                'lien' => $replacementUrl,
                 'link_status' => 'ok',
-                'updated_at'  => $now,
+                'updated_at' => $now,
             ];
         }
 
         $count = count($batchData);
-        if ($count === 0) {
+        if (0 === $count) {
             return redirect()->back()->with('error', "Aucune carte ne référence exactement le domaine '{$oldHost}'.");
         }
 
@@ -690,7 +642,7 @@ class ItemController extends BaseController
         $db->transBegin();
 
         try {
-            if ($db->table('item')->updateBatch($batchData, 'id') === false) {
+            if (false === $db->table('item')->updateBatch($batchData, 'id')) {
                 throw new \RuntimeException('Échec de la mise à jour des liens.');
             }
 
@@ -700,7 +652,7 @@ class ItemController extends BaseController
                 throw new \RuntimeException('Échec du nettoyage des signalements associés.');
             }
 
-            if ($db->transStatus() === false) {
+            if (false === $db->transStatus()) {
                 throw new \RuntimeException('La transaction de remplacement de domaine a échoué.');
             }
 
@@ -712,6 +664,7 @@ class ItemController extends BaseController
                 'new' => $newHost,
                 'message' => $e->getMessage(),
             ]);
+
             return redirect()->back()->with('error', 'Impossible de remplacer le domaine. Aucune modification partielle n’a été conservée.');
         }
 
@@ -735,7 +688,7 @@ class ItemController extends BaseController
         $host = $this->normalizeReportHost($url) ?? '';
         $count = 0;
 
-        if ($host !== '') {
+        if ('' !== $host) {
             $idsToRestore = [];
             foreach ($this->activeCardsForReportHost($host) as $card) {
                 if (in_array($card->link_status, ['dead', 'reported'], true)) {
@@ -761,11 +714,11 @@ class ItemController extends BaseController
                         $logIdsToDelete[] = (int) $log['id'];
                     }
                 }
-                if ($logIdsToDelete !== [] && !$cronLogModel->whereIn('id', $logIdsToDelete)->delete()) {
+                if ([] !== $logIdsToDelete && !$cronLogModel->whereIn('id', $logIdsToDelete)->delete()) {
                     throw new \RuntimeException('Échec de suppression des alertes confirmées.');
                 }
 
-                if ($db->transStatus() === false) {
+                if (false === $db->transStatus()) {
                     throw new \RuntimeException('La transaction de correction du faux négatif a échoué.');
                 }
 
@@ -776,12 +729,81 @@ class ItemController extends BaseController
                     'host' => $host,
                     'message' => $e->getMessage(),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de corriger cette alerte. Aucune modification partielle n’a été conservée.');
             }
         }
 
-        (new AuditLogModel())->logAction('Faux Négatif', "L'alerte pour le domaine {$url} a été ignorée ({$count} cartes restaurées) et mise en whitelist temporaire pour " . WhitelistModel::PROTECTION_DAYS . " jours.");
+        (new AuditLogModel())->logAction('Faux Négatif', "L'alerte pour le domaine {$url} a été ignorée ({$count} cartes restaurées) et mise en whitelist temporaire pour ".WhitelistModel::PROTECTION_DAYS.' jours.');
 
-        return redirect()->back()->with('message', "Alerte retirée. Le domaine est considéré comme fonctionnel et ne pourra pas être signalé pendant " . WhitelistModel::PROTECTION_DAYS . " jours ({$count} carte(s) restaurée(s)).");
+        return redirect()->back()->with('message', 'Alerte retirée. Le domaine est considéré comme fonctionnel et ne pourra pas être signalé pendant '.WhitelistModel::PROTECTION_DAYS." jours ({$count} carte(s) restaurée(s)).");
+    }
+
+    /**
+     * Protège le nouveau domaine après une correction administrative et retire
+     * l'ancienne alerte uniquement si aucune autre carte ne la justifie.
+     */
+    private function handleAdminDeadLinkUpdate(string $oldUrl, string $newUrl): void
+    {
+        $oldHost = $this->normalizeReportHost($oldUrl);
+        $newHost = $this->normalizeReportHost($newUrl);
+
+        if (null !== $newHost) {
+            (new WhitelistModel())->upsertDomain($newHost);
+        }
+
+        if (null === $oldHost) {
+            return;
+        }
+
+        $items = db_connect()->table('item')
+            ->select('lien')
+            ->where('deleted_at', null)
+            ->whereIn('link_status', ['reported', 'dead'])
+            ->get()->getResultArray()
+        ;
+
+        foreach ($items as $item) {
+            if ($this->normalizeReportHost((string) ($item['lien'] ?? '')) === $oldHost) {
+                return;
+            }
+        }
+
+        $cronLogs = new CronLogModel();
+        $logs = $cronLogs->whereIn('task_name', [
+            CronLogModel::TASK_PENDING_USER_REPORT,
+            CronLogModel::TASK_CONFIRMED_DEAD,
+        ])->findAll();
+
+        foreach ($logs as $log) {
+            if ($this->normalizeReportHost((string) ($log['url_testee'] ?? '')) === $oldHost) {
+                $cronLogs->delete((int) $log['id']);
+            }
+        }
+    }
+
+    private function normalizeReportHost(string $url): ?string
+    {
+        if (!preg_match('~^https?://~i', $url) && !str_starts_with($url, '//')) {
+            $url = 'https://'.$url;
+        } elseif (str_starts_with($url, '//')) {
+            $url = 'https:'.$url;
+        }
+        $host = parse_url($url, PHP_URL_HOST);
+        if (!is_string($host) || '' === $host) {
+            return null;
+        }
+
+        return (string) preg_replace('/^www\./i', '', strtolower(rtrim($host, '.')));
+    }
+
+    private function activeCardsForReportHost(string $host): array
+    {
+        $candidates = (new ItemModel())->getActiveNonPersonalCandidatesByHost($host);
+
+        return array_values(array_filter(
+            $candidates,
+            fn ($item) => $this->normalizeReportHost((string) $item->lien) === $host
+        ));
     }
 }

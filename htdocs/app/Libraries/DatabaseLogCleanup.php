@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Models\CronLogModel;
+
 /**
  * Nettoyage périodique des journaux applicatifs en base de données.
  *
@@ -56,7 +58,7 @@ class DatabaseLogCleanup
                 'last_run',
                 date('Y-m-d H:i:s', time() - (self::REJECTED_REPORT_RETENTION_DAYS * 86400)),
                 'task_name',
-                \App\Models\CronLogModel::TASK_REJECTED_USER_REPORT
+                CronLogModel::TASK_REJECTED_USER_REPORT
             );
 
             $cache->save(self::CACHE_KEY, time(), self::RUN_INTERVAL_SECONDS);
@@ -72,7 +74,7 @@ class DatabaseLogCleanup
             return ['audit_logs' => $auditDeleted, 'cron_logs' => $cronDeleted];
         } catch (\Throwable $e) {
             // Évite de relancer une opération défaillante à chaque requête.
-            if ($cache !== null) {
+            if (null !== $cache) {
                 $cache->save(self::CACHE_KEY, time(), 3600);
             }
             log_message('error', 'Échec du nettoyage automatique des journaux : {message}', [
@@ -86,6 +88,8 @@ class DatabaseLogCleanup
     /**
      * Supprime un nombre limité de lignes anciennes pour éviter les requêtes
      * DELETE trop volumineuses sur les bases des hébergements mutualisés.
+     *
+     * @param mixed $db
      */
     private static function deleteOldRows(
         $db,
@@ -95,32 +99,33 @@ class DatabaseLogCleanup
         ?string $filterColumn = null,
         ?string $filterValue = null
     ): int {
-        if (! $db->tableExists($table)) {
+        if (!$db->tableExists($table)) {
             return 0;
         }
 
         $deleted = 0;
 
-        for ($batch = 0; $batch < self::MAX_BATCHES_PER_TABLE; $batch++) {
+        for ($batch = 0; $batch < self::MAX_BATCHES_PER_TABLE; ++$batch) {
             $builder = $db->table($table)
                 ->select('id')
-                ->where($dateColumn . ' <', $cutoff)
+                ->where($dateColumn.' <', $cutoff)
                 ->orderBy('id', 'ASC')
-                ->limit(self::BATCH_SIZE);
+                ->limit(self::BATCH_SIZE)
+            ;
 
-            if ($filterColumn !== null && $filterValue !== null) {
+            if (null !== $filterColumn && null !== $filterValue) {
                 $builder->where($filterColumn, $filterValue);
             }
 
             $rows = $builder->get()->getResultArray();
-            if ($rows === []) {
+            if ([] === $rows) {
                 break;
             }
 
             $ids = array_column($rows, 'id');
             $delete = $db->table($table)->whereIn('id', $ids);
 
-            if ($filterColumn !== null && $filterValue !== null) {
+            if (null !== $filterColumn && null !== $filterValue) {
                 $delete->where($filterColumn, $filterValue);
             }
 

@@ -1,4 +1,7 @@
-<?php echo $this->extend('layout'); ?>
+<?php
+use App\Models\ItemModel;
+
+echo $this->extend('layout'); ?>
 <?php echo $this->section('content'); ?>
 
 <div class="actions-container">
@@ -54,8 +57,8 @@
                 <label for="sous_categorie_select" class="form-label">Sous-catégorie (Optionnel)</label>
                 <?php
                 $itemSub = isset($item) ? (string) ($item->sous_categorie ?? '') : '';
-                $subCategoriesByDivision = $subCategoriesByDivision ?? [];
-                ?>
+$subCategoriesByDivision ??= [];
+?>
                 <select id="sous_categorie_select" name="sous_categorie_select" class="form-control"
                     data-initial-subcategory="<?php echo esc($itemSub, 'attr'); ?>" onchange="toggleNewSubCategory()">
                     <option value="">-- Aucune --</option>
@@ -82,8 +85,8 @@
             </div>
 
             <div id="public-option" class="col-half public-option"
-               
-                <?php echo (isset($item) && (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID) ? 'hidden' : ''; ?>>
+
+                <?php echo (isset($item) && ItemModel::PERSONAL_DIVISION_ID === (int) $item->id_division) ? 'hidden' : ''; ?>>
                 <div>
                     <input type="checkbox" id="is_public" name="is_public" value="1"
                         <?php echo (isset($item) && in_array($item->is_public, [1, 2])) ? 'checked' : ''; ?>>
@@ -109,10 +112,10 @@
             <div class="form-group">
                 <label for="description" class="form-label">Description</label>
                 <?php
-                $descLen = isset($item) ? mb_strlen($item->description ?? '') : 0;
-                // Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
-                $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
-                ?>
+$descLen = isset($item) ? mb_strlen($item->description ?? '') : 0;
+// Limite native de HTML, supprimée si le contenu existant la dépasse pour éviter les bugs
+$maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
+?>
                 <textarea id="description" name="description" class="form-control" rows="1"
                     <?php echo $maxLimitAttr; ?>><?php echo isset($item) ? esc($item->description) : ''; ?></textarea>
                 <small id="char-count"
@@ -156,7 +159,7 @@
                     <!-- Box d'aperçu dynamique de l'image -->
                     <div
                         class="php-css-qlegso">
-                        <img id="img-preview" class="item-form-image-preview <?php echo empty($item->image) ? 'is-hidden' : ''; ?>"<?php if (!empty($item->image)) : ?> src="<?php echo esc($item->image, 'attr'); ?>"<?php endif; ?> alt="Aperçu">
+                        <img id="img-preview" class="item-form-image-preview <?php echo empty($item->image) ? 'is-hidden' : ''; ?>"<?php if (!empty($item->image)) { ?> src="<?php echo esc($item->image, 'attr'); ?>"<?php } ?> alt="Aperçu">
                         <span id="img-placeholder" class="item-form-image-placeholder <?php echo !empty($item->image) ? 'is-hidden' : ''; ?>">Aperçu</span>
                     </div>
                 </div>

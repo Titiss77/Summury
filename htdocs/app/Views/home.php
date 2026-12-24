@@ -1,4 +1,7 @@
-<?php if (empty($isAjax)) { ?>
+<?php
+use App\Models\ItemModel;
+
+if (empty($isAjax)) { ?>
 <?php echo $this->extend('layout'); ?>
 <?php echo $this->section('content'); ?>
 <?php } ?>
@@ -38,10 +41,10 @@
 <div class="php-css-ud271p">
     <?php
     foreach ($passedReleases as $release) {
-        $releaseKey = $release->id . '_' . strtotime($release->date_sortie);
+        $releaseKey = $release->id.'_'.strtotime($release->date_sortie);
         ?>
     <span class="release-badge php-css-pziu1m" data-key="<?php echo $releaseKey; ?>"
-       
+
         title="Cliquez pour masquer">
         🔥 <strong><?php echo htmlspecialchars($release->titre ?? ''); ?></strong>
         (<?php echo htmlspecialchars($release->nom ?? ''); ?>)
@@ -77,7 +80,7 @@
 <?php
     $openDivision = $_GET['open'] ?? null;
     $openSub = $_GET['subopen'] ?? null;
-?>
+    ?>
 
 <!-- Boucle principale d'affichage : Header > Division > Sous-catégories > Cartes -->
 <?php foreach ($groupedItems as $headerName => $divisions) { ?>
@@ -89,54 +92,56 @@
         </button>
     </div>
     <?php
-    foreach ($divisions as $divisionName => $subCategories) {
-        $currentDivisionId = null;
-        foreach ($subCategories as $items) {
-            if (!empty($items)) {
-                $currentDivisionId = $items[0]->id_division;
-                break;
+        foreach ($divisions as $divisionName => $subCategories) {
+            $currentDivisionId = null;
+            foreach ($subCategories as $items) {
+                if (!empty($items)) {
+                    $currentDivisionId = $items[0]->id_division;
+
+                    break;
+                }
             }
-        }
-        $isOpen = ($openDivision && $openDivision == $currentDivisionId) ? 'open' : '';
-        $hasMultipleGroups = count($subCategories) > 1;
-        ?>
+            $isOpen = ($openDivision && $openDivision == $currentDivisionId) ? 'open' : '';
+            $hasMultipleGroups = count($subCategories) > 1;
+            ?>
     <details class="division-section" id="div-<?php echo $currentDivisionId; ?>" <?php echo $isOpen; ?>>
         <summary class="division-title">
             <span class="toggle-icon">&#x25B6;</span> <?php echo htmlspecialchars($divisionName); ?>
         </summary>
         <div class="division-body sortable-division" data-division-id="<?php echo $currentDivisionId; ?>">
             <?php
-            foreach ($subCategories as $subCatName => $items) {
-                $isSansSub = ('Sans sous-catégorie' === $subCatName);
-                $displayTitle = $isSansSub ? 'Autres cartes' : $subCatName;
-                $opacity = $isSansSub ? '0.6' : '0.9';
-                $lineOpacity = $isSansSub ? '0.4' : '0.7';
-                $useDetails = (!$isSansSub || $hasMultipleGroups);
+                foreach ($subCategories as $subCatName => $items) {
+                    $isSansSub = ('Sans sous-catégorie' === $subCatName);
+                    $displayTitle = $isSansSub ? 'Autres cartes' : $subCatName;
+                    $opacity = $isSansSub ? '0.6' : '0.9';
+                    $lineOpacity = $isSansSub ? '0.4' : '0.7';
+                    $useDetails = (!$isSansSub || $hasMultipleGroups);
 
-                $canDragSub = false;
-                if (auth()->loggedIn()) {
-                    $isSuperAdmin = auth()->user()->inGroup('superadmin');
-                    $currentUserId = (int) auth()->id();
-                    foreach ($items as $itm) {
-                        if ($isSuperAdmin || (int) $itm->id_user === $currentUserId) {
-                            $canDragSub = true;
-                            break;
-                        }
-                    }
-                }
-                ?>
-            <div class="subcategory-wrapper">
-                <?php
-                if ($useDetails) {
-                    $isSubOpen = '';
-                    if ('open' === $isOpen) {
-                        if ($openSub && $openSub === $subCatName) {
-                            $isSubOpen = 'open';
-                        } elseif (!$openSub) {
-                            $isSubOpen = 'open';
+                    $canDragSub = false;
+                    if (auth()->loggedIn()) {
+                        $isSuperAdmin = auth()->user()->inGroup('superadmin');
+                        $currentUserId = (int) auth()->id();
+                        foreach ($items as $itm) {
+                            if ($isSuperAdmin || (int) $itm->id_user === $currentUserId) {
+                                $canDragSub = true;
+
+                                break;
+                            }
                         }
                     }
                     ?>
+            <div class="subcategory-wrapper">
+                <?php
+                    if ($useDetails) {
+                        $isSubOpen = '';
+                        if ('open' === $isOpen) {
+                            if ($openSub && $openSub === $subCatName) {
+                                $isSubOpen = 'open';
+                            } elseif (!$openSub) {
+                                $isSubOpen = 'open';
+                            }
+                        }
+                        ?>
                 <details id="sub-<?php echo $currentDivisionId; ?>-<?php echo md5($subCatName); ?>"
                     class="subcategory-details php-css-1p3jm1b"
                     <?php echo $isSubOpen; ?>>
@@ -175,48 +180,49 @@
 
                                 <!-- Affichage individuel des cartes -->
                                 <?php
-                                foreach ($items as $item) {
-                                    $isOwner = auth()->loggedIn() && (int) $item->id_user === (int) auth()->id();
-                                    $canDragItem = auth()->loggedIn() && (auth()->user()->inGroup('superadmin') || $isOwner);
-                                    $isPersonalDivision = (int) $item->id_division === \App\Models\ItemModel::PERSONAL_DIVISION_ID;
+                                    foreach ($items as $item) {
+                                        $isOwner = auth()->loggedIn() && (int) $item->id_user === (int) auth()->id();
+                                        $canDragItem = auth()->loggedIn() && (auth()->user()->inGroup('superadmin') || $isOwner);
+                                        $isPersonalDivision = ItemModel::PERSONAL_DIVISION_ID === (int) $item->id_division;
 
-                                    $linkForReportHost = trim((string) $item->lien);
-                                    if (str_starts_with($linkForReportHost, '//'))
-                                        $linkForReportHost = 'https:' . $linkForReportHost;
-                                    elseif (!preg_match('~^https?://~i', $linkForReportHost))
-                                        $linkForReportHost = 'https://' . $linkForReportHost;
-                                    $reportHost = parse_url($linkForReportHost, PHP_URL_HOST);
-                                    $reportHost = is_string($reportHost) ? (string) preg_replace('/^www\./i', '', strtolower(rtrim($reportHost, '.'))) : '';
-                                    $domainReportState = $reportDomainStates[$reportHost] ?? null;
-                                    $isReported = !$isPersonalDivision && ($item->link_status === 'dead' || $domainReportState === 'confirmed');
-                                    $isPendingReport = !$isPersonalDivision && ($item->link_status === 'reported' || $domainReportState === 'pending');
-                                    $isWhitelistedReport = !$isPersonalDivision && $domainReportState === 'whitelist';
-                                    $canReport = !$isPersonalDivision && auth()->loggedIn() && !empty($item->lien) && !$isReported && !$isPendingReport && !$isWhitelistedReport;
-
-                                    $isFuture = false;
-                                    $dateSortieFormatted = '';
-                                    $textColor = '';
-                                    if (!empty($item->date_sortie)) {
-                                        $timezone = new DateTimeZone('Europe/Paris');
-                                        $dateSortie = new DateTime($item->date_sortie, $timezone);
-                                        $now = new DateTime('now', $timezone);
-                                        if ($dateSortie > $now) {
-                                            $isFuture = true;
-                                            $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
-                                            $textColor = 'color: var(--danger);';
+                                        $linkForReportHost = trim((string) $item->lien);
+                                        if (str_starts_with($linkForReportHost, '//')) {
+                                            $linkForReportHost = 'https:'.$linkForReportHost;
+                                        } elseif (!preg_match('~^https?://~i', $linkForReportHost)) {
+                                            $linkForReportHost = 'https://'.$linkForReportHost;
                                         }
-                                    }
-                                    $statusClass = match ((string) $item->status) {
-                                        'En cours' => 'status-in-progress',
-                                        'À voir' => 'status-to-watch',
-                                        'En pause' => 'status-paused',
-                                        'Terminé' => 'status-finished',
-                                        default => 'status-neutral',
-                                    };
-                                    $canToggleStatus = $isOwner && in_array($item->status, ['En cours', 'En pause', 'À voir'], true);
-                                    $watchedEpisodes = 'Terminé' === (string) $item->status ? (int) $item->total_episodes : max(0, (int) $item->episode - 1);
-                                    $episodeProgress = !empty($item->episode) && !empty($item->total_episodes) && (int) $item->total_episodes > 0 ? min(100, max(0, ($watchedEpisodes / (int) $item->total_episodes) * 100)) : null;
-                                    ?>
+                                        $reportHost = parse_url($linkForReportHost, PHP_URL_HOST);
+                                        $reportHost = is_string($reportHost) ? (string) preg_replace('/^www\./i', '', strtolower(rtrim($reportHost, '.'))) : '';
+                                        $domainReportState = $reportDomainStates[$reportHost] ?? null;
+                                        $isReported = !$isPersonalDivision && ('dead' === $item->link_status || 'confirmed' === $domainReportState);
+                                        $isPendingReport = !$isPersonalDivision && ('reported' === $item->link_status || 'pending' === $domainReportState);
+                                        $isWhitelistedReport = !$isPersonalDivision && 'whitelist' === $domainReportState;
+                                        $canReport = !$isPersonalDivision && auth()->loggedIn() && !empty($item->lien) && !$isReported && !$isPendingReport && !$isWhitelistedReport;
+
+                                        $isFuture = false;
+                                        $dateSortieFormatted = '';
+                                        $textColor = '';
+                                        if (!empty($item->date_sortie)) {
+                                            $timezone = new DateTimeZone('Europe/Paris');
+                                            $dateSortie = new DateTime($item->date_sortie, $timezone);
+                                            $now = new DateTime('now', $timezone);
+                                            if ($dateSortie > $now) {
+                                                $isFuture = true;
+                                                $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
+                                                $textColor = 'color: var(--danger);';
+                                            }
+                                        }
+                                        $statusClass = match ((string) $item->status) {
+                                            'En cours' => 'status-in-progress',
+                                            'À voir' => 'status-to-watch',
+                                            'En pause' => 'status-paused',
+                                            'Terminé' => 'status-finished',
+                                            default => 'status-neutral',
+                                        };
+                                        $canToggleStatus = $isOwner && in_array($item->status, ['En cours', 'En pause', 'À voir'], true);
+                                        $watchedEpisodes = 'Terminé' === (string) $item->status ? (int) $item->total_episodes : max(0, (int) $item->episode - 1);
+                                        $episodeProgress = !empty($item->episode) && !empty($item->total_episodes) && (int) $item->total_episodes > 0 ? min(100, max(0, ($watchedEpisodes / (int) $item->total_episodes) * 100)) : null;
+                                        ?>
                                 <div class="card fade-in searchable-card <?php echo $canDragItem ? 'card-sortable ' : ''; ?><?php echo 'Terminé' === $item->status ? 'status-completed' : ((!empty($item->episode) && !$isFuture) ? 'needs-dispo-check' : ''); ?>"
                                     id="card-<?php echo esc($item->id); ?>" data-id="<?php echo esc($item->id); ?>"
                                     data-report-host="<?php echo esc($reportHost); ?>"
@@ -263,17 +269,18 @@
                                             </div>
 
                                             <?php
-                                            $isCheckable = false;
-                                            if (!empty($item->episode) && !$isFuture && isset($supportedDomains) && is_array($supportedDomains)) {
-                                                foreach ($supportedDomains as $domain) {
-                                                    if (str_contains($item->getFinalLink(), $domain)) {
-                                                        $isCheckable = true;
-                                                        break;
-                                                    }
+                                                $isCheckable = false;
+                                        if (!empty($item->episode) && !$isFuture && isset($supportedDomains) && is_array($supportedDomains)) {
+                                            foreach ($supportedDomains as $domain) {
+                                                if (str_contains($item->getFinalLink(), $domain)) {
+                                                    $isCheckable = true;
+
+                                                    break;
                                                 }
                                             }
-                                            if ('Terminé' !== $item->status && $isCheckable) {
-                                                ?>
+                                        }
+                                        if ('Terminé' !== $item->status && $isCheckable) {
+                                            ?>
                                             <div class="live-status" id="live-status-<?php echo $item->id; ?>" class="live-status-indicator">
                                                 Vérification...</div>
                                             <?php } ?>
@@ -282,9 +289,9 @@
                                                 <?php echo htmlspecialchars($item->titre); ?></h4>
                                             <?php
                                             $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
-                                            $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
-                                            if ($isPendingNew || $hasPendingRevision) {
-                                                ?>
+                                        $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
+                                        if ($isPendingNew || $hasPendingRevision) {
+                                            ?>
                                             <div
                                                 class="php-css-ej0hk4">
                                                 <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
@@ -332,8 +339,8 @@
                                                     class="php-css-1y8tz7n">
                                                     <span class="badge badge-season">S. <span
                                                             id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                            echo ' / ' . htmlspecialchars($item->total_saisons);
-                                        } ?></span>
+                                                                echo ' / '.htmlspecialchars($item->total_saisons);
+                                                            } ?></span>
                                                 </div>
                                                 <?php } ?>
                                                 <?php if (!empty($item->episode)) { ?>
@@ -342,8 +349,8 @@
                                                     <span class="badge badge-episode">Ép. <span
                                                             id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars($item->episode); ?></span><span
                                                             id="ep-total-<?php echo $item->id; ?>"><?php if (!empty($item->total_episodes)) {
-                                            echo ' / ' . htmlspecialchars($item->total_episodes);
-                                        } ?></span>
+                                                                echo ' / '.htmlspecialchars($item->total_episodes);
+                                                            } ?></span>
                                                         <?php if ($isOwner) { ?>
                                                         <button type="button"
                                                             class="btn-increment btn-increment-episode"
@@ -373,7 +380,7 @@
                                             title="Actions">⋮</summary>
                                         <div class="card-menu-panel">
                                             <?php if ($isOwner) { ?>
-                                            <a href="<?php echo base_url('m/' . $item->id); ?>"
+                                            <a href="<?php echo base_url('m/'.$item->id); ?>"
                                                 class="card-menu-action">✎ <span>Modifier</span></a>
                                             <?php } ?>
                                             <?php if ($canReport) { ?>
@@ -384,7 +391,7 @@
                                                 class="card-menu-state"><?php echo $isPendingReport ? '⚠ Signalement en attente' : ($isReported ? 'Lien signalé' : 'Lien vérifié'); ?></span>
                                             <?php } ?>
                                             <?php if ($isOwner) { ?>
-                                            <form action="<?php echo base_url('d/' . $item->id); ?>" method="post"
+                                            <form action="<?php echo base_url('d/'.$item->id); ?>" method="post"
                                                 data-ajax-delete-card>
                                                 <?php echo csrf_field(); ?>
                                                 <button type="submit" class="card-menu-action card-menu-danger">⌫

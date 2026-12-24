@@ -208,50 +208,6 @@ class App extends BaseConfig
     ];
 
     /**
-     * Adds explicitly trusted reverse-proxy IPs/CIDRs supplied by the hosting
-     * provider. Never trust arbitrary forwarded headers or use 0.0.0.0/0 here.
-     *
-     * APP_TRUSTED_PROXY_IPS accepts a comma- or whitespace-separated list.
-     */
-    public function __construct()
-    {
-        parent::__construct();
-
-        $additionalProxies = trim((string) env('APP_TRUSTED_PROXY_IPS', ''));
-
-        if ($additionalProxies === '') {
-            return;
-        }
-
-        foreach (preg_split('/[\\s,;]+/', $additionalProxies, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $proxy) {
-            if (self::isValidProxyAddress($proxy)) {
-                $this->proxyIPs[$proxy] = 'X-Forwarded-For';
-            }
-        }
-    }
-
-    private static function isValidProxyAddress(string $proxy): bool
-    {
-        $parts = explode('/', $proxy);
-
-        if (count($parts) > 2 || filter_var($parts[0], FILTER_VALIDATE_IP) === false) {
-            return false;
-        }
-
-        if (! isset($parts[1])) {
-            return true;
-        }
-
-        if ($parts[1] === '' || ! ctype_digit($parts[1])) {
-            return false;
-        }
-
-        $maxPrefix = str_contains($parts[0], ':') ? 128 : 32;
-
-        return (int) $parts[1] > 0 && (int) $parts[1] <= $maxPrefix;
-    }
-
-    /**
      * --------------------------------------------------------------------------
      * Content Security Policy
      * --------------------------------------------------------------------------.
@@ -268,4 +224,48 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    /**
+     * Adds explicitly trusted reverse-proxy IPs/CIDRs supplied by the hosting
+     * provider. Never trust arbitrary forwarded headers or use 0.0.0.0/0 here.
+     *
+     * APP_TRUSTED_PROXY_IPS accepts a comma- or whitespace-separated list.
+     */
+    public function __construct()
+    {
+        parent::__construct();
+
+        $additionalProxies = trim((string) env('APP_TRUSTED_PROXY_IPS', ''));
+
+        if ('' === $additionalProxies) {
+            return;
+        }
+
+        foreach (preg_split('/[\s,;]+/', $additionalProxies, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $proxy) {
+            if (self::isValidProxyAddress($proxy)) {
+                $this->proxyIPs[$proxy] = 'X-Forwarded-For';
+            }
+        }
+    }
+
+    private static function isValidProxyAddress(string $proxy): bool
+    {
+        $parts = explode('/', $proxy);
+
+        if (count($parts) > 2 || false === filter_var($parts[0], FILTER_VALIDATE_IP)) {
+            return false;
+        }
+
+        if (!isset($parts[1])) {
+            return true;
+        }
+
+        if ('' === $parts[1] || !ctype_digit($parts[1])) {
+            return false;
+        }
+
+        $maxPrefix = str_contains($parts[0], ':') ? 128 : 32;
+
+        return (int) $parts[1] > 0 && (int) $parts[1] <= $maxPrefix;
+    }
 }

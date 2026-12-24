@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 use CodeIgniter\Router\RouteCollection;
 use CodeIgniter\Shield\Config\Auth;
@@ -29,8 +31,8 @@ foreach ([
 }
 
 // Compatibilité avec les anciennes URL publiques (lecture seule).
-$routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
-$routes->get('p/(:num)', static fn (string $id) => redirect()->to('c/' . $id));
+$routes->get('categorie/(:num)', static fn (string $id) => redirect()->to('c/'.$id));
+$routes->get('p/(:num)', static fn (string $id) => redirect()->to('c/'.$id));
 $routes->get('legal', static fn () => redirect()->to('l'));
 $routes->get('privacy', static fn () => redirect()->to('v'));
 $routes->get('cgu', static fn () => redirect()->to('t'));
@@ -79,7 +81,7 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
 
     // Compatibilité anciennes URL (lecture et POST uniquement).
     $routes->get('item/form', static fn () => redirect()->to('m'));
-    $routes->get('item/form/(:num)', static fn (string $id) => redirect()->to('m/' . $id));
+    $routes->get('item/form/(:num)', static fn (string $id) => redirect()->to('m/'.$id));
     $routes->post('item/save', 'ItemController::save');
     $routes->post('item/increment-episode/(:num)', 'ItemController::incrementEpisode/$1');
     $routes->post('items/update-order', 'ItemController::updateOrder');
@@ -122,7 +124,7 @@ $routes->group('a', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:
 // Compatibilité anciennes URL d'administration (lecture et POST uniquement).
 $routes->group('users', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {
     $routes->get('/', static fn () => redirect()->to('a/u'));
-    $routes->get('edit/(:num)', static fn (string $id) => redirect()->to('a/u/' . $id));
+    $routes->get('edit/(:num)', static fn (string $id) => redirect()->to('a/u/'.$id));
     $routes->post('update/(:num)', 'UserController::update/$1');
 });
 $routes->group('items', ['namespace' => 'App\Controllers\Admin', 'filter' => 'group:superadmin,admin'], static function (RouteCollection $routes): void {

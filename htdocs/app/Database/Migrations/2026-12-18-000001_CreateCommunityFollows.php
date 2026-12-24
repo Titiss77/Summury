@@ -40,6 +40,11 @@ class CreateCommunityFollows extends Migration
         $this->forge->createTable('community_follows', true);
     }
 
+    public function down(): void
+    {
+        $this->forge->dropTable('community_follows', true);
+    }
+
     /**
      * Corrige les anciennes installations où migrations.id n'était pas AUTO_INCREMENT.
      * Le runner enregistre la migration juste après up(), donc la correction
@@ -54,10 +59,5 @@ class CreateCommunityFollows extends Migration
         // getFieldData() n'expose pas l'attribut EXTRA sur MySQLi.
         // La modification est idempotente et conserve les identifiants existants.
         $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
-    }
-
-    public function down(): void
-    {
-        $this->forge->dropTable('community_follows', true);
     }
 }

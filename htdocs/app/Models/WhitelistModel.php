@@ -10,13 +10,13 @@ class WhitelistModel extends Model
 {
     public const PROTECTION_DAYS = 4;
 
-    protected $table            = 'whitelist';
-    protected $primaryKey       = 'id';
+    protected $table = 'whitelist';
+    protected $primaryKey = 'id';
     protected $useAutoIncrement = true;
-    protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
-    protected $allowedFields    = ['domain', 'created_at'];
-    protected $useTimestamps    = false;
+    protected $returnType = 'array';
+    protected $useSoftDeletes = false;
+    protected $allowedFields = ['domain', 'created_at'];
+    protected $useTimestamps = false;
 
     /**
      * Retourne tous les domaines déclarés comme valides, du plus récent au plus ancien.
@@ -31,7 +31,7 @@ class WhitelistModel extends Model
      */
     public function upsertDomain(string $host): bool
     {
-        $now      = date('Y-m-d H:i:s');
+        $now = date('Y-m-d H:i:s');
         $existing = $this->where('domain', $host)->first();
 
         if ($existing) {
@@ -39,7 +39,7 @@ class WhitelistModel extends Model
         }
 
         return (bool) $this->insert([
-            'domain'     => $host,
+            'domain' => $host,
             'created_at' => $now,
         ]);
     }
@@ -54,7 +54,7 @@ class WhitelistModel extends Model
         }
 
         $timestamp = strtotime($createdAt);
-        if ($timestamp === false) {
+        if (false === $timestamp) {
             return false;
         }
 
@@ -71,7 +71,7 @@ class WhitelistModel extends Model
         }
 
         $timestamp = strtotime($createdAt);
-        if ($timestamp === false) {
+        if (false === $timestamp) {
             return null;
         }
 

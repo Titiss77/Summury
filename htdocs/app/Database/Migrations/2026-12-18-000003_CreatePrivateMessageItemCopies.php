@@ -45,6 +45,11 @@ class CreatePrivateMessageItemCopies extends Migration
         $this->forge->createTable('private_message_item_copies', true);
     }
 
+    public function down(): void
+    {
+        $this->forge->dropTable('private_message_item_copies', true);
+    }
+
     /**
      * Répare les installations où l'identifiant de la table des migrations
      * n'est pas auto-incrémenté, y compris celles ayant déjà appliqué les
@@ -57,10 +62,5 @@ class CreatePrivateMessageItemCopies extends Migration
         }
 
         $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
-    }
-
-    public function down(): void
-    {
-        $this->forge->dropTable('private_message_item_copies', true);
     }
 }

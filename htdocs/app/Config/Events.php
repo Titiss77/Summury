@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Config;
 
+use App\Libraries\BugReportPhpErrorHandler;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Exceptions\FrameworkException;
 use CodeIgniter\HotReloader\HotReloader;
@@ -35,7 +36,7 @@ Events::on('pre_system', static function (): void {
     }
 
     // Active la capture globale PHP dès le bootstrap, y compris en production.
-    \App\Libraries\BugReportPhpErrorHandler::register();
+    BugReportPhpErrorHandler::register();
 
     /*
      * --------------------------------------------------------------------

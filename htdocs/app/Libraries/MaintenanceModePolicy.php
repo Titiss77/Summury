@@ -46,7 +46,7 @@ final class MaintenanceModePolicy
             return true;
         }
 
-        if ($path === 'forgot-password' || str_starts_with($path, 'forgot-password/')) {
+        if ('forgot-password' === $path || str_starts_with($path, 'forgot-password/')) {
             return true;
         }
 

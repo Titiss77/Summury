@@ -7,7 +7,6 @@ namespace App\Commands;
 use App\Libraries\MessageCipher;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
-use Throwable;
 
 class EncryptPrivateMessages extends BaseCommand
 {
@@ -22,6 +21,7 @@ class EncryptPrivateMessages extends BaseCommand
 
         if (!$db->tableExists('private_messages')) {
             CLI::error('La table private_messages est absente. Exécute les migrations avant cette commande.');
+
             return EXIT_ERROR;
         }
 
@@ -36,9 +36,10 @@ class EncryptPrivateMessages extends BaseCommand
                     ->orderBy('id', 'ASC')
                     ->limit(200)
                     ->get()
-                    ->getResultArray();
+                    ->getResultArray()
+                ;
 
-                if ($rows === []) {
+                if ([] === $rows) {
                     break;
                 }
 
@@ -53,22 +54,24 @@ class EncryptPrivateMessages extends BaseCommand
                         $updates['shared_item_snapshot'] = MessageCipher::encrypt((string) $row['shared_item_snapshot']);
                     }
 
-                    if ($updates !== []) {
+                    if ([] !== $updates) {
                         $db->table('private_messages')->where('id', $lastId)->update($updates);
                         if ($db->affectedRows() < 0) {
-                            throw new \RuntimeException('Échec de mise à jour du message ID ' . $lastId);
+                            throw new \RuntimeException('Échec de mise à jour du message ID '.$lastId);
                         }
-                        $processed++;
+                        ++$processed;
                     }
                 }
             }
-        } catch (Throwable $e) {
+        } catch (\Throwable $e) {
             CLI::error($e->getMessage());
+
             return EXIT_ERROR;
         }
 
-        CLI::write($processed . ' message(s) historique(s) chiffré(s).', 'green');
+        CLI::write($processed.' message(s) historique(s) chiffré(s).', 'green');
         CLI::write('Commande idempotente : les données déjà chiffrées ne sont pas rechiffrées.');
+
         return EXIT_SUCCESS;
     }
 }

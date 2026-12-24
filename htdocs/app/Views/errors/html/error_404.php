@@ -5,16 +5,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title><?php echo lang('Errors.number404') . ' - ' . lang('Errors.pageNotFound'); ?></title>
+    <title><?php echo lang('Errors.number404').' - '.lang('Errors.pageNotFound'); ?></title>
 
     <?php
-    $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1';
-    $styleCssVersion = file_exists(FCPATH . 'assets/css/global/style.css') ? filemtime(FCPATH . 'assets/css/global/style.css') : '1';
-    $phpViewsCssVersion = file_exists(FCPATH . 'assets/css/global/php-views.css') ? filemtime(FCPATH . 'assets/css/global/php-views.css') : '1';
+    $rootCssVersion = file_exists(FCPATH.'assets/css/global/root.css') ? filemtime(FCPATH.'assets/css/global/root.css') : '1';
+    $styleCssVersion = file_exists(FCPATH.'assets/css/global/style.css') ? filemtime(FCPATH.'assets/css/global/style.css') : '1';
+    $phpViewsCssVersion = file_exists(FCPATH.'assets/css/global/php-views.css') ? filemtime(FCPATH.'assets/css/global/php-views.css') : '1';
     ?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v=' . $styleCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v=' . $phpViewsCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v='.$rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/style.css?v='.$styleCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/php-views.css?v='.$phpViewsCssVersion); ?>">
 
     <script>
     // Reprend le même système de thème que le layout principal.

@@ -11,10 +11,11 @@ $errorId = uniqid('error', true);
     <meta name="robots" content="noindex">
 
     <title><?php echo esc($title); ?></title>
-    <?php $rootCssVersion = file_exists(FCPATH . 'assets/css/global/root.css') ? filemtime(FCPATH . 'assets/css/global/root.css') : '1'; $errorCssVersion = file_exists(FCPATH . 'assets/css/global/error-debug.css') ? filemtime(FCPATH . 'assets/css/global/error-debug.css') : '1'; ?>
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v=' . $rootCssVersion); ?>">
-    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/error-debug.css?v=' . $errorCssVersion); ?>">
-    
+    <?php $rootCssVersion = file_exists(FCPATH.'assets/css/global/root.css') ? filemtime(FCPATH.'assets/css/global/root.css') : '1';
+$errorCssVersion = file_exists(FCPATH.'assets/css/global/error-debug.css') ? filemtime(FCPATH.'assets/css/global/error-debug.css') : '1'; ?>
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/root.css?v='.$rootCssVersion); ?>">
+    <link rel="stylesheet" href="<?php echo base_url('assets/css/global/error-debug.css?v='.$errorCssVersion); ?>">
+
 
     <script>
         <?php echo file_get_contents(__DIR__.DIRECTORY_SEPARATOR.'debug.js'); ?>
@@ -53,7 +54,7 @@ $errorId = uniqid('error', true);
 
     <div class="container">
         <?php
-        $last = $exception;
+    $last = $exception;
 
 while ($prevException = $last->getPrevious()) {
     $last = $prevException;

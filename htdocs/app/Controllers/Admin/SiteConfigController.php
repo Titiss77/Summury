@@ -1,10 +1,13 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
-use App\Models\SiteConfigModel;
 use App\Models\AuditLogModel;
+use App\Models\SiteConfigModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 class SiteConfigController extends BaseController
 {
@@ -15,22 +18,13 @@ class SiteConfigController extends BaseController
         $this->model = new SiteConfigModel();
     }
 
-    /**
-     * Sécurité supplémentaire pour s'assurer que seul le superadmin y accède
-     */
-    private function checkSuperAdmin()
-    {
-        if (!auth()->loggedIn() || !auth()->user()->inGroup('superadmin')) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
-        }
-    }
-
     public function index()
     {
         $this->checkSuperAdmin();
         $data = [
-            'configs' => $this->model->findAll()
+            'configs' => $this->model->findAll(),
         ];
+
         return view('admin/site_config/index', $data);
     }
 
@@ -39,7 +33,7 @@ class SiteConfigController extends BaseController
         $this->checkSuperAdmin();
 
         $config = null;
-        if ($id !== null) {
+        if (null !== $id) {
             $config = $this->model->find($id);
             if (!$config) {
                 return redirect()->to('a/sc')->with('error', 'Configuration introuvable.');
@@ -73,7 +67,7 @@ class SiteConfigController extends BaseController
             }
 
             foreach ($indicators as $indicator) {
-                if (!is_string($indicator) || trim($indicator) === '') {
+                if (!is_string($indicator) || '' === trim($indicator)) {
                     return false;
                 }
             }
@@ -86,7 +80,7 @@ class SiteConfigController extends BaseController
         }
 
         $regexEpisode = $this->request->getPost('regex_episode');
-        if (!is_string($regexEpisode) || @preg_match($regexEpisode, '') === false) {
+        if (!is_string($regexEpisode) || false === @preg_match($regexEpisode, '')) {
             return redirect()->back()->withInput()->with('error', 'L’expression régulière des épisodes est invalide.');
         }
 
@@ -108,6 +102,7 @@ class SiteConfigController extends BaseController
                     'id' => $id,
                     'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->withInput()->with('error', 'Impossible d’enregistrer cette configuration.');
             }
             (new AuditLogModel())->logAction('Mise à jour Config', "Le SuperAdmin a modifié la configuration du domaine '{$data['domain']}'.");
@@ -117,6 +112,7 @@ class SiteConfigController extends BaseController
                 log_message('error', '[SiteConfig] Échec création configuration: {errors}', [
                     'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->withInput()->with('error', 'Impossible de créer cette configuration.');
             }
             (new AuditLogModel())->logAction('Création Config', "Le SuperAdmin a ajouté la configuration pour le domaine '{$data['domain']}'.");
@@ -140,13 +136,25 @@ class SiteConfigController extends BaseController
                     'id' => $id,
                     'errors' => json_encode($this->model->errors(), JSON_UNESCAPED_UNICODE),
                 ]);
+
                 return redirect()->back()->with('error', 'Impossible de supprimer cette configuration.');
             }
             cache()->delete('parsing_sites_config');
             (new AuditLogModel())->logAction('Suppression Config', "Le SuperAdmin a supprimé la configuration du domaine '{$config['domain']}'.");
+
             return redirect()->back()->with('message', 'Configuration supprimée.');
         }
 
         return redirect()->back()->with('error', 'Configuration introuvable.');
+    }
+
+    /**
+     * Sécurité supplémentaire pour s'assurer que seul le superadmin y accède.
+     */
+    private function checkSuperAdmin(): void
+    {
+        if (!auth()->loggedIn() || !auth()->user()->inGroup('superadmin')) {
+            throw PageNotFoundException::forPageNotFound();
+        }
     }
 }

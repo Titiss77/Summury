@@ -53,7 +53,7 @@
         <div class="php-css-1fg3eso">
             <?php foreach ($searchResults as $pack) {
                 $count = count($pack['items']);
-                $urls  = array_column($pack['items'], 'url');
+                $urls = array_column($pack['items'], 'url');
                 ?>
             <div class="card shadow-card">
                 <div class="card-body">

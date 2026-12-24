@@ -10,40 +10,11 @@ class BugController extends BaseController
 {
     private const STATUSES = ['open', 'in_progress', 'resolved', 'ignored'];
 
-    private function getBugQuery($db, string $status)
-    {
-        $query = $db->table('bug_reports br')
-            ->select('br.*, users.username')
-            ->join('users', 'users.id = br.user_id', 'left')
-            ->orderBy("CASE WHEN br.status = 'open' THEN 0 WHEN br.status = 'in_progress' THEN 1 ELSE 2 END", '', false)
-            ->orderBy('br.last_seen_at', 'DESC');
-
-        if (in_array($status, self::STATUSES, true)) {
-            $query->where('br.status', $status);
-        }
-
-        return $query;
-    }
-
-    private function getRequestedStatus(): string
-    {
-        $status = $this->request->getGet('status');
-
-        // Sans filtre explicite, le centre affiche uniquement les nouveaux incidents.
-        if ($status === null || $status === '') {
-            return 'open';
-        }
-
-        return $status === 'all' || in_array($status, self::STATUSES, true)
-            ? (string) $status
-            : 'open';
-    }
-
     public function index()
     {
         $db = db_connect();
         $status = $this->getRequestedStatus();
-        $bugs = $this->getBugQuery($db, $status === 'all' ? '' : $status)->limit(300)->get()->getResultArray();
+        $bugs = $this->getBugQuery($db, 'all' === $status ? '' : $status)->limit(300)->get()->getResultArray();
 
         return view('admin/bugs/index', [
             'bugs' => $bugs,
@@ -56,7 +27,7 @@ class BugController extends BaseController
     public function export()
     {
         $status = $this->getRequestedStatus();
-        $query = $this->getBugQuery(db_connect(), $status === 'all' ? '' : $status);
+        $query = $this->getBugQuery(db_connect(), 'all' === $status ? '' : $status);
 
         // Les incidents résolus ne font jamais partie de l'export.
         $bugs = $query->where('br.status !=', 'resolved')->get()->getResultArray();
@@ -71,9 +42,9 @@ class BugController extends BaseController
         $lines = [
             '# Export du centre de suivi des bugs',
             '',
-            '- Date d’export : ' . date('d/m/Y à H:i:s'),
-            '- Nombre de signalements : ' . count($bugs),
-            '- Filtre : ' . ($statusLabels[$status] ?? $status),
+            '- Date d’export : '.date('d/m/Y à H:i:s'),
+            '- Nombre de signalements : '.count($bugs),
+            '- Filtre : '.($statusLabels[$status] ?? $status),
             '- Les signalements résolus sont exclus.',
             '',
             '---',
@@ -81,18 +52,18 @@ class BugController extends BaseController
         ];
 
         foreach ($bugs as $index => $bug) {
-            $lines[] = '## ' . ($index + 1) . '. ' . ($bug['message'] ?: 'Incident sans titre');
+            $lines[] = '## '.($index + 1).'. '.($bug['message'] ?: 'Incident sans titre');
             $lines[] = '';
-            $lines[] = '- **ID :** ' . (int) $bug['id'];
-            $lines[] = '- **Type :** ' . ($bug['type'] ?? 'Inconnu');
-            $lines[] = '- **Sévérité :** ' . ($bug['severity'] ?? 'Non définie');
-            $lines[] = '- **Statut :** ' . ($statusLabels[$bug['status']] ?? ($bug['status'] ?? 'Inconnu'));
-            $lines[] = '- **Première occurrence :** ' . ($bug['created_at'] ?? 'Inconnue');
-            $lines[] = '- **Dernière occurrence :** ' . ($bug['last_seen_at'] ?? 'Inconnue');
-            $lines[] = '- **Occurrences :** ' . (int) ($bug['occurrences'] ?? 0);
-            $lines[] = '- **Page / méthode :** ' . trim(($bug['http_method'] ?? '') . ' ' . ($bug['url'] ?? ''));
-            $lines[] = '- **Utilisateur :** ' . ($bug['username'] ?? 'Invité');
-            $lines[] = '- **Navigateur :** ' . ($bug['browser'] ?? 'Non renseigné');
+            $lines[] = '- **ID :** '.(int) $bug['id'];
+            $lines[] = '- **Type :** '.($bug['type'] ?? 'Inconnu');
+            $lines[] = '- **Sévérité :** '.($bug['severity'] ?? 'Non définie');
+            $lines[] = '- **Statut :** '.($statusLabels[$bug['status']] ?? ($bug['status'] ?? 'Inconnu'));
+            $lines[] = '- **Première occurrence :** '.($bug['created_at'] ?? 'Inconnue');
+            $lines[] = '- **Dernière occurrence :** '.($bug['last_seen_at'] ?? 'Inconnue');
+            $lines[] = '- **Occurrences :** '.(int) ($bug['occurrences'] ?? 0);
+            $lines[] = '- **Page / méthode :** '.trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? ''));
+            $lines[] = '- **Utilisateur :** '.($bug['username'] ?? 'Invité');
+            $lines[] = '- **Navigateur :** '.($bug['browser'] ?? 'Non renseigné');
 
             if (!empty($bug['details'])) {
                 $details = json_decode($bug['details'], true);
@@ -103,7 +74,7 @@ class BugController extends BaseController
                 $lines[] = '**Détails techniques :**';
                 $lines[] = '';
                 $lines[] = '~~~json';
-                $lines[] = $details !== false ? (string) $details : (string) $bug['details'];
+                $lines[] = false !== $details ? (string) $details : (string) $bug['details'];
                 $lines[] = '~~~';
             }
 
@@ -112,16 +83,17 @@ class BugController extends BaseController
             $lines[] = '';
         }
 
-        if ($bugs === []) {
+        if ([] === $bugs) {
             $lines[] = '_Aucun signalement trouvé._';
         }
 
-        $filename = 'bugs-' . date('Y-m-d-His') . '.md';
+        $filename = 'bugs-'.date('Y-m-d-His').'.md';
 
         return $this->response
             ->setContentType('text/markdown', 'UTF-8')
-            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-            ->setBody(implode("\n", $lines));
+            ->setHeader('Content-Disposition', 'attachment; filename="'.$filename.'"')
+            ->setBody(implode("\n", $lines))
+        ;
     }
 
     public function updateStatus($id)
@@ -137,5 +109,35 @@ class BugController extends BaseController
         ]);
 
         return redirect()->back()->with('message', 'Statut du signalement mis à jour.');
+    }
+
+    private function getBugQuery($db, string $status)
+    {
+        $query = $db->table('bug_reports br')
+            ->select('br.*, users.username')
+            ->join('users', 'users.id = br.user_id', 'left')
+            ->orderBy("CASE WHEN br.status = 'open' THEN 0 WHEN br.status = 'in_progress' THEN 1 ELSE 2 END", '', false)
+            ->orderBy('br.last_seen_at', 'DESC')
+        ;
+
+        if (in_array($status, self::STATUSES, true)) {
+            $query->where('br.status', $status);
+        }
+
+        return $query;
+    }
+
+    private function getRequestedStatus(): string
+    {
+        $status = $this->request->getGet('status');
+
+        // Sans filtre explicite, le centre affiche uniquement les nouveaux incidents.
+        if (null === $status || '' === $status) {
+            return 'open';
+        }
+
+        return 'all' === $status || in_array($status, self::STATUSES, true)
+            ? (string) $status
+            : 'open';
     }
 }

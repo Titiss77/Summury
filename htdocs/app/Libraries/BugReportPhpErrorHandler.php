@@ -32,6 +32,7 @@ final class BugReportPhpErrorHandler
             }
 
             self::$handling = true;
+
             try {
                 $isDeprecation = in_array($severity, [E_DEPRECATED, E_USER_DEPRECATED], true);
                 $isNotice = in_array($severity, [E_NOTICE, E_USER_NOTICE, E_STRICT], true);
@@ -48,7 +49,7 @@ final class BugReportPhpErrorHandler
                     ]
                 );
             } catch (\Throwable $exception) {
-                error_log('BugReport PHP handler failed: ' . $exception->getMessage());
+                error_log('BugReport PHP handler failed: '.$exception->getMessage());
             } finally {
                 self::$handling = false;
             }
@@ -59,7 +60,7 @@ final class BugReportPhpErrorHandler
 
         register_shutdown_function(static function (): void {
             $last = error_get_last();
-            if ($last === null || !in_array($last['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            if (null === $last || !in_array($last['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
                 return;
             }
 
@@ -75,7 +76,7 @@ final class BugReportPhpErrorHandler
                     ]
                 );
             } catch (\Throwable $exception) {
-                error_log('BugReport fatal handler failed: ' . $exception->getMessage());
+                error_log('BugReport fatal handler failed: '.$exception->getMessage());
             }
         });
     }
@@ -100,6 +101,6 @@ final class BugReportPhpErrorHandler
             E_USER_DEPRECATED => 'E_USER_DEPRECATED',
         ];
 
-        return $names[$severity] ?? 'PHP_ERROR_' . $severity;
+        return $names[$severity] ?? 'PHP_ERROR_'.$severity;
     }
 }

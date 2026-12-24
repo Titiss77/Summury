@@ -4,7 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo env('SITENAME'); ?></title>
+    <title><?php
+use App\Libraries\AvatarCatalog;
+    use App\Models\CronLogModel;
+
+    echo env('SITENAME'); ?></title>
     <meta name="description"
         content="Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres préférées.">
     <meta property="og:title" content="<?php echo env('SITENAME'); ?>">
@@ -24,7 +28,7 @@
     <meta id="meta-theme-color" name="theme-color" content="#111318">
 
     <?php
-    $dbPalette = null;
+        $dbPalette = null;
     $dbMode = null;
     if (auth()->loggedIn()) {
         $themeUser = auth()->user();
@@ -125,19 +129,19 @@
         'assets/css/pages/auth.css',
         'assets/css/pages/bug-center.css',
     ];
-    $scriptJsVersion = file_exists(FCPATH . 'assets/js/script.js') ? filemtime(FCPATH . 'assets/js/script.js') : '1';
-    $profileJsVersion = file_exists(FCPATH . 'assets/js/profile.js') ? filemtime(FCPATH . 'assets/js/profile.js') : '1';
-    $categoriesNavVersion = file_exists(FCPATH . 'assets/js/categories-nav.js') ? filemtime(FCPATH . 'assets/js/categories-nav.js') : '1';
+    $scriptJsVersion = file_exists(FCPATH.'assets/js/script.js') ? filemtime(FCPATH.'assets/js/script.js') : '1';
+    $profileJsVersion = file_exists(FCPATH.'assets/js/profile.js') ? filemtime(FCPATH.'assets/js/profile.js') : '1';
+    $categoriesNavVersion = file_exists(FCPATH.'assets/js/categories-nav.js') ? filemtime(FCPATH.'assets/js/categories-nav.js') : '1';
     $currentPath = trim((string) uri_string(), '/');
-    $isFormPage = ($currentPath === 'm' || str_starts_with($currentPath, 'm/'));
+    $isFormPage = ('m' === $currentPath || str_starts_with($currentPath, 'm/'));
     $hasCategoryTabs = isset($headersWithNoLogin) && !empty($headersWithNoLogin);
     ?>
     <?php foreach ($stylesheets as $stylesheet) {
-        $stylesheetPath = FCPATH . $stylesheet;
+        $stylesheetPath = FCPATH.$stylesheet;
         $stylesheetVersion = is_file($stylesheetPath) ? filemtime($stylesheetPath) : '1';
-    ?>
+        ?>
     <link rel="stylesheet"
-        href="<?php echo base_url($stylesheet . '?v=' . $stylesheetVersion); ?>">
+        href="<?php echo base_url($stylesheet.'?v='.$stylesheetVersion); ?>">
     <?php } ?>
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
@@ -147,7 +151,7 @@
     <!-- Variables globales exposées pour les scripts JS -->
     <script>
     window.siteConfig = {
-        "baseUrl": "<?php echo rtrim(base_url(), '/') . '/'; ?>",
+        "baseUrl": "<?php echo rtrim(base_url(), '/').'/'; ?>",
         "updateOrderUrl": "<?php echo base_url('o'); ?>",
         "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
         "updateThemeUrl": "<?php echo base_url('p/theme'); ?>",
@@ -160,20 +164,20 @@
     <?php if (auth()->loggedIn()) { ?>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
     <?php } ?>
-    <script src="<?php echo base_url('assets/js/script.js?v=' . $scriptJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/js/profile.js?v=' . $profileJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/js/categories-nav.js?v=' . $categoriesNavVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/script.js?v='.$scriptJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/profile.js?v='.$profileJsVersion); ?>" defer></script>
+    <script src="<?php echo base_url('assets/js/categories-nav.js?v='.$categoriesNavVersion); ?>" defer></script>
     <?php
-    if ($isFormPage) {
-        $mediaAutofillVersion = file_exists(FCPATH . 'assets/js/media-autofill.js') ? filemtime(FCPATH . 'assets/js/media-autofill.js') : '1';
-        ?>
-    <script src="<?php echo base_url('assets/js/media-autofill.js?v=' . $mediaAutofillVersion); ?>" defer></script>
+        if ($isFormPage) {
+            $mediaAutofillVersion = file_exists(FCPATH.'assets/js/media-autofill.js') ? filemtime(FCPATH.'assets/js/media-autofill.js') : '1';
+            ?>
+    <script src="<?php echo base_url('assets/js/media-autofill.js?v='.$mediaAutofillVersion); ?>" defer></script>
     <?php } ?>
 
     <?php
     $basePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
     $currentUri = trim((string) uri_string(), '/');
-    $isOnCategoryPage = ($currentUri === '' || str_starts_with($currentUri, 'c/'));
+    $isOnCategoryPage = ('' === $currentUri || str_starts_with($currentUri, 'c/'));
     ?>
     <script type="speculationrules">
         {
@@ -254,10 +258,11 @@
                         ->where('pm.sender_id !=', (int) $navUser->id)
                         ->where('pm.read_at IS NULL', null, false)
                         ->groupStart()
-                            ->where('pc.user_one_id', (int) $navUser->id)
-                            ->orWhere('pc.user_two_id', (int) $navUser->id)
+                        ->where('pc.user_one_id', (int) $navUser->id)
+                        ->orWhere('pc.user_two_id', (int) $navUser->id)
                         ->groupEnd()
-                        ->countAllResults();
+                        ->countAllResults()
+                    ;
                 }
 
                 if ($navIsAdmin) {
@@ -270,11 +275,13 @@
                             ->table('item')
                             ->where('is_public', 2)
                             ->where('deleted_at IS NULL', null, false)
-                            ->countAllResults();
+                            ->countAllResults()
+                        ;
                         $pendingRevsCount = $navDb
                             ->table('item_revisions')
                             ->where('revision_status', 'pending')
-                            ->countAllResults();
+                            ->countAllResults()
+                        ;
                         $navPendingTotal = $pendingItemsCount + $pendingRevsCount;
                     }
 
@@ -288,22 +295,25 @@
                             ->where('id_user !=', 1)
                             ->where('transfer_ignored', 0)
                             ->where('deleted_at IS NULL', null, false)
-                            ->countAllResults();
+                            ->countAllResults()
+                        ;
                     }
 
                     $navDeadLinksCount = $navDb
                         ->table('cron_logs')
                         ->whereIn('task_name', [
-                            \App\Models\CronLogModel::TASK_PENDING_USER_REPORT,
-                            \App\Models\CronLogModel::TASK_CONFIRMED_DEAD,
+                            CronLogModel::TASK_PENDING_USER_REPORT,
+                            CronLogModel::TASK_CONFIRMED_DEAD,
                         ])
-                        ->countAllResults();
+                        ->countAllResults()
+                    ;
                 }
 
                 if ($navIsAdmin && $navDb->tableExists('bug_reports')) {
                     $navBugCount = $navDb->table('bug_reports')
                         ->whereIn('status', ['open', 'in_progress'])
-                        ->countAllResults();
+                        ->countAllResults()
+                    ;
                 }
 
                 $navAlertCount = $navPendingTotal + $navToAdminCount + $navDeadLinksCount;
@@ -312,7 +322,7 @@
                 <button type="button" class="welcome-text header-profile-btn" id="header-profile-trigger"
                     aria-haspopup="true" aria-expanded="false">
                     <span class="header-avatar-slot" data-avatar-slot="header">
-                        <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
+                        <?php echo AvatarCatalog::render($navUser, 'header-profile-avatar', 26); ?>
                     </span>
                     <span class="header-profile-name"><?php echo esc($navUser->username); ?></span>
                     <?php if ($navIsAdmin && $navBugCount > 0) { ?>
@@ -321,7 +331,7 @@
                     <?php } ?>
                     <?php if ($navUnreadMessagesCount > 0) { ?>
                     <span class="header-alert-badge header-alert-badge--messages"
-                       
+
                         title="<?php echo $navUnreadMessagesCount; ?> message(s) non lu(s)"><?php echo $navUnreadMessagesCount; ?></span>
                     <?php } ?>
                     <?php if ($navIsAdmin && $navAlertCount > 0) { ?>
@@ -339,7 +349,7 @@
                     <!-- En-tête du menu -->
                     <div class="profile-dropdown-header">
                         <span data-avatar-slot="header">
-                            <?php echo \App\Libraries\AvatarCatalog::render($navUser, 'dropdown-user-avatar', 38); ?>
+                            <?php echo AvatarCatalog::render($navUser, 'dropdown-user-avatar', 38); ?>
                         </span>
                         <div class="profile-dropdown-identity">
                             <strong><?php echo esc($navUser->username); ?></strong>
@@ -538,7 +548,7 @@
     <div class="sub-header-bar container">
         <nav class="category-nav" aria-label="Catégories">
             <?php foreach ($navHeadersList as $h) { ?>
-            <a href="<?php echo base_url('c/' . $h['id']); ?>"
+            <a href="<?php echo base_url('c/'.$h['id']); ?>"
                 class="nav-tab <?php echo (isset($currentHeaderId) && $currentHeaderId == $h['id']) ? 'active' : ''; ?>">
                 <?php echo esc($h['nom']); ?>
             </a>

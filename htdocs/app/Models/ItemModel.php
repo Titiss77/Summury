@@ -73,7 +73,8 @@ class ItemModel extends Model
 
         if (null === $userId) {
             $builder->where('i.is_public', 1)
-                ->where('i.id_division !=', self::PERSONAL_DIVISION_ID);
+                ->where('i.id_division !=', self::PERSONAL_DIVISION_ID)
+            ;
         } else {
             $builder
                 ->groupStart()
@@ -132,7 +133,8 @@ class ItemModel extends Model
 
         if (null === $userId) {
             $builder->where('i.is_public', 1)
-                ->where('i.id_division !=', self::PERSONAL_DIVISION_ID);
+                ->where('i.id_division !=', self::PERSONAL_DIVISION_ID)
+            ;
         } else {
             $builder
                 ->groupStart()

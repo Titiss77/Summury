@@ -29,20 +29,20 @@
             <div class="card-body">
                 <?php
                 $isFuture = false;
-                $dateSortieFormatted = '';
-                $textColor = '';
+        $dateSortieFormatted = '';
+        $textColor = '';
 
-                if (!empty($item->date_sortie)) {
-                    $timezone = new DateTimeZone('Europe/Paris');
-                    $dateSortie = new DateTime($item->date_sortie, $timezone);
-                    $now = new DateTime('now', $timezone);
-                    if ($dateSortie > $now) {
-                        $isFuture = true;
-                        $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
-                        $textColor = 'color: var(--danger);';
-                    }
-                }
-                ?>
+        if (!empty($item->date_sortie)) {
+            $timezone = new DateTimeZone('Europe/Paris');
+            $dateSortie = new DateTime($item->date_sortie, $timezone);
+            $now = new DateTime('now', $timezone);
+            if ($dateSortie > $now) {
+                $isFuture = true;
+                $dateSortieFormatted = $dateSortie->format('d/m/Y à H:i');
+                $textColor = 'color: var(--danger);';
+            }
+        }
+        ?>
 
                 <h4 class="card-title search-target-title <?php echo !empty($isFuture) ? 'is-future-release' : ''; ?>">
                     <?php echo htmlspecialchars($item->titre); ?></h4>
@@ -58,11 +58,11 @@
                 </p>
 
                 <?php
-                $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
-                $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
+        $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
+        $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
 
-                if ($isPendingNew || $hasPendingRevision) {
-                    ?>
+        if ($isPendingNew || $hasPendingRevision) {
+            ?>
                 <div
                     class="php-css-ej0hk4">
                     <?php echo $isPendingNew ? "En cours d'inspection (Non public)" : 'Modification en attente de validation'; ?>
@@ -79,13 +79,13 @@
                         <span class="badge badge-season">
                             Saison <span
                                 id="s-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->saison); ?></span><?php if (!empty($item->total_saisons)) {
-                                    echo ' / ' . htmlspecialchars((string) $item->total_saisons);
+                                    echo ' / '.htmlspecialchars((string) $item->total_saisons);
                                 } ?>
                         </span>
                         <?php if (!empty($item->total_saisons) && !empty($item->saison)) {
                             $saisons_restantes = max(0, $item->total_saisons - $item->saison);
                             if ($saisons_restantes > 0) {
-                                echo '<span class="php-css-1kok0w1">(' . $saisons_restantes . ' restantes)</span>';
+                                echo '<span class="php-css-1kok0w1">('.$saisons_restantes.' restantes)</span>';
                             } else {
                                 echo '<span class="php-css-3s0s19">Terminée</span>';
                             }
@@ -99,7 +99,7 @@
                             Ép. <span
                                 id="ep-count-<?php echo $item->id; ?>"><?php echo htmlspecialchars((string) $item->episode); ?></span><span
                                 id="ep-total-<?php echo $item->id; ?>"><?php if (!empty($item->total_episodes)) {
-                                    echo ' / ' . htmlspecialchars((string) $item->total_episodes);
+                                    echo ' / '.htmlspecialchars((string) $item->total_episodes);
                                 } ?></span>
 
                             <?php if (auth()->loggedIn() && (int) $item->id_user === (int) auth()->id()) { ?>
@@ -111,7 +111,7 @@
                         <?php if (!empty($item->total_episodes) && !empty($item->episode)) {
                             $restants = max(0, $item->total_episodes - $item->episode);
                             if ($restants > 0) {
-                                echo '<span class="php-css-1kok0w1">(' . $restants . ' restants)</span>';
+                                echo '<span class="php-css-1kok0w1">('.$restants.' restants)</span>';
                             } else {
                                 echo '<span class="php-css-3s0s19">Terminé</span>';
                             }
@@ -132,14 +132,14 @@
 
         <div class="card-actions-bottom php-css-1bm3fuh">
             <?php if (!empty($canManageTransfers)) { ?>
-            <form action="<?php echo base_url('g/' . (int) $item->id . '/leave'); ?>" method="post"
+            <form action="<?php echo base_url('g/'.(int) $item->id.'/leave'); ?>" method="post"
                 class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-leave-sm php-css-1en0y2t"
                    >Laisser</button>
             </form>
             <?php } ?>
-            <form action="<?php echo base_url('u/' . esc($item->id)); ?>" method="post"
+            <form action="<?php echo base_url('u/'.esc($item->id)); ?>" method="post"
                 class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
@@ -168,7 +168,7 @@
                 <span class="php-css-1vkpsqq"> — propriétaire d’origine :
                     <?php echo htmlspecialchars((string) $transferredItem->original_owner_name); ?></span>
             </div>
-            <form action="<?php echo base_url('g/' . (int) $transferredItem->id . '/return'); ?>" method="post"
+            <form action="<?php echo base_url('g/'.(int) $transferredItem->id.'/return'); ?>" method="post"
                 class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"
@@ -196,7 +196,7 @@
                 <span class="php-css-1vkpsqq"> — propriétaire :
                     <?php echo htmlspecialchars((string) ($ignoredItem->owner_name ?? 'Compte supprimé')); ?></span>
             </div>
-            <form action="<?php echo base_url('g/' . (int) $ignoredItem->id . '/reconsider'); ?>" method="post"
+            <form action="<?php echo base_url('g/'.(int) $ignoredItem->id.'/reconsider'); ?>" method="post"
                 class="php-css-cucers">
                 <?php echo csrf_field(); ?>
                 <button type="submit" class="btn-icon btn-edit-sm php-css-1en0y2t"

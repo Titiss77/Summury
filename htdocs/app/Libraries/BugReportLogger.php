@@ -22,6 +22,7 @@ class BugReportLogger
             $db = db_connect();
             if (!$db->tableExists('bug_reports')) {
                 log_message('error', 'BugReportLogger: la table bug_reports est absente. Exécutez php spark migrate.');
+
                 return;
             }
 
@@ -46,8 +47,9 @@ class BugReportLogger
                     'occurrences' => (int) $existing['occurrences'] + 1,
                     'last_seen_at' => $now,
                     'updated_at' => $now,
-                    'status' => $existing['status'] === 'resolved' ? 'open' : $existing['status'],
+                    'status' => 'resolved' === $existing['status'] ? 'open' : $existing['status'],
                 ]);
+
                 return;
             }
 
@@ -59,7 +61,7 @@ class BugReportLogger
                 'details' => json_encode($safeDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'url' => $url,
                 'http_method' => substr($method, 0, 10),
-                'browser' => $browser !== '' ? $browser : null,
+                'browser' => '' !== $browser ? $browser : null,
                 'ip_address' => $request->getIPAddress(),
                 'fingerprint' => $fingerprint,
                 'status' => 'open',
@@ -69,7 +71,7 @@ class BugReportLogger
                 'last_seen_at' => $now,
             ]);
         } catch (\Throwable $e) {
-            log_message('error', 'BugReportLogger: impossible d’enregistrer un incident : ' . $e->getMessage());
+            log_message('error', 'BugReportLogger: impossible d’enregistrer un incident : '.$e->getMessage());
         }
     }
 
@@ -92,10 +94,11 @@ class BugReportLogger
             }
             if (is_array($value)) {
                 $safe[$key] = self::sanitizeDetails($value);
-            } elseif (is_scalar($value) || $value === null) {
+            } elseif (is_scalar($value) || null === $value) {
                 $safe[$key] = mb_substr((string) $value, 0, 6000);
             }
         }
+
         return $safe;
     }
 }

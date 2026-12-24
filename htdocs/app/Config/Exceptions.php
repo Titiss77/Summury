@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Config;
 
+use App\Libraries\BugReportExceptionHandler;
 use CodeIgniter\Config\BaseConfig;
-use CodeIgniter\Debug\ExceptionHandler;
 use CodeIgniter\Debug\ExceptionHandlerInterface;
 use Psr\Log\LogLevel;
 
@@ -102,6 +102,6 @@ class Exceptions extends BaseConfig
      */
     public function handler(int $statusCode, \Throwable $exception): ExceptionHandlerInterface
     {
-        return new \App\Libraries\BugReportExceptionHandler($this);
+        return new BugReportExceptionHandler($this);
     }
 }

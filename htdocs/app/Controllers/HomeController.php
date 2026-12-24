@@ -18,65 +18,6 @@ class HomeController extends BaseController
         helper('auth');
     }
 
-    private function reportDomainStates(): array
-    {
-        $states = [];
-        $db = db_connect();
-        $normalizeHost = static function (string $url): ?string {
-            if (!preg_match('~^https?://~i', $url) && !str_starts_with($url, '//')) {
-                $url = 'https://' . $url;
-            } elseif (str_starts_with($url, '//')) {
-                $url = 'https:' . $url;
-            }
-            $host = parse_url($url, PHP_URL_HOST);
-            if (!is_string($host) || $host === '') {
-                return null;
-            }
-
-            return (string) preg_replace('/^www\./i', '', strtolower(rtrim($host, '.')));
-        };
-
-        $logs = $db->table('cron_logs')->select('task_name, url_testee')
-            ->whereIn('task_name', [CronLogModel::TASK_PENDING_USER_REPORT, CronLogModel::TASK_CONFIRMED_DEAD])
-            ->get()->getResultArray();
-        foreach ($logs as $log) {
-            $host = $normalizeHost((string) ($log['url_testee'] ?? ''));
-            if ($host === null) {
-                continue;
-            }
-            $state = $log['task_name'] === CronLogModel::TASK_PENDING_USER_REPORT ? 'pending' : 'confirmed';
-            if (!isset($states[$host]) || $state === 'confirmed') {
-                $states[$host] = $state;
-            }
-        }
-
-        $reportedItems = $db->table('item')->select('lien, link_status')
-            ->where('deleted_at', null)
-            ->whereIn('link_status', ['reported', 'dead'])
-            ->get()->getResultArray();
-        foreach ($reportedItems as $item) {
-            $host = $normalizeHost((string) ($item['lien'] ?? ''));
-            if ($host === null) {
-                continue;
-            }
-            $state = $item['link_status'] === 'reported' ? 'pending' : 'confirmed';
-            if (!isset($states[$host]) || $state === 'confirmed') {
-                $states[$host] = $state;
-            }
-        }
-
-        $whitelistCutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
-        $whitelist = (new WhitelistModel())->where('created_at >=', $whitelistCutoff)->findAll();
-        foreach ($whitelist as $entry) {
-            $host = $normalizeHost((string) ($entry['domain'] ?? ''));
-            if ($host !== null && !isset($states[$host])) {
-                $states[$host] = 'whitelist';
-            }
-        }
-
-        return $states;
-    }
-
     /**
      * Accueil : présentation publique ou tableau de bord personnel.
      */
@@ -101,7 +42,8 @@ class HomeController extends BaseController
                 ->orderBy('i.updated_at', 'DESC')
                 ->limit(6)
                 ->get()
-                ->getCustomResultObject(Item::class);
+                ->getCustomResultObject(Item::class)
+            ;
 
             $upcomingReleases = db_connect()->table('item i')
                 ->select('i.id, i.titre, i.date_sortie, d.nom AS division_nom')
@@ -112,7 +54,8 @@ class HomeController extends BaseController
                 ->orderBy('i.date_sortie', 'ASC')
                 ->limit(5)
                 ->get()
-                ->getResult();
+                ->getResult()
+            ;
 
             return view('dashboard', [
                 'headersWithNoLogin' => $headersWithNoLogin,
@@ -182,7 +125,8 @@ class HomeController extends BaseController
                 ->where('item.date_sortie IS NOT NULL')
                 ->where('item.date_sortie <=', date('Y-m-d H:i:s'))
                 ->where('item.date_sortie >=', date('Y-m-d H:i:s', strtotime('-7 days')))
-                ->findAll();
+                ->findAll()
+            ;
 
             if (!$isAjax && auth()->user()->inGroup('admin', 'superadmin')) {
                 $pendingItemsCount = $model->where('is_public', 2)->countAllResults();
@@ -194,7 +138,8 @@ class HomeController extends BaseController
                     ->where('id_user !=', 1)
                     ->where('transfer_ignored', 0)
                     ->where('deleted_at IS NULL', null, false)
-                    ->countAllResults();
+                    ->countAllResults()
+                ;
             }
         }
 
@@ -228,5 +173,66 @@ class HomeController extends BaseController
     public function cgu()
     {
         return view('rgpd/cgu');
+    }
+
+    private function reportDomainStates(): array
+    {
+        $states = [];
+        $db = db_connect();
+        $normalizeHost = static function (string $url): ?string {
+            if (!preg_match('~^https?://~i', $url) && !str_starts_with($url, '//')) {
+                $url = 'https://'.$url;
+            } elseif (str_starts_with($url, '//')) {
+                $url = 'https:'.$url;
+            }
+            $host = parse_url($url, PHP_URL_HOST);
+            if (!is_string($host) || '' === $host) {
+                return null;
+            }
+
+            return (string) preg_replace('/^www\./i', '', strtolower(rtrim($host, '.')));
+        };
+
+        $logs = $db->table('cron_logs')->select('task_name, url_testee')
+            ->whereIn('task_name', [CronLogModel::TASK_PENDING_USER_REPORT, CronLogModel::TASK_CONFIRMED_DEAD])
+            ->get()->getResultArray()
+        ;
+        foreach ($logs as $log) {
+            $host = $normalizeHost((string) ($log['url_testee'] ?? ''));
+            if (null === $host) {
+                continue;
+            }
+            $state = CronLogModel::TASK_PENDING_USER_REPORT === $log['task_name'] ? 'pending' : 'confirmed';
+            if (!isset($states[$host]) || 'confirmed' === $state) {
+                $states[$host] = $state;
+            }
+        }
+
+        $reportedItems = $db->table('item')->select('lien, link_status')
+            ->where('deleted_at', null)
+            ->whereIn('link_status', ['reported', 'dead'])
+            ->get()->getResultArray()
+        ;
+        foreach ($reportedItems as $item) {
+            $host = $normalizeHost((string) ($item['lien'] ?? ''));
+            if (null === $host) {
+                continue;
+            }
+            $state = 'reported' === $item['link_status'] ? 'pending' : 'confirmed';
+            if (!isset($states[$host]) || 'confirmed' === $state) {
+                $states[$host] = $state;
+            }
+        }
+
+        $whitelistCutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
+        $whitelist = (new WhitelistModel())->where('created_at >=', $whitelistCutoff)->findAll();
+        foreach ($whitelist as $entry) {
+            $host = $normalizeHost((string) ($entry['domain'] ?? ''));
+            if (null !== $host && !isset($states[$host])) {
+                $states[$host] = 'whitelist';
+            }
+        }
+
+        return $states;
     }
 }

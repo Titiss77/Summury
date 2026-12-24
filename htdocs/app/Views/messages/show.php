@@ -5,81 +5,81 @@ echo $this->section('content');
 
 <main class="chat-page">
     <header class="chat-header">
-        <a href="<?= base_url('messages') ?>">← Messagerie</a>
-        <?php if (!empty($otherAvatarUrl)) : ?><img src="<?= esc($otherAvatarUrl) ?>" alt=""><?php else : ?><span class="chat-avatar"></span><?php endif; ?>
-        <div><strong><?= esc($other->username) ?></strong><span class="chat-subtitle">Conversation privée</span></div>
+        <a href="<?php echo base_url('messages'); ?>">← Messagerie</a>
+        <?php if (!empty($otherAvatarUrl)) { ?><img src="<?php echo esc($otherAvatarUrl); ?>" alt=""><?php } else { ?><span class="chat-avatar"></span><?php } ?>
+        <div><strong><?php echo esc($other->username); ?></strong><span class="chat-subtitle">Conversation privée</span></div>
     </header>
 
-    <?php if (session()->has('error')) : ?><div class="alert alert-danger chat-flash"><?= esc(session('error')) ?></div><?php endif; ?>
+    <?php if (session()->has('error')) { ?><div class="alert alert-danger chat-flash"><?php echo esc(session('error')); ?></div><?php } ?>
     <section class="chat-window" id="chat-window" aria-live="polite">
-        <?php foreach ($messages as $message) :
+        <?php foreach ($messages as $message) {
             $mine = (int) $message->sender_id === $currentUserId;
             $shared = !empty($message->shared_item_snapshot) ? json_decode((string) $message->shared_item_snapshot, true) : null;
-        ?>
-        <article class="chat-message <?= $mine ? 'mine' : '' ?>" id="message-<?= (int) $message->id ?>" data-message-id="<?= (int) $message->id ?>">
-            <div class="chat-message-author"><?= $mine ? 'Vous' : esc($message->sender_username) ?></div>
-            <?php if (!empty($message->body)) : ?><div class="chat-message-body"><?= esc($message->body) ?></div><?php endif; ?>
-            <?php if (is_array($shared)) :
-                $sharedImage = trim((string) ($shared['image'] ?? ''));
-                $safeSharedImage = preg_match('~^(https?://|/(?!/))~i', $sharedImage) === 1;
             ?>
+        <article class="chat-message <?php echo $mine ? 'mine' : ''; ?>" id="message-<?php echo (int) $message->id; ?>" data-message-id="<?php echo (int) $message->id; ?>">
+            <div class="chat-message-author"><?php echo $mine ? 'Vous' : esc($message->sender_username); ?></div>
+            <?php if (!empty($message->body)) { ?><div class="chat-message-body"><?php echo esc($message->body); ?></div><?php } ?>
+            <?php if (is_array($shared)) {
+                $sharedImage = trim((string) ($shared['image'] ?? ''));
+                $safeSharedImage = 1 === preg_match('~^(https?://|/(?!/))~i', $sharedImage);
+                ?>
             <div class="chat-share-card">
-                <?php if ($safeSharedImage) : ?><img src="<?= esc($sharedImage) ?>" alt="" loading="lazy"><?php endif; ?>
+                <?php if ($safeSharedImage) { ?><img src="<?php echo esc($sharedImage); ?>" alt="" loading="lazy"><?php } ?>
                 <div class="chat-share-content">
-                    <strong><?= esc($shared['titre'] ?? 'Œuvre partagée') ?></strong>
-                    <?php if (!empty($shared['titre_original'])) : ?><small><?= esc($shared['titre_original']) ?></small><?php endif; ?>
-                    <small><?= esc($shared['division_nom'] ?? 'Collection') ?> · <?= esc($shared['status'] ?? '') ?></small>
-                    <?php if (!empty($shared['sous_categorie'])) : ?><small><?= esc($shared['sous_categorie']) ?></small><?php endif; ?>
-                    <?php if (!empty($shared['saison']) || !empty($shared['episode'])) : ?><small>Saison <?= esc($shared['saison'] ?? '—') ?> / <?= esc($shared['total_saisons'] ?? '—') ?> · Épisode <?= esc($shared['episode'] ?? '—') ?> / <?= esc($shared['total_episodes'] ?? '—') ?></small><?php endif; ?>
-                    <?php if (!empty($shared['episode_global']) || !empty($shared['total_episodes_global'])) : ?><small>Progression globale : <?= esc($shared['episode_global'] ?? '—') ?> / <?= esc($shared['total_episodes_global'] ?? '—') ?></small><?php endif; ?>
-                    <?php if (!empty($shared['description'])) : ?><p><?= esc($shared['description']) ?></p><?php endif; ?>
-                    <?php if (!empty($shared['date_sortie'])) : ?><small>Sortie : <?= esc($shared['date_sortie']) ?></small><?php endif; ?>
-                    <?php if (!empty($shared['lien']) && preg_match('~^https?://~i', (string) $shared['lien'])) : ?><a href="<?= esc($shared['lien']) ?>" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a><?php endif; ?>
+                    <strong><?php echo esc($shared['titre'] ?? 'Œuvre partagée'); ?></strong>
+                    <?php if (!empty($shared['titre_original'])) { ?><small><?php echo esc($shared['titre_original']); ?></small><?php } ?>
+                    <small><?php echo esc($shared['division_nom'] ?? 'Collection'); ?> · <?php echo esc($shared['status'] ?? ''); ?></small>
+                    <?php if (!empty($shared['sous_categorie'])) { ?><small><?php echo esc($shared['sous_categorie']); ?></small><?php } ?>
+                    <?php if (!empty($shared['saison']) || !empty($shared['episode'])) { ?><small>Saison <?php echo esc($shared['saison'] ?? '—'); ?> / <?php echo esc($shared['total_saisons'] ?? '—'); ?> · Épisode <?php echo esc($shared['episode'] ?? '—'); ?> / <?php echo esc($shared['total_episodes'] ?? '—'); ?></small><?php } ?>
+                    <?php if (!empty($shared['episode_global']) || !empty($shared['total_episodes_global'])) { ?><small>Progression globale : <?php echo esc($shared['episode_global'] ?? '—'); ?> / <?php echo esc($shared['total_episodes_global'] ?? '—'); ?></small><?php } ?>
+                    <?php if (!empty($shared['description'])) { ?><p><?php echo esc($shared['description']); ?></p><?php } ?>
+                    <?php if (!empty($shared['date_sortie'])) { ?><small>Sortie : <?php echo esc($shared['date_sortie']); ?></small><?php } ?>
+                    <?php if (!empty($shared['lien']) && preg_match('~^https?://~i', (string) $shared['lien'])) { ?><a href="<?php echo esc($shared['lien']); ?>" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a><?php } ?>
                 </div>
             </div>
-            <?php if (is_array($shared) && !$mine) : ?>
-            <form class="chat-copy-form" method="post" action="<?= base_url('messages/cards/' . (int) $message->id . '/duplicate') ?>">
-                <?= csrf_field() ?>
+            <?php if (is_array($shared) && !$mine) { ?>
+            <form class="chat-copy-form" method="post" action="<?php echo base_url('messages/cards/'.(int) $message->id.'/duplicate'); ?>">
+                <?php echo csrf_field(); ?>
                 <button type="submit">Ajouter à ma collection</button>
             </form>
-            <?php endif; ?>
-            <?php endif; ?>
-            <time class="chat-time"><?= esc(date('d/m/Y H:i', strtotime((string) $message->created_at))) ?></time>
+            <?php } ?>
+            <?php } ?>
+            <time class="chat-time"><?php echo esc(date('d/m/Y H:i', strtotime((string) $message->created_at))); ?></time>
         </article>
-        <?php endforeach; ?>
+        <?php } ?>
         <div id="messages-end"></div>
     </section>
 
-    <?php if ($adminLimit !== null) : ?>
+    <?php if (null !== $adminLimit) { ?>
     <div class="chat-admin-limit" id="chat-admin-limit"
-        <?php if (!empty($adminLimit['unlockAt'])) : ?>data-unlock-at="<?= (int) $adminLimit['unlockAt'] ?>"<?php endif; ?>>
-        <?php if (!empty($adminLimit['unlockAt'])) : ?>
+        <?php if (!empty($adminLimit['unlockAt'])) { ?>data-unlock-at="<?php echo (int) $adminLimit['unlockAt']; ?>"<?php } ?>>
+        <?php if (!empty($adminLimit['unlockAt'])) { ?>
             <strong>Limite atteinte :</strong> 3 messages sur 24 h. Nouvel envoi possible dans
             <span class="chat-admin-limit-countdown" id="chat-admin-countdown">calcul...</span>.
-        <?php else : ?>
-            <strong>Contact administration :</strong> <?= (int) $adminLimit['sent'] ?>/3 messages envoyés sur les dernières 24 h.
-        <?php endif; ?>
+        <?php } else { ?>
+            <strong>Contact administration :</strong> <?php echo (int) $adminLimit['sent']; ?>/3 messages envoyés sur les dernières 24 h.
+        <?php } ?>
     </div>
-    <?php endif; ?>
-    <form class="chat-compose" method="post" action="<?= base_url('messages/' . (int) $conversation->id . '/send') ?>">
-        <?= csrf_field() ?>
-        <textarea name="body" maxlength="4000" placeholder="Écris ton message..." aria-label="Message" <?= !empty($adminLimit['unlockAt']) ? 'disabled' : '' ?>></textarea>
+    <?php } ?>
+    <form class="chat-compose" method="post" action="<?php echo base_url('messages/'.(int) $conversation->id.'/send'); ?>">
+        <?php echo csrf_field(); ?>
+        <textarea name="body" maxlength="4000" placeholder="Écris ton message..." aria-label="Message" <?php echo !empty($adminLimit['unlockAt']) ? 'disabled' : ''; ?>></textarea>
         <div class="chat-compose-bottom">
             <div class="chat-card-search">
-                <input type="search" id="chat-card-search" placeholder="Rechercher une carte par titre..." autocomplete="off" aria-label="Rechercher une carte à partager" <?= !empty($adminLimit['unlockAt']) ? 'disabled' : '' ?>>
-                <select name="item_id" id="chat-card-select" aria-label="Partager une carte" <?= !empty($adminLimit['unlockAt']) ? 'disabled' : '' ?>>
+                <input type="search" id="chat-card-search" placeholder="Rechercher une carte par titre..." autocomplete="off" aria-label="Rechercher une carte à partager" <?php echo !empty($adminLimit['unlockAt']) ? 'disabled' : ''; ?>>
+                <select name="item_id" id="chat-card-select" aria-label="Partager une carte" <?php echo !empty($adminLimit['unlockAt']) ? 'disabled' : ''; ?>>
                     <option value="0">Ne pas joindre de carte</option>
-                    <?php foreach ($shareableItems as $item) : ?>
-                        <option value="<?= (int) $item->id ?>"
-                            data-image="<?= esc((string) ($item->image ?? ''), 'attr') ?>"
-                            data-description="<?= esc(mb_substr((string) ($item->description ?? ''), 0, 180), 'attr') ?>">
-                            <?= esc($item->titre) ?>
+                    <?php foreach ($shareableItems as $item) { ?>
+                        <option value="<?php echo (int) $item->id; ?>"
+                            data-image="<?php echo esc((string) ($item->image ?? ''), 'attr'); ?>"
+                            data-description="<?php echo esc(mb_substr((string) ($item->description ?? ''), 0, 180), 'attr'); ?>">
+                            <?php echo esc($item->titre); ?>
                         </option>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </select>
                 <div class="chat-card-preview" id="chat-card-preview"></div>
             </div>
-            <button type="submit" <?= !empty($adminLimit['unlockAt']) ? 'disabled' : '' ?>>Envoyer</button>
+            <button type="submit" <?php echo !empty($adminLimit['unlockAt']) ? 'disabled' : ''; ?>>Envoyer</button>
         </div>
         <p class="chat-security-note">Les messages et cartes partagées sont chiffrés en AES-256-GCM dans la base de données. Seuls les deux membres peuvent consulter la conversation depuis l’application. Les cartes sont envoyées sous forme d’instantané et ne modifient pas votre collection.</p>
     </form>
@@ -95,10 +95,10 @@ echo $this->section('content');
         latestId = Math.max(latestId, Number(node.getAttribute('data-message-id')) || 0);
     });
 
-    var updatesUrl = <?= json_encode(base_url('messages/' . (int) $conversation->id . '/updates')) ?>;
-    var currentUserId = <?= (int) $currentUserId ?>;
-    var csrfName = <?= json_encode(csrf_token()) ?>;
-    var csrfHash = <?= json_encode(csrf_hash()) ?>;
+    var updatesUrl = <?php echo json_encode(base_url('messages/'.(int) $conversation->id.'/updates')); ?>;
+    var currentUserId = <?php echo (int) $currentUserId; ?>;
+    var csrfName = <?php echo json_encode(csrf_token()); ?>;
+    var csrfHash = <?php echo json_encode(csrf_hash()); ?>;
 
     function appendText(parent, className, value) {
         var node = document.createElement('div');
@@ -110,9 +110,9 @@ echo $this->section('content');
 
     function appendMessage(message) {
         var article = document.createElement('article');
-        article.className = 'chat-message' + (Number(message.sender_id) === <?= $currentUserId ?> ? ' mine' : '');
+        article.className = 'chat-message' + (Number(message.sender_id) === <?php echo $currentUserId; ?> ? ' mine' : '');
         article.setAttribute('data-message-id', message.id);
-        appendText(article, 'chat-message-author', Number(message.sender_id) === <?= $currentUserId ?> ? 'Vous' : message.sender_username);
+        appendText(article, 'chat-message-author', Number(message.sender_id) === <?php echo $currentUserId; ?> ? 'Vous' : message.sender_username);
 
         if (message.body) appendText(article, 'chat-message-body', message.body);
 
@@ -157,7 +157,7 @@ echo $this->section('content');
                     var copyForm = document.createElement('form');
                     copyForm.className = 'chat-copy-form';
                     copyForm.method = 'post';
-                    copyForm.action = <?= json_encode(base_url('messages/cards/')) ?> + encodeURIComponent(message.id) + '/duplicate';
+                    copyForm.action = <?php echo json_encode(base_url('messages/cards/')); ?> + encodeURIComponent(message.id) + '/duplicate';
                     var csrfInput = document.createElement('input');
                     csrfInput.type = 'hidden';
                     csrfInput.name = csrfName;
