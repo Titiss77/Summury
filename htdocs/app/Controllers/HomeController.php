@@ -224,8 +224,9 @@ class HomeController extends BaseController
             }
         }
 
-        $whitelistCutoff = date('Y-m-d H:i:s', time() - (WhitelistModel::PROTECTION_DAYS * 86400));
-        $whitelist = (new WhitelistModel())->where('created_at >=', $whitelistCutoff)->findAll();
+        $whitelistModel = new WhitelistModel();
+        $whitelistModel->deleteExpired();
+        $whitelist = $whitelistModel->findAll();
         foreach ($whitelist as $entry) {
             $host = $normalizeHost((string) ($entry['domain'] ?? ''));
             if (null !== $host && !isset($states[$host])) {
