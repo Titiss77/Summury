@@ -345,8 +345,8 @@ details[open].division-section .division-title {
 .card-dead-link-icon {
     position: absolute;
     z-index: 4;
-    top: 15px;
-    right: 47px;
+    bottom: 25px;
+    left: 25px;
     width: 18px;
     height: 18px;
     pointer-events: none;
