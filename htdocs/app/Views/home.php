@@ -232,18 +232,11 @@ if (empty($isAjax)) { ?>
                                     data-total-seasons="<?php echo esc($item->total_saisons ?? ''); ?>"
                                     data-episode="<?php echo esc($item->episode ?? ''); ?>"
                                     data-total-episodes="<?php echo esc($item->total_episodes ?? ''); ?>"
-                                    data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
+                                    data-url="<?php echo $isReported ? '' : htmlspecialchars($item->getFinalLink()); ?>">
 
                                     <?php if ($canDragItem) { ?>
                                     <div class="drag-handle" title="Déplacer cette carte"
                                         aria-label="Déplacer cette carte">&#x2630;</div>
-                                    <?php } ?>
-
-                                    <?php if ($isReported) { ?>
-                                    <img src="<?php echo base_url('assets/images/link-dead.svg'); ?>"
-                                        class="card-dead-link-icon" alt="Lien mort"
-                                        title="Ce lien a été déclaré mort." width="18" height="18"
-                                        loading="lazy" decoding="async">
                                     <?php } ?>
 
                                     <div class="card-status-row">
@@ -265,8 +258,13 @@ if (empty($isAjax)) { ?>
                                         <?php } ?>
                                     </div>
 
+                                    <?php if (!$isReported) { ?>
                                     <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer"
                                         class="card-link-block">
+                                    <?php } else { ?>
+                                    <div class="card-link-block card-link-block--dead" aria-disabled="true"
+                                        title="Ce lien a été déclaré mort.">
+                                    <?php } ?>
                                         <div class="card-body">
                                             <div class="date-container" id="date-container-<?php echo $item->id; ?>">
                                                 <?php if ($isFuture) { ?>
@@ -293,7 +291,7 @@ if (empty($isAjax)) { ?>
                                             <?php } ?>
 
                                             <h4 class="card-title search-target-title <?php echo $isFuture ? 'is-future-release' : ''; ?>">
-                                                <?php echo htmlspecialchars($item->titre); ?></h4>
+                                                <?php echo htmlspecialchars($item->titre); ?><?php if ($isReported) { ?> <img src="<?php echo base_url('assets/images/link-dead.svg'); ?>" class="card-dead-link-icon" alt="Lien mort" title="Ce lien a été déclaré mort." width="18" height="18" loading="lazy" decoding="async"><?php } ?></h4>
                                             <?php
                                             $isPendingNew = (2 == $item->is_public && auth()->loggedIn() && (int) $item->id_user === (int) auth()->id());
                                         $hasPendingRevision = isset($pendingRevisionIds[(int) $item->id]);
@@ -376,7 +374,7 @@ if (empty($isAjax)) { ?>
                                                 loading="lazy" decoding="async" fetchpriority="low">
                                         </div>
                                         <?php } ?>
-                                    </a>
+                                    <?php echo $isReported ? '</div>' : '</a>'; ?>
 
                                     <?php if ($isOwner || $canReport || $isPendingReport || $isReported) { ?>
                                     <details class="card-menu">
