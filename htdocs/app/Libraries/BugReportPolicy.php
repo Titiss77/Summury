@@ -10,10 +10,20 @@ namespace App\Libraries;
  */
 final class BugReportPolicy
 {
-    public static function shouldIgnoreHttpError(string $path, string $method, int $status): bool
-    {
+    public static function shouldIgnoreHttpError(
+        string $path,
+        string $method,
+        int $status,
+        string $userAgent = ''
+    ): bool {
         if ($status !== 404) {
             return false;
+        }
+
+        // VirusTotal utilise un agent identifiable pour sonder les URL.
+        // On ne filtre que ses 404 : les erreurs 4xx/5xx restent signalées.
+        if (str_contains(strtolower($userAgent), 'virustotalcloud')) {
+            return true;
         }
 
         $path = '/' . ltrim(strtolower(rawurldecode(parse_url($path, PHP_URL_PATH) ?: $path)), '/');
@@ -29,13 +39,13 @@ final class BugReportPolicy
 
         $knownProbes = [
             '#^/wp(?:-json|[-/])#',
-            '#^/(?:\.env(?:\.|$)|\.git(?:/|$))#',
-            '#^/(?:config|env|runtime-config|firebase-config)\.(?:js|json|ya?ml|bak|txt)$#',
-            '#^/(?:manifest|asset-manifest)\.json$#',
-            '#^/(?:openapi|swagger)(?:\.json|\.ya?ml)?$#',
-            '#^/(?:sitemap\.xml|llms\.txt)$#',
-            '#^/(?:phpinfo\.php|info\.php)$#',
-            '#^/(?:vendor|storage|backup|backups|\.well-known/\.env)(?:/|$)#',
+            '#^/(?:\\.env(?:\\.|$)|\\.git(?:/|$))#',
+            '#^/(?:config|env|runtime-config|firebase-config)\\.(?:js|json|ya?ml|bak|txt)$#',
+            '#^/(?:manifest|asset-manifest)\\.json$#',
+            '#^/(?:openapi|swagger)(?:\\.json|\\.ya?ml)?$#',
+            '#^/(?:sitemap\\.xml|llms\\.txt)$#',
+            '#^/(?:phpinfo\\.php|info\\.php)$#',
+            '#^/(?:vendor|storage|backup|backups|\\.well-known/\\.env)(?:/|$)#',
         ];
 
         foreach ($knownProbes as $pattern) {

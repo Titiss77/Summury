@@ -29,10 +29,11 @@ class BugReportExceptionHandler implements ExceptionHandlerInterface
     ): void {
         $path = (string) $request->getUri()->getPath();
         $method = strtoupper((string) $request->getMethod());
+        $userAgent = (string) $request->getServer('HTTP_USER_AGENT');
 
         if (
             $statusCode >= 400
-            && !BugReportPolicy::shouldIgnoreHttpError($path, $method, $statusCode)
+            && !BugReportPolicy::shouldIgnoreHttpError($path, $method, $statusCode, $userAgent)
         ) {
             BugReportLogger::capture(
                 'exception',
