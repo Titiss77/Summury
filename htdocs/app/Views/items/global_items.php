@@ -23,9 +23,13 @@
     <div class="card fade-in <?php echo 'Terminé' === $item->status ? 'status-completed' : ''; ?>"
         id="card-<?php echo esc($item->id); ?>" data-id="<?php echo esc($item->id); ?>"
         data-status="<?php echo esc($item->status); ?>"
-        data-url="<?php echo htmlspecialchars($item->getFinalLink()); ?>">
+        data-url="<?php echo 'dead' === (string) ($item->link_status ?? '') ? '' : htmlspecialchars($item->getFinalLink()); ?>">
 
+        <?php if ('dead' === (string) ($item->link_status ?? '')) { ?>
+        <div class="card-link-block card-link-block--dead" aria-disabled="true" title="Ce lien a été déclaré mort.">
+        <?php } else { ?>
         <a href="<?php echo htmlspecialchars($item->getFinalLink()); ?>" target="_blank" rel="noopener noreferrer" class="card-link-block">
+        <?php } ?>
             <div class="card-body">
                 <?php
                 $isFuture = false;
@@ -45,7 +49,7 @@
         ?>
 
                 <h4 class="card-title search-target-title <?php echo !empty($isFuture) ? 'is-future-release' : ''; ?>">
-                    <?php echo htmlspecialchars($item->titre); ?></h4>
+                    <?php echo htmlspecialchars($item->titre); ?><?php if ('dead' === (string) ($item->link_status ?? '')) { ?> <img src="<?php echo base_url('assets/images/link-dead.svg'); ?>" class="card-dead-link-icon" alt="Lien mort" title="Ce lien a été déclaré mort." width="18" height="18" loading="lazy" decoding="async"><?php } ?></h4>
 
                 <?php if ($isFuture) { ?>
                 <p class="card-date <?php echo !empty($isFuture) ? 'is-future-release' : ''; ?>">Suivant le : <?php echo $dateSortieFormatted; ?>
@@ -128,7 +132,7 @@
                     decoding="async" fetchpriority="low">
             </div>
             <?php } ?>
-        </a>
+        <?php echo 'dead' === (string) ($item->link_status ?? '') ? '</div>' : '</a>'; ?>
 
         <div class="card-actions-bottom php-css-1bm3fuh">
             <?php if (!empty($canManageTransfers)) { ?>
