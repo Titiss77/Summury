@@ -20,13 +20,14 @@ final class Php85CompatibilityTest extends CIUnitTestCase
         $this->assertSame($original->getTimestamp(), $restored->getTimestamp());
         $this->assertSame($original->getTimezone()->getName(), $restored->getTimezone()->getName());
     }
+
     public function testJsonFormatterUsesConfiguredEncodingDepth(): void
     {
         $config = config('Format');
 
         $this->assertSame(512, $config->jsonEncodeDepth);
 
-        $json = (new \\CodeIgniter\\Format\\JSONFormatter())->format([
+        $json = (new \CodeIgniter\Format\JSONFormatter())->format([
             'success' => true,
             'source'  => 'PHP 8.5',
         ]);
@@ -38,5 +39,4 @@ final class Php85CompatibilityTest extends CIUnitTestCase
             json_decode($json, true, 512, JSON_THROW_ON_ERROR)
         );
     }
-
 }
