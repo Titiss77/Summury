@@ -288,7 +288,7 @@ class ItemController extends BaseController
                         $item->episode_global = $existing->episode_global;
                         $item->total_episodes_global = $existing->total_episodes_global;
                     }
-                    $globalData = $this->syncGlobalEpisodesWithTMDB($item, true);
+                    $globalData = $this->syncGlobalEpisodesWithTMDB($item, false);
                     $item->episode_global = $globalData['episode_global'];
                     $item->total_episodes_global = $globalData['total_episodes_global'];
                     if (isset($globalData['total_episodes'])) {
