@@ -69,7 +69,7 @@ jobs:
         working-directory: htdocs
         shell: bash
         run: |
-          if grep -R -nE '\\bcurl_(close|share_close)[[:space:]]*\\(' app system --include='*.php'; then
+          if grep -R -nE '\bcurl_(close|share_close)[[:space:]]*\(' app system --include='*.php'; then
             echo 'Un appel cURL obsolète a été détecté.'
             exit 1
           fi
