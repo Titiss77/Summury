@@ -59,6 +59,28 @@ jobs:
         working-directory: htdocs
         run: composer audit --no-interaction
 
+      - name: Vérifier que le framework chargé correspond à Composer
+        working-directory: htdocs
+        run: |
+          php <<'PHP'
+          <?php
+          $lock = json_decode(file_get_contents('composer.lock'), true, 512, JSON_THROW_ON_ERROR);
+          $lockedVersion = null;
+          foreach ($lock['packages'] as $package) {
+              if ($package['name'] === 'codeigniter4/framework') {
+                  $lockedVersion = ltrim($package['version'], 'v');
+                  break;
+              }
+          }
+          preg_match("/public const CI_VERSION = '([^']+)'/", file_get_contents('system/CodeIgniter.php'), $matches);
+          $runtimeVersion = $matches[1] ?? null;
+          if ($lockedVersion === null || $runtimeVersion !== $lockedVersion || version_compare($runtimeVersion, '4.7.0', '<')) {
+              fwrite(STDERR, "Version CodeIgniter incohérente ou trop ancienne : Composer={$lockedVersion}, système={$runtimeVersion}\n");
+              exit(1);
+          }
+          echo "CodeIgniter {$runtimeVersion} chargé et aligné avec Composer.\n";
+          PHP
+
       - name: Vérifier la syntaxe PHP
         working-directory: htdocs
         shell: bash
@@ -70,7 +92,7 @@ jobs:
         shell: bash
         run: |
           if grep -R -nE '\b(curl_(close|share_close)|imagedestroy|finfo_close|xml_parser_free)[[:space:]]*\(' app system --include='*.php'; then
-            echo 'Un appel cURL obsolète a été détecté.'
+            echo 'Un appel PHP obsolète pour PHP 8.5 a été détecté.'
             exit 1
           fi
 
