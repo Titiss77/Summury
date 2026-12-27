@@ -63,4 +63,12 @@ class Format extends BaseConfig
         'application/xml' => 0,
         'text/xml' => 0,
     ];
+    /**
+     * Maximum depth for JSON encoding.
+     *
+     * Must be defined because the CodeIgniter JSONFormatter passes this value
+     * as the third argument to json_encode().
+     */
+    public int $jsonEncodeDepth = 512;
+
 }
