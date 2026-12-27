@@ -705,9 +705,6 @@ class CURLRequest extends OutgoingRequest
             throw HTTPException::forCurlError((string) curl_errno($ch), curl_error($ch));
         }
 
-        // PHP 8+ détruit automatiquement le CurlHandle à la fin de sa portée.
-        unset($ch);
-
         return $output;
     }
 
