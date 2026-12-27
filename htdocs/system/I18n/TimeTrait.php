@@ -142,21 +142,25 @@ trait TimeTrait
     }
 
     /**
-     * This is called when we unserialize the Time object.
+     * @param array<mixed, mixed> $data
      */
-    public function __wakeup(): void
+    public function __unserialize(array $data): void
     {
-        /**
-         * Prior to unserialization, this is a string.
-         *
-         * @var string $timezone
-         */
-        $timezone = $this->timezone;
+        $date     = $data['date'] ?? null;
+        $timezone = $data['timezone'] ?? null;
+        assert(is_string($date) && is_string($timezone));
+
+        $locale         = $data["\0*\0locale"] ?? null;
+        $toStringFormat = $data["\0*\0toStringFormat"] ?? null;
 
         $this->timezone = new \DateTimeZone($timezone);
+        $this->locale   = is_string($locale) ? $locale : Locale::getDefault();
 
-        // @phpstan-ignore-next-line `$this->date` is a special property for PHP internal use.
-        parent::__construct($this->date, $this->timezone);
+        if (is_string($toStringFormat)) {
+            $this->toStringFormat = $toStringFormat;
+        }
+
+        parent::__construct($date, $this->timezone);
     }
 
     /**
