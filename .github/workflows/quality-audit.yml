@@ -63,7 +63,16 @@ jobs:
         working-directory: htdocs
         shell: bash
         run: |
-          find . -path './vendor' -prune -o -path './system' -prune -o -path './writable' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          find . -path './vendor' -prune -o -path './writable' -prune -o -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Vérifier les appels cURL obsolètes sous PHP 8.5
+        working-directory: htdocs
+        shell: bash
+        run: |
+          if grep -R -nE '\\bcurl_(close|share_close)[[:space:]]*\\(' app system --include='*.php'; then
+            echo 'Un appel cURL obsolète a été détecté.'
+            exit 1
+          fi
 
       - name: Exécuter PHPUnit
         working-directory: htdocs
