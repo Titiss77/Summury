@@ -184,7 +184,8 @@ final class ExternalUrlGuard
         } catch (\Throwable) {
             return null;
         } finally {
-            curl_close($handle);
+            // PHP 8+ libère automatiquement le CurlHandle lorsque la référence disparaît.
+            unset($handle);
         }
     }
 }
