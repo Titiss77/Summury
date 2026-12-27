@@ -29,17 +29,15 @@ use Config\Cookie as CookieConfig;
  * - Status code and reason phrase
  * - Headers
  * - Message body
- *
- * @see ResponseTest
  */
 class Response extends Message implements ResponseInterface
 {
     use ResponseTrait;
 
     /**
-     * HTTP status codes.
+     * HTTP status codes
      *
-     * @var array
+     * @var array<int, string>
      */
     protected static $statusCodes = [
         // 1xx: Informational
@@ -142,7 +140,7 @@ class Response extends Message implements ResponseInterface
     protected $pretend = false;
 
     /**
-     * Constructor.
+     * Constructor
      *
      * @param App $config
      *
@@ -177,8 +175,7 @@ class Response extends Message implements ResponseInterface
      *
      * @return $this
      *
-     * @internal for testing purposes only
-     *
+     * @internal For testing purposes only.
      * @testTag only available to test code
      */
     public function pretend(bool $pretend = true)
@@ -194,11 +191,11 @@ class Response extends Message implements ResponseInterface
      * The status code is a 3-digit integer result code of the server's attempt
      * to understand and satisfy the request.
      *
-     * @return int status code
+     * @return int Status code.
      */
     public function getStatusCode(): int
     {
-        if (empty($this->statusCode)) {
+        if ($this->statusCode === 0) {
             throw HTTPException::forMissingResponseStatus();
         }
 
@@ -217,12 +214,12 @@ class Response extends Message implements ResponseInterface
      * @see http://tools.ietf.org/html/rfc7231#section-6
      * @see http://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
      *
-     * @return string reason phrase; must return an empty string if none present
+     * @return string Reason phrase; must return an empty string if none present.
      */
     public function getReasonPhrase()
     {
-        if ('' === $this->reason) {
-            return !empty($this->statusCode) ? static::$statusCodes[$this->statusCode] : '';
+        if ($this->reason === '') {
+            return $this->statusCode === 0 ? '' : static::$statusCodes[$this->statusCode];
         }
 
         return $this->reason;

@@ -18,25 +18,18 @@ use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Exceptions\BadMethodCallException;
 
 /**
- * Prepared query for Postgre.
+ * Prepared query for SQLSRV
  *
- * @extends BasePreparedQuery<resource, resource, resource>
+ * @extends BasePreparedQuery<resource, resource, resource, Connection>
  */
 class PreparedQuery extends BasePreparedQuery
 {
     /**
      * Parameters array used to store the dynamic variables.
      *
-     * @var array
+     * @var array<int, mixed>
      */
     protected $parameters = [];
-
-    /**
-     * A reference to the db connection to use.
-     *
-     * @var Connection
-     */
-    protected $db;
 
     public function __construct(Connection $db)
     {
@@ -44,13 +37,7 @@ class PreparedQuery extends BasePreparedQuery
     }
 
     /**
-     * Prepares the query against the database, and saves the connection
-     * info necessary to execute the query later.
-     *
-     * NOTE: This version is based on SQL code. Child classes should
-     * override this method.
-     *
-     * @param array $options Options takes an associative array;
+     * @param array<array-key, mixed> $options Positional array of bind values, keyed by placeholder index.
      *
      * @throws DatabaseException
      */
@@ -64,26 +51,22 @@ class PreparedQuery extends BasePreparedQuery
         // Prepare the query
         $this->statement = sqlsrv_prepare($this->db->connID, $sql, $parameters);
 
-        if (!$this->statement) {
+        if (! $this->statement) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException($this->db->getAllErrorMessages());
             }
 
-            $info = $this->db->error();
-            $this->errorCode = $info['code'];
+            $info              = $this->db->error();
+            $this->errorCode   = $info['code'];
             $this->errorString = $info['message'];
         }
 
         return $this;
     }
 
-    /**
-     * Takes a new set of data and runs it against the currently
-     * prepared query.
-     */
     public function _execute(array $data): bool
     {
-        if (!isset($this->statement)) {
+        if (! isset($this->statement)) {
             throw new BadMethodCallException('You must call prepare before trying to execute a prepared statement.');
         }
 
@@ -93,7 +76,7 @@ class PreparedQuery extends BasePreparedQuery
 
         $result = sqlsrv_execute($this->statement);
 
-        if (false === $result && $this->db->DBDebug) {
+        if ($result === false && $this->db->DBDebug) {
             throw new DatabaseException($this->db->getAllErrorMessages());
         }
 
@@ -101,18 +84,13 @@ class PreparedQuery extends BasePreparedQuery
     }
 
     /**
-     * Returns the statement resource for the prepared query or false when preparing failed.
-     *
-     * @return null|resource
+     * @return resource|null
      */
     public function _getResult()
     {
         return $this->statement;
     }
 
-    /**
-     * Deallocate prepared statements.
-     */
     protected function _close(): bool
     {
         return sqlsrv_free_stmt($this->statement);
@@ -121,7 +99,9 @@ class PreparedQuery extends BasePreparedQuery
     /**
      * Handle parameters.
      *
-     * @param array<int, mixed> $options
+     * @param array<array-key, mixed> $options
+     *
+     * @return list<mixed>
      */
     protected function parameterize(string $queryString, array $options): array
     {
@@ -129,7 +109,7 @@ class PreparedQuery extends BasePreparedQuery
 
         $params = [];
 
-        for ($c = 0; $c < $numberOfVariables; ++$c) {
+        for ($c = 0; $c < $numberOfVariables; $c++) {
             $this->parameters[$c] = null;
             if (isset($options[$c])) {
                 $params[] = [&$this->parameters[$c], SQLSRV_PARAM_IN, $options[$c]];

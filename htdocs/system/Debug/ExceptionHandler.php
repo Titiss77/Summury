@@ -13,17 +13,18 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Debug;
 
+use Closure;
 use CodeIgniter\API\ResponseTrait;
+use CodeIgniter\Boot;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\Paths;
+use Throwable;
 
-/**
- * @see ExceptionHandlerTest
- */
 final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHandlerInterface
 {
     use ResponseTrait;
@@ -40,16 +41,18 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
 
     /**
      * Determines the correct way to display the error.
+     *
+     * @param CLIRequest|IncomingRequest $request
      */
     public function handle(
-        \Throwable $exception,
+        Throwable $exception,
         RequestInterface $request,
         ResponseInterface $response,
         int $statusCode,
         int $exitCode,
     ): void {
         // ResponseTrait needs these properties.
-        $this->request = $request;
+        $this->request  = $request;
         $this->response = $response;
 
         if ($request instanceof IncomingRequest) {
@@ -61,7 +64,7 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
                 $response->setStatusCode($statusCode);
             }
 
-            if (!headers_sent()) {
+            if (! headers_sent()) {
                 header(
                     sprintf(
                         'HTTP/%s %s %s',
@@ -75,15 +78,21 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
             }
 
             // Handles non-HTML requests.
-            if (!str_contains($request->getHeaderLine('accept'), 'text/html')) {
+            if (! str_contains($request->getHeaderLine('accept'), 'text/html')) {
                 // If display_errors is enabled, shows the error details.
                 $data = $this->isDisplayErrorsEnabled()
                     ? $this->collectVars($exception, $statusCode)
                     : '';
 
+                // Sanitize data to remove non-JSON-serializable values (resources, closures)
+                // before formatting for API responses (JSON, XML, etc.)
+                if ($data !== '') {
+                    $data = $this->sanitizeData($data);
+                }
+
                 $this->respond($data, $statusCode)->send();
 
-                if (ENVIRONMENT !== 'testing') {
+                if ($this->shouldExit()) {
                     // @codeCoverageIgnoreStart
                     exit($exitCode);
                     // @codeCoverageIgnoreEnd
@@ -94,31 +103,42 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
         }
 
         // Determine possible directories of error views
-        $addPath = ($request instanceof IncomingRequest ? 'html' : 'cli').DIRECTORY_SEPARATOR;
-        $path = $this->viewPath.$addPath;
-        $altPath = rtrim((new Paths())->viewDirectory, '\/ ')
-            .DIRECTORY_SEPARATOR.'errors'.DIRECTORY_SEPARATOR.$addPath;
+        $addPath = ($request instanceof IncomingRequest ? 'html' : 'cli') . DIRECTORY_SEPARATOR;
+        $path    = $this->viewPath . $addPath;
+        $altPath = rtrim((new Paths())->viewDirectory, '\\/ ')
+            . DIRECTORY_SEPARATOR . 'errors' . DIRECTORY_SEPARATOR . $addPath;
 
         // Determine the views
-        $view = $this->determineView($exception, $path, $statusCode);
+        $view    = $this->determineView($exception, $path, $statusCode);
         $altView = $this->determineView($exception, $altPath, $statusCode);
 
         // Check if the view exists
         $viewFile = null;
-        if (is_file($path.$view)) {
-            $viewFile = $path.$view;
-        } elseif (is_file($altPath.$altView)) {
-            $viewFile = $altPath.$altView;
+        if (is_file($path . $view)) {
+            $viewFile = $path . $view;
+        } elseif (is_file($altPath . $altView)) {
+            $viewFile = $altPath . $altView;
         }
 
         // Displays the HTML or CLI error code.
         $this->render($exception, $statusCode, $viewFile);
 
-        if (ENVIRONMENT !== 'testing') {
+        if ($this->shouldExit()) {
             // @codeCoverageIgnoreStart
             exit($exitCode);
             // @codeCoverageIgnoreEnd
         }
+    }
+
+    /**
+     * Whether to end the script after the error is displayed.
+     *
+     * In worker mode, the worker loop must keep running, so the
+     * handler returns and the worker cleans up after the request.
+     */
+    private function shouldExit(): bool
+    {
+        return ENVIRONMENT !== 'testing' && ! Boot::isWorkerMode();
     }
 
     /**
@@ -128,7 +148,7 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
      * @return string The filename of the view file to use
      */
     protected function determineView(
-        \Throwable $exception,
+        Throwable $exception,
         string $templatePath,
         int $statusCode = 500,
     ): string {
@@ -145,11 +165,11 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
             return 'error_404.php';
         }
 
-        $templatePath = rtrim($templatePath, '\/ ').DIRECTORY_SEPARATOR;
+        $templatePath = rtrim($templatePath, '\\/ ') . DIRECTORY_SEPARATOR;
 
         // Allow for custom views based upon the status code
-        if (is_file($templatePath.'error_'.$statusCode.'.php')) {
-            return 'error_'.$statusCode.'.php';
+        if (is_file($templatePath . 'error_' . $statusCode . '.php')) {
+            return 'error_' . $statusCode . '.php';
         }
 
         return $view;
@@ -162,5 +182,54 @@ final class ExceptionHandler extends BaseExceptionHandler implements ExceptionHa
             ['1', 'true', 'on', 'yes'],
             true,
         );
+    }
+
+    /**
+     * Sanitizes data to remove non-JSON-serializable values like resources and closures.
+     * This is necessary for API responses that need to be JSON/XML encoded.
+     *
+     * @param array<int, bool> $seen Used internally to prevent infinite recursion
+     */
+    private function sanitizeData(mixed $data, array &$seen = []): mixed
+    {
+        $type = gettype($data);
+
+        switch ($type) {
+            case 'resource':
+            case 'resource (closed)':
+                return '[Resource #' . (int) $data . ']';
+
+            case 'array':
+                $result = [];
+
+                foreach ($data as $key => $value) {
+                    $result[$key] = $this->sanitizeData($value, $seen);
+                }
+
+                return $result;
+
+            case 'object':
+                $oid = spl_object_id($data);
+                if (isset($seen[$oid])) {
+                    return '[' . $data::class . ' Object *RECURSION*]';
+                }
+                $seen[$oid] = true;
+
+                if ($data instanceof Closure) {
+                    return '[Closure]';
+                }
+
+                $result = [];
+
+                foreach ((array) $data as $key => $value) {
+                    $cleanKey          = preg_replace('/^\x00.*\x00/', '', (string) $key);
+                    $result[$cleanKey] = $this->sanitizeData($value, $seen);
+                }
+
+                return $result;
+
+            default:
+                return $data;
+        }
     }
 }

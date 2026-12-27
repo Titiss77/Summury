@@ -28,12 +28,12 @@ interface UploadedFileInterface
     /**
      * Accepts the file information as would be filled in from the $_FILES array.
      *
-     * @param string      $path         the temporary location of the uploaded file
-     * @param string      $originalName the client-provided filename
-     * @param null|string $mimeType     The type of file as provided by PHP
-     * @param null|int    $size         The size of the file, in bytes
-     * @param null|int    $error        The error constant of the upload (one of PHP's UPLOADERRXXX constants)
-     * @param null|string $clientPath   the webkit relative path of the uploaded file
+     * @param string      $path         The temporary location of the uploaded file.
+     * @param string      $originalName The client-provided filename.
+     * @param string|null $mimeType     The type of file as provided by PHP
+     * @param int|null    $size         The size of the file, in bytes
+     * @param int|null    $error        The error constant of the upload (one of PHP's UPLOAD_ERR_XXX constants)
+     * @param string|null $clientPath   The webkit relative path of the uploaded file.
      */
     public function __construct(string $path, string $originalName, ?string $mimeType = null, ?int $size = null, ?int $error = null, ?string $clientPath = null);
 
@@ -59,13 +59,13 @@ interface UploadedFileInterface
      * @see http://php.net/is_uploaded_file
      * @see http://php.net/move_uploaded_file
      *
-     * @param string      $targetPath path to which to move the uploaded file
-     * @param null|string $name       the name to rename the file to
+     * @param string      $targetPath Path to which to move the uploaded file.
+     * @param string|null $name       the name to rename the file to.
      *
      * @return bool
      *
-     * @throws InvalidArgumentException if the $path specified is invalid
-     * @throws RuntimeException         on the second or subsequent call to the method
+     * @throws InvalidArgumentException if the $path specified is invalid.
+     * @throws RuntimeException         on the second or subsequent call to the method.
      */
     public function move(string $targetPath, ?string $name = null);
 
@@ -89,7 +89,7 @@ interface UploadedFileInterface
      *
      * @see    http://php.net/manual/en/features.file-upload.errors.php
      *
-     * @return int one of PHP's UPLOAD_ERR_XXX constants
+     * @return int One of PHP's UPLOAD_ERR_XXX constants.
      */
     public function getError(): int;
 
@@ -103,8 +103,8 @@ interface UploadedFileInterface
      * Implementations SHOULD return the value stored in the "name" key of
      * the file in the $_FILES array.
      *
-     * @return string the filename sent by the client or null if none
-     *                was provided
+     * @return string The filename sent by the client or null if none
+     *                was provided.
      */
     public function getName(): string;
 

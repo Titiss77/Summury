@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 /**
- * Class IntegerCast.
+ * @extends BaseCast<int, mixed>
  */
 class IntegerCast extends BaseCast
 {

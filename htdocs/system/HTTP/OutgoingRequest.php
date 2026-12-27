@@ -15,8 +15,6 @@ namespace CodeIgniter\HTTP;
 
 /**
  * Representation of an outgoing, client-side request.
- *
- * @see OutgoingRequestTest
  */
 class OutgoingRequest extends Message implements OutgoingRequestInterface
 {
@@ -30,13 +28,14 @@ class OutgoingRequest extends Message implements OutgoingRequestInterface
     /**
      * A URI instance.
      *
-     * @var null|URI
+     * @var URI|null
      */
     protected $uri;
 
     /**
-     * @param string      $method HTTP method
-     * @param null|string $body
+     * @param string                                         $method  HTTP method
+     * @param array<string, array<array-key, string>|string> $headers
+     * @param string|null                                    $body
      */
     public function __construct(
         string $method,
@@ -46,24 +45,29 @@ class OutgoingRequest extends Message implements OutgoingRequestInterface
         string $version = '1.1',
     ) {
         $this->method = $method;
-        $this->uri = $uri;
+        $this->uri    = $uri;
 
         foreach ($headers as $header => $value) {
             $this->setHeader($header, $value);
         }
 
-        $this->body = $body;
+        $this->body            = $body;
         $this->protocolVersion = $version;
 
-        if (!$this->hasHeader('Host') && '' !== $this->uri->getHost()) {
+        if (! $this->hasHeader('Host') && $this->uri->getHost() !== '') {
             $this->setHeader('Host', $this->getHostFromUri($this->uri));
         }
     }
 
+    private function getHostFromUri(URI $uri): string
+    {
+        $host = $uri->getHost();
+
+        return $host . ($uri->getPort() > 0 ? ':' . $uri->getPort() : '');
+    }
+
     /**
-     * Retrieves the HTTP method of the request.
-     *
-     * @return string Returns the request method (always uppercase)
+     * Retrieves the HTTP method of the request without changing its case.
      */
     public function getMethod(): string
     {
@@ -93,7 +97,7 @@ class OutgoingRequest extends Message implements OutgoingRequestInterface
      */
     public function withMethod($method)
     {
-        $request = clone $this;
+        $request         = clone $this;
         $request->method = $method;
 
         return $request;
@@ -102,7 +106,7 @@ class OutgoingRequest extends Message implements OutgoingRequestInterface
     /**
      * Retrieves the URI instance.
      *
-     * @return null|URI
+     * @return URI|null
      */
     public function getUri()
     {
@@ -112,52 +116,45 @@ class OutgoingRequest extends Message implements OutgoingRequestInterface
     /**
      * Returns an instance with the provided URI.
      *
-     * @param URI  $uri          new request URI to use
-     * @param bool $preserveHost preserve the original state of the Host header
+     * @param URI  $uri          New request URI to use.
+     * @param bool $preserveHost Preserve the original state of the Host header.
      *
      * @return static
      */
     public function withUri(URI $uri, $preserveHost = false)
     {
-        $request = clone $this;
+        $request      = clone $this;
         $request->uri = $uri;
 
         if ($preserveHost) {
-            if ($this->isHostHeaderMissingOrEmpty() && '' !== $uri->getHost()) {
+            if ($this->isHostHeaderMissingOrEmpty() && $uri->getHost() !== '') {
                 $request->setHeader('Host', $this->getHostFromUri($uri));
 
                 return $request;
             }
 
-            if ($this->isHostHeaderMissingOrEmpty() && '' === $uri->getHost()) {
+            if ($this->isHostHeaderMissingOrEmpty() && $uri->getHost() === '') {
                 return $request;
             }
 
-            if (!$this->isHostHeaderMissingOrEmpty()) {
+            if (! $this->isHostHeaderMissingOrEmpty()) {
                 return $request;
             }
         }
 
-        if ('' !== $uri->getHost()) {
+        if ($uri->getHost() !== '') {
             $request->setHeader('Host', $this->getHostFromUri($uri));
         }
 
         return $request;
     }
 
-    private function getHostFromUri(URI $uri): string
-    {
-        $host = $uri->getHost();
-
-        return $host.($uri->getPort() > 0 ? ':'.$uri->getPort() : '');
-    }
-
     private function isHostHeaderMissingOrEmpty(): bool
     {
-        if (!$this->hasHeader('Host')) {
+        if (! $this->hasHeader('Host')) {
             return true;
         }
 
-        return '' === $this->header('Host')->getValue();
+        return $this->header('Host')->getValue() === '';
     }
 }

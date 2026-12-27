@@ -17,9 +17,11 @@ use CodeIgniter\Cache\CacheInterface;
 use CodeIgniter\Config\Factories;
 use CodeIgniter\View\Cells\Cell as BaseCell;
 use CodeIgniter\View\Exceptions\ViewException;
+use ReflectionException;
+use ReflectionMethod;
 
 /**
- * Class Cell.
+ * Class Cell
  *
  * A simple class that can call any other class that can be loaded,
  * and echo out it's result. Intended for displaying small blocks of
@@ -42,13 +44,11 @@ use CodeIgniter\View\Exceptions\ViewException;
  *         class Class {
  *             function method(array $params=null)
  *         }
- *
- * @see CellTest
  */
 class Cell
 {
     /**
-     * Instance of the current Cache Instance.
+     * Instance of the current Cache Instance
      *
      * @var CacheInterface
      */
@@ -65,27 +65,27 @@ class Cell
     /**
      * Render a cell, returning its body as a string.
      *
-     * @param string                            $library   cell class and method name
-     * @param null|array<string, string>|string $params    parameters to pass to the method
-     * @param int                               $ttl       number of seconds to cache the cell
-     * @param null|string                       $cacheName cache item name
+     * @param string                              $library   Cell class and method name.
+     * @param array<array-key, mixed>|string|null $params    Parameters to pass to the method.
+     * @param int                                 $ttl       Number of seconds to cache the cell.
+     * @param string|null                         $cacheName Cache item name.
      *
-     * @throws \ReflectionException
+     * @throws ReflectionException
      */
     public function render(string $library, $params = null, int $ttl = 0, ?string $cacheName = null): string
     {
         [$instance, $method] = $this->determineClass($library);
 
-        $class = is_object($instance)
-            ? $instance::class
-            : null;
+        $class = $instance::class;
 
         $params = $this->prepareParams($params);
 
         // Is the output cached?
-        $cacheName ??= str_replace(['\\', '/'], '', $class).$method.md5(serialize($params));
+        $cacheName ??= str_replace(['\\', '/'], '', $class) . $method . md5(serialize($params));
 
-        if ($output = $this->cache->get($cacheName)) {
+        $output = $this->cache->get($cacheName);
+
+        if (is_string($output) && $output !== '') {
             return $output;
         }
 
@@ -93,7 +93,7 @@ class Cell
             $instance->initController(service('request'), service('response'), service('logger'));
         }
 
-        if (!method_exists($instance, $method)) {
+        if (! method_exists($instance, $method)) {
             throw ViewException::forInvalidCellMethod($class, $method);
         }
 
@@ -102,7 +102,7 @@ class Cell
             : $this->renderSimpleClass($instance, $method, $params, $class);
 
         // Can we cache it?
-        if (0 !== $ttl) {
+        if ($ttl !== 0) {
             $this->cache->save($cacheName, $output, $ttl);
         }
 
@@ -114,17 +114,15 @@ class Cell
      * If a string, it should be in the format "key1=value key2=value".
      * It will be split and returned as an array.
      *
-     * @param null|array<string, string>|string $params
+     * @param array<array-key, mixed>|float|string|null $params
      *
-     * @phpstan-param array<string, string>|string|float|null $params
-     *
-     * @return array<string, string>
+     * @return array<array-key, mixed>
      */
     public function prepareParams($params)
     {
         if (
-            (null === $params || '' === $params || [] === $params)
-            || (!is_string($params) && !is_array($params))
+            in_array($params, [null, '', []], true)
+            || (! is_string($params) && ! is_array($params))
         ) {
             return [];
         }
@@ -141,7 +139,7 @@ class Cell
             unset($separator);
 
             foreach ($params as $p) {
-                if ('' !== $p) {
+                if ($p !== '') {
                     [$key, $val] = explode('=', $p);
 
                     $newParams[trim($key)] = trim($val, ', ');
@@ -152,16 +150,14 @@ class Cell
             unset($newParams);
         }
 
-        if ([] === $params) {
-            return [];
-        }
-
         return $params;
     }
 
     /**
      * Given the library string, attempts to determine the class and method
      * to call.
+     *
+     * @return array{object, string}
      */
     protected function determineClass(string $library): array
     {
@@ -171,24 +167,24 @@ class Cell
 
         // controlled cells might be called with just
         // the class name, so add a default method
-        if (!str_contains($library, ':')) {
+        if (! str_contains($library, ':')) {
             $library .= ':render';
         }
 
         [$class, $method] = explode(':', $library);
 
-        if ('' === $class) {
+        if ($class === '') {
             throw ViewException::forNoCellClass();
         }
 
         // locate and return an instance of the cell
         $object = Factories::cells($class, ['getShared' => false]);
 
-        if (!is_object($object)) {
+        if (! is_object($object)) {
             throw ViewException::forInvalidCellClass($class);
         }
 
-        if ('' === $method) {
+        if ($method === '') {
             $method = 'index';
         }
 
@@ -200,17 +196,19 @@ class Cell
 
     /**
      * Renders a cell that extends the BaseCell class.
+     *
+     * @param array<array-key, mixed> $params
      */
     final protected function renderCell(BaseCell $instance, string $method, array $params): string
     {
         // Only allow public properties to be set, or protected/private
         // properties that have a method to get them (get<Foo>Property())
-        $publicProperties = $instance->getPublicProperties();
+        $publicProperties  = $instance->getPublicProperties();
         $privateProperties = array_column($instance->getNonPublicProperties(), 'name');
-        $publicParams = array_intersect_key($params, $publicProperties);
+        $publicParams      = array_intersect_key($params, $publicProperties);
 
         foreach ($params as $key => $value) {
-            $getter = 'get'.ucfirst((string) $key).'Property';
+            $getter = 'get' . ucfirst((string) $key) . 'Property';
             if (in_array($key, $privateProperties, true) && method_exists($instance, $getter)) {
                 $publicParams[$key] = $value;
             }
@@ -233,34 +231,65 @@ class Cell
     }
 
     /**
+     * Returns the values from $params that match the parameters
+     * for a method, in the order they are defined. This allows
+     * them to be passed directly into the method.
+     *
+     * @param array<array-key, mixed> $params
+     *
+     * @return list<mixed>
+     */
+    private function getMethodParams(BaseCell $instance, string $method, array $params): array
+    {
+        $mountParams = [];
+
+        try {
+            $reflectionMethod = new ReflectionMethod($instance, $method);
+            $reflectionParams = $reflectionMethod->getParameters();
+
+            foreach ($reflectionParams as $reflectionParam) {
+                $paramName = $reflectionParam->getName();
+
+                if (array_key_exists($paramName, $params)) {
+                    $mountParams[] = $params[$paramName];
+                }
+            }
+        } catch (ReflectionException) {
+            // do nothing
+        }
+
+        return $mountParams;
+    }
+
+    /**
      * Renders the non-Cell class, passing in the string/array params.
      *
      * @todo Determine if this can be refactored to use $this-getMethodParams().
      *
-     * @param object $instance
+     * @param array<array-key, mixed> $params
      */
-    final protected function renderSimpleClass($instance, string $method, array $params, string $class): string
+    final protected function renderSimpleClass(object $instance, string $method, array $params, string $class): string
     {
         // Try to match up the parameter list we were provided
         // with the parameter name in the callback method.
-        $refMethod = new \ReflectionMethod($instance, $method);
+        $refMethod  = new ReflectionMethod($instance, $method);
         $paramCount = $refMethod->getNumberOfParameters();
-        $refParams = $refMethod->getParameters();
+        $refParams  = $refMethod->getParameters();
 
-        if (0 === $paramCount) {
-            if ([] !== $params) {
+        if ($paramCount === 0) {
+            if ($params !== []) {
                 throw ViewException::forMissingCellParameters($class, $method);
             }
 
             $output = $instance->{$method}();
-        } elseif ((1 === $paramCount)
-            && ((!array_key_exists($refParams[0]->name, $params))
+        } elseif (($paramCount === 1)
+            && ((! array_key_exists($refParams[0]->name, $params))
             || (array_key_exists($refParams[0]->name, $params)
-            && 1 !== count($params)))
+            && count($params) !== 1))
         ) {
             $output = $instance->{$method}($params);
         } else {
-            $fireArgs = [];
+            $fireArgs     = [];
             $methodParams = [];
 
             foreach ($refParams as $arg) {
@@ -271,7 +300,7 @@ class Cell
             }
 
             foreach (array_keys($params) as $key) {
-                if (!isset($methodParams[$key])) {
+                if (! isset($methodParams[$key])) {
                     throw ViewException::forInvalidCellParameter($key);
                 }
             }
@@ -280,32 +309,5 @@ class Cell
         }
 
         return $output;
-    }
-
-    /**
-     * Returns the values from $params that match the parameters
-     * for a method, in the order they are defined. This allows
-     * them to be passed directly into the method.
-     */
-    private function getMethodParams(BaseCell $instance, string $method, array $params): array
-    {
-        $mountParams = [];
-
-        try {
-            $reflectionMethod = new \ReflectionMethod($instance, $method);
-            $reflectionParams = $reflectionMethod->getParameters();
-
-            foreach ($reflectionParams as $reflectionParam) {
-                $paramName = $reflectionParam->getName();
-
-                if (array_key_exists($paramName, $params)) {
-                    $mountParams[] = $params[$paramName];
-                }
-            }
-        } catch (\ReflectionException) {
-            // do nothing
-        }
-
-        return $mountParams;
     }
 }

@@ -30,19 +30,23 @@ abstract class BaseResource extends Controller
     protected $request;
 
     /**
-     * @var null|string The model that holding this resource's data
+     * @var string|null The model that holding this resource's data
      */
     protected $modelName;
 
     /**
-     * @var null|object The model that holding this resource's data
+     * @var object|null The model that holding this resource's data
      */
     protected $model;
 
     /**
      * Constructor.
+     *
+     * @param CLIRequest|IncomingRequest $request
+     *
+     * @return void
      */
-    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger): void
+    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
     {
         parent::initController($request, $response, $logger);
 
@@ -53,20 +57,22 @@ abstract class BaseResource extends Controller
      * Set or change the model this controller is bound to.
      * Given either the name or the object, determine the other.
      *
-     * @param null|object|string $which
+     * @param object|string|null $which
+     *
+     * @return void
      */
-    public function setModel($which = null): void
+    public function setModel($which = null)
     {
-        if (null !== $which) {
-            $this->model = is_object($which) ? $which : null;
+        if ($which !== null) {
+            $this->model     = is_object($which) ? $which : null;
             $this->modelName = is_object($which) ? null : $which;
         }
 
-        if (empty($this->model) && !empty($this->modelName) && class_exists($this->modelName)) {
+        if ($this->model === null && $this->modelName !== null && class_exists($this->modelName)) {
             $this->model = model($this->modelName);
         }
 
-        if (!empty($this->model) && empty($this->modelName)) {
+        if ($this->model !== null && ($this->modelName === null || $this->modelName === '')) {
             $this->modelName = $this->model::class;
         }
     }

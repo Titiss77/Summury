@@ -31,18 +31,24 @@ final class MockInputOutput extends InputOutput
     /**
      * Output lines.
      *
-     * @var array<int, string>
-     *
-     * @phpstan-var list<string>
+     * @var list<string>
      */
     private array $outputs = [];
 
     /**
+     * Snapshot of the shared CITestStreamFilter state captured before this
+     * object attaches its own filters, restored once it is done. Lets a test
+     * combine MockInputOutput with an enclosing StreamFilterTrait without the
+     * latter's filters being torn down.
+     *
+     * @var array{output: bool, error: bool, buffer: string}|null
+     */
+    private ?array $priorFilterState = null;
+
+    /**
      * Sets user inputs.
      *
-     * @param array<int, string> $inputs
-     *
-     * @phpstan-param list<string>       $inputs
+     * @param list<string> $inputs
      */
     public function setInputs(array $inputs): void
     {
@@ -52,13 +58,13 @@ final class MockInputOutput extends InputOutput
     /**
      * Gets the item from the output array.
      *
-     * @param null|int $index The output array index. If null, returns all output
+     * @param int|null $index The output array index. If null, returns all output
      *                        string. If negative int, returns the last $index-th
      *                        item.
      */
     public function getOutput(?int $index = null): string
     {
-        if (null === $index) {
+        if ($index === null) {
             return implode('', $this->outputs);
         }
 
@@ -75,22 +81,59 @@ final class MockInputOutput extends InputOutput
         }
 
         throw new InvalidArgumentException(
-            'No such index in output: '.$index.', the last index is: '
-            .(count($this->outputs) - 1),
+            'No such index in output: ' . $index . ', the last index is: '
+            . (count($this->outputs) - 1),
         );
     }
 
     /**
      * Returns the outputs array.
+     *
+     * @return list<string>
      */
     public function getOutputs(): array
     {
         return $this->outputs;
     }
 
+    private function addStreamFilters(): void
+    {
+        $this->priorFilterState = [
+            'output' => CITestStreamFilter::hasOutputFilter(),
+            'error'  => CITestStreamFilter::hasErrorFilter(),
+            'buffer' => CITestStreamFilter::$buffer,
+        ];
+
+        CITestStreamFilter::registration();
+        CITestStreamFilter::addOutputFilter();
+        CITestStreamFilter::addErrorFilter();
+    }
+
+    private function removeStreamFilters(): void
+    {
+        CITestStreamFilter::removeOutputFilter();
+        CITestStreamFilter::removeErrorFilter();
+
+        if ($this->priorFilterState === null) {
+            return;
+        }
+
+        CITestStreamFilter::$buffer = $this->priorFilterState['buffer'];
+
+        if ($this->priorFilterState['output']) {
+            CITestStreamFilter::addOutputFilter();
+        }
+
+        if ($this->priorFilterState['error']) {
+            CITestStreamFilter::addErrorFilter();
+        }
+
+        $this->priorFilterState = null;
+    }
+
     public function input(?string $prefix = null): string
     {
-        if ([] === $this->inputs) {
+        if ($this->inputs === []) {
             throw new LogicException(
                 'No input data. Specifiy input data with `MockInputOutput::setInputs()`.',
             );
@@ -103,18 +146,26 @@ final class MockInputOutput extends InputOutput
         PhpStreamWrapper::register();
         PhpStreamWrapper::setContent($input);
 
-        $userInput = parent::input($prefix);
-        $this->outputs[] = CITestStreamFilter::$buffer.$input.PHP_EOL;
+        $userInput       = parent::input($prefix);
+        $this->outputs[] = CITestStreamFilter::$buffer . $input . PHP_EOL;
 
         PhpStreamWrapper::restore();
 
         $this->removeStreamFilters();
 
         if ($input !== $userInput) {
-            throw new LogicException($input.'!=='.$userInput);
+            throw new LogicException($input . '!==' . $userInput);
         }
 
         return $input;
+    }
+
+    /**
+     * Whether the scripted answers have run out, so that a scripted empty answer before the last stays an empty line.
+     */
+    public function isAtEnd(): bool
+    {
+        return $this->inputs === [];
     }
 
     public function fwrite($handle, string $string): void
@@ -125,18 +176,5 @@ final class MockInputOutput extends InputOutput
         $this->outputs[] = CITestStreamFilter::$buffer;
 
         $this->removeStreamFilters();
-    }
-
-    private function addStreamFilters(): void
-    {
-        CITestStreamFilter::registration();
-        CITestStreamFilter::addOutputFilter();
-        CITestStreamFilter::addErrorFilter();
-    }
-
-    private function removeStreamFilters(): void
-    {
-        CITestStreamFilter::removeOutputFilter();
-        CITestStreamFilter::removeErrorFilter();
     }
 }

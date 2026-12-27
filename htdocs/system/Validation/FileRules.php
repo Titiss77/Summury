@@ -16,8 +16,8 @@ namespace CodeIgniter\Validation;
 use CodeIgniter\Validation\StrictRules\FileRules as StrictFileRules;
 
 /**
- * File validation rules.
- *
- * @see FileRulesTest
+ * File validation rules
  */
-class FileRules extends StrictFileRules {}
+class FileRules extends StrictFileRules
+{
+}

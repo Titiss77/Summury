@@ -148,9 +148,7 @@ class CallFinder
     ];
 
     /**
-     * @param mixed $function
-     *
-     * @psalm-param callable-array|callable-string $function
+     * @psalm-param callable-string|(callable-array&list{class-string, non-empty-string}) $function
      *
      * @return array List of matching calls on the relevant line
      *
@@ -200,12 +198,17 @@ class CallFinder
             self::$operator[T_NEW] = true; // @codeCoverageIgnore
         }
 
+        if (KINT_PHP85) {
+            /** @psalm-suppress UndefinedConstant */
+            self::$operator[T_PIPE] = true;
+        }
+
         /** @psalm-var list<PhpToken> */
         $tokens = \token_get_all($source);
         $function_calls = [];
 
         // Performance optimization preventing backwards loops
-        /** @psalm-var array<PhpToken|null> */
+        /** @psalm-var array<null|PhpToken> */
         $prev_tokens = [null, null, null];
 
         if (\is_array($function)) {
@@ -214,11 +217,6 @@ class CallFinder
             $function = \strtolower($function[1]);
         } else {
             $class = null;
-
-            /**
-             * @psalm-suppress RedundantFunctionCallGivenDocblockType
-             * Psalm bug #11075
-             */
             $function = \strtolower($function);
         }
 
@@ -297,6 +295,8 @@ class CallFinder
             $params = []; // All our collected parameters
             $shortparam = []; // The short version of the parameter
             $param_start = $offset; // The distance to the start of the parameter
+            $quote = null; // Buffer to store quote type for shortparam
+            $in_ternary = false;
 
             // Loop through the following tokens until the function call ends
             while (isset($tokens[$offset])) {
@@ -344,6 +344,26 @@ class CallFinder
                     $instring = !$instring;
 
                     $shortparam[] = $token;
+                } elseif (T_START_HEREDOC === $token[0]) {
+                    if (1 === $depth) {
+                        $quote = \ltrim($token[1], " \t<")[0];
+                        if ("'" !== $quote) {
+                            $quote = '"';
+                        }
+                        $shortparam[] = [T_START_HEREDOC, $quote];
+                        $instring = true;
+                    }
+
+                    ++$depth;
+                } elseif (T_END_HEREDOC === $token[0]) {
+                    --$depth;
+
+                    if (1 === $depth) {
+                        if ($realtokens) {
+                            $shortparam[] = '...';
+                        }
+                        $shortparam[] = [T_END_HEREDOC, $quote];
+                    }
                 } elseif (1 === $depth) {
                     if (',' === $token[0]) {
                         $params[] = [
@@ -352,6 +372,7 @@ class CallFinder
                         ];
                         $shortparam = [];
                         $paramrealtokens = false;
+                        $in_ternary = false;
                         $param_start = $offset + 1;
                     } elseif (T_CONSTANT_ENCAPSED_STRING === $token[0]) {
                         $quote = $token[1][0];
@@ -367,6 +388,15 @@ class CallFinder
                         }
                         $shortparam[] = $token;
                     } else {
+                        // We can't tell the order of named parameters or if they're splatting
+                        // without parsing the called function and that's too much work for this
+                        // edge case so we'll just skip parameters altogether.
+                        if ('?' === $token) {
+                            $in_ternary = true;
+                        } elseif (!$in_ternary && ':' === $token) {
+                            $params = [];
+                            break;
+                        }
                         $shortparam[] = $token;
                     }
                 }
@@ -403,12 +433,24 @@ class CallFinder
                 $literal = false;
                 $new_without_parens = false;
 
-                foreach ($name as $token) {
+                foreach ($name as $name_index => $token) {
+                    if (KINT_PHP85 && T_CLONE === $token[0]) {
+                        $nextReal = self::realTokenIndex($name, $name_index + 1);
+
+                        if (null !== $nextReal && '(' === $name[$nextReal]) {
+                            continue;
+                        }
+                    }
+
                     if (self::tokenIsOperator($token)) {
                         $expression = true;
-
                         break;
                     }
+                }
+
+                if (!$expression && T_START_HEREDOC === $name[0][0]) {
+                    $expression = true;
+                    $literal = true;
                 }
 
                 // As of 8.4 new is only an expression when parentheses are
@@ -431,13 +473,11 @@ class CallFinder
 
                         if (T_CLASS === $token[0]) {
                             $new_without_parens = false;
-
                             break;
                         }
 
                         if ('(' === $token && $had_name_token) {
                             $new_without_parens = false;
-
                             break;
                         }
 
@@ -451,9 +491,7 @@ class CallFinder
                         case T_LNUMBER:
                         case T_DNUMBER:
                             $literal = true;
-
                             break;
-
                         case T_STRING:
                             switch (\strtolower($name[0][1])) {
                                 case 'null':
@@ -472,7 +510,6 @@ class CallFinder
                             case 'array()':
                             case '[]':
                                 $literal = true;
-
                                 break;
                         }
                     }
@@ -485,11 +522,11 @@ class CallFinder
                     'literal' => $literal,
                     'new_without_parens' => $new_without_parens,
                 ];
-            }
 
-            // Skip first-class callables
-            if (KINT_PHP81 && 1 === \count($formatted_parameters) && '...' === \reset($formatted_parameters)['path']) {
-                continue;
+                // Skip callable assignment
+                if ('...' === $path || '?' === $path) {
+                    continue 2;
+                }
             }
 
             // Get the modifiers
@@ -508,14 +545,12 @@ class CallFinder
             while (isset($tokens[$index])) {
                 if (isset(self::$ignore[$tokens[$index][0]])) {
                     --$index;
-
                     continue;
                 }
 
                 if (isset($modifiers[$tokens[$index][0]])) {
                     $mods[] = $tokens[$index];
                     --$index;
-
                     continue;
                 }
 
@@ -551,8 +586,6 @@ class CallFinder
      * occasionally add "..." to short parameter versions. If we simply check
      * for `$token[0]` then "..." will incorrectly match the "." operator.
      *
-     * @param mixed $token
-     *
      * @psalm-param PhpToken $token The token to check
      */
     private static function tokenIsOperator($token): bool
@@ -561,8 +594,6 @@ class CallFinder
     }
 
     /**
-     * @param mixed $token
-     *
      * @psalm-param PhpToken $token The token to check
      */
     private static function tokenPreserveWhitespace($token): bool
@@ -608,6 +639,7 @@ class CallFinder
         return \array_reverse($tokens);
     }
 
+    /** @psalm-return list<PhpToken> */
     private static function tokensFormatted(array $tokens): array
     {
         $tokens = self::tokensTrim($tokens);
@@ -621,9 +653,9 @@ class CallFinder
         $output = [];
         $last = null;
 
-        if (T_FUNCTION === $tokens[0][0]
-            || T_FN === $tokens[0][0]
-            || (KINT_PHP80 && T_MATCH === $tokens[0][0])
+        if (T_FUNCTION === $tokens[0][0] ||
+            T_FN === $tokens[0][0] ||
+            (KINT_PHP80 && T_MATCH === $tokens[0][0])
         ) {
             $ignorestrip = true;
         }

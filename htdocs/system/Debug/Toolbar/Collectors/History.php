@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Debug\Toolbar\Collectors;
 
+use DateTime;
+
 /**
- * History collector.
- *
- * @see HistoryTest
+ * History collector
  */
 class History extends BaseCollector
 {
@@ -53,7 +53,16 @@ class History extends BaseCollector
     protected $title = 'History';
 
     /**
-     * @var array History files
+     * @var list<array{
+     *   time: string,
+     *   datetime: string,
+     *   active: bool,
+     *   status: mixed,
+     *   method: mixed,
+     *   url: mixed,
+     *   isAJAX: string,
+     *   contentType: mixed
+     * }>
      */
     protected $files = [];
 
@@ -62,20 +71,24 @@ class History extends BaseCollector
      *
      * @param string $current Current history time
      * @param int    $limit   Max history files
+     *
+     * @return void
      */
-    public function setFiles(string $current, int $limit = 20): void
+    public function setFiles(string $current, int $limit = 20)
     {
-        $filenames = glob(WRITEPATH.'debugbar/debugbar_*.json');
+        $filenames = glob(WRITEPATH . 'debugbar/debugbar_*.json');
 
-        $files = [];
+        $files   = [];
         $counter = 0;
 
         foreach (array_reverse($filenames) as $filename) {
-            ++$counter;
+            $counter++;
 
             // Oldest files will be deleted
             if ($limit >= 0 && $counter > $limit) {
-                unlink($filename);
+                if (is_file($filename)) {
+                    @unlink($filename);
+                }
 
                 continue;
             }
@@ -84,19 +97,19 @@ class History extends BaseCollector
             $contents = file_get_contents($filename);
 
             $contents = @json_decode($contents);
-            if (JSON_ERROR_NONE === json_last_error()) {
+            if (json_last_error() === JSON_ERROR_NONE) {
                 preg_match('/debugbar_(.*)\.json$/s', $filename, $time);
-                $time = sprintf('%.6f', $time[1] ?? 0);
+                $time = sprintf('%.6F', $time[1] ?? 0);
 
                 // Debugbar files shown in History Collector
                 $files[] = [
-                    'time' => $time,
-                    'datetime' => \DateTime::createFromFormat('U.u', $time)->format('Y-m-d H:i:s.u'),
-                    'active' => $time === $current,
-                    'status' => $contents->vars->response->statusCode,
-                    'method' => $contents->method,
-                    'url' => $contents->url,
-                    'isAJAX' => $contents->isAJAX ? 'Yes' : 'No',
+                    'time'        => $time,
+                    'datetime'    => DateTime::createFromFormat('U.u', $time)->format('Y-m-d H:i:s.u'),
+                    'active'      => $time === $current,
+                    'status'      => $contents->vars->response->statusCode,
+                    'method'      => $contents->method,
+                    'url'         => $contents->url,
+                    'isAJAX'      => $contents->isAJAX ? 'Yes' : 'No',
                     'contentType' => $contents->vars->response->contentType,
                 ];
             }
@@ -106,7 +119,18 @@ class History extends BaseCollector
     }
 
     /**
-     * Returns the data of this collector to be formatted in the toolbar.
+     * Returns the data of this collector to be formatted in the toolbar
+     *
+     * @return array{files: list<array{
+     *   time: string,
+     *   datetime: string,
+     *   active: bool,
+     *   status: mixed,
+     *   method: mixed,
+     *   url: mixed,
+     *   isAJAX: string,
+     *   contentType: mixed
+     * }>}
      */
     public function display(): array
     {
@@ -126,7 +150,7 @@ class History extends BaseCollector
      */
     public function isEmpty(): bool
     {
-        return [] === $this->files;
+        return $this->files === [];
     }
 
     /**

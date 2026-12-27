@@ -18,6 +18,7 @@ use CodeIgniter\DataCaster\Cast\BooleanCast;
 use CodeIgniter\DataCaster\Cast\CastInterface;
 use CodeIgniter\DataCaster\Cast\CSVCast;
 use CodeIgniter\DataCaster\Cast\DatetimeCast;
+use CodeIgniter\DataCaster\Cast\EnumCast;
 use CodeIgniter\DataCaster\Cast\FloatCast;
 use CodeIgniter\DataCaster\Cast\IntBoolCast;
 use CodeIgniter\DataCaster\Cast\IntegerCast;
@@ -28,6 +29,12 @@ use CodeIgniter\Entity\Cast\CastInterface as EntityCastInterface;
 use CodeIgniter\Entity\Exceptions\CastException;
 use CodeIgniter\Exceptions\InvalidArgumentException;
 
+/**
+ * @phpstan-type cast_handlers array<string, class-string<EntityCastInterface|CastInterface>>
+ *
+ * @see CodeIgniter\DataCaster\DataCasterTest
+ * @see CodeIgniter\Entity\EntityTest
+ */
 final class DataCaster
 {
     /**
@@ -40,29 +47,30 @@ final class DataCaster
     /**
      * Convert handlers.
      *
-     * @var array<string, class-string> [type => classname]
+     * @var cast_handlers [type => classname]
      */
     private array $castHandlers = [
-        'array' => ArrayCast::class,
-        'bool' => BooleanCast::class,
-        'boolean' => BooleanCast::class,
-        'csv' => CSVCast::class,
-        'datetime' => DatetimeCast::class,
-        'double' => FloatCast::class,
-        'float' => FloatCast::class,
-        'int' => IntegerCast::class,
-        'integer' => IntegerCast::class,
-        'int-bool' => IntBoolCast::class,
-        'json' => JsonCast::class,
+        'array'     => ArrayCast::class,
+        'bool'      => BooleanCast::class,
+        'boolean'   => BooleanCast::class,
+        'csv'       => CSVCast::class,
+        'datetime'  => DatetimeCast::class,
+        'enum'      => EnumCast::class,
+        'double'    => FloatCast::class,
+        'float'     => FloatCast::class,
+        'int'       => IntegerCast::class,
+        'integer'   => IntegerCast::class,
+        'int-bool'  => IntBoolCast::class,
+        'json'      => JsonCast::class,
         'timestamp' => TimestampCast::class,
-        'uri' => URICast::class,
+        'uri'       => URICast::class,
     ];
 
     /**
-     * @param null|array<string, class-string> $castHandlers Custom convert handlers
-     * @param null|array<string, string>       $types        [field => type]
-     * @param null|object                      $helper       helper object
-     * @param bool                             $strict       strict mode? Set to false for casts for Entity
+     * @param cast_handlers|null         $castHandlers Custom convert handlers
+     * @param array<string, string>|null $types        [field => type]
+     * @param object|null                $helper       Helper object.
+     * @param bool                       $strict       Strict mode? Set to `false` for casts for Entity.
      */
     public function __construct(
         ?array $castHandlers = null,
@@ -70,20 +78,20 @@ final class DataCaster
         private readonly ?object $helper = null,
         private readonly bool $strict = true,
     ) {
-        $this->castHandlers = array_merge($this->castHandlers, $castHandlers);
+        $this->castHandlers = array_merge($this->castHandlers, $castHandlers ?? []);
 
-        if (null !== $types) {
+        if ($types !== null) {
             $this->setTypes($types);
         }
 
         if ($this->strict) {
             foreach ($this->castHandlers as $handler) {
                 if (
-                    !is_subclass_of($handler, CastInterface::class)
-                    && !is_subclass_of($handler, EntityCastInterface::class)
+                    ! is_subclass_of($handler, CastInterface::class)
+                    && ! is_subclass_of($handler, EntityCastInterface::class)
                 ) {
                     throw new InvalidArgumentException(
-                        'Invalid class type. It must implement CastInterface. class: '.$handler,
+                        'Invalid class type. It must implement CastInterface. class: ' . $handler,
                     );
                 }
             }
@@ -96,8 +104,6 @@ final class DataCaster
      * @TODO if Entity::$casts is readonly, we don't need this method.
      *
      * @param array<string, string> $types [field => type]
-     *
-     * @return $this
      *
      * @internal
      */
@@ -116,13 +122,15 @@ final class DataCaster
      * @param mixed  $value  The value to convert
      * @param string $field  The field name
      * @param string $method Allowed to "get" and "set"
-     *
-     * @phpstan-param 'get'|'set' $method
      */
     public function castAs(mixed $value, string $field, string $method = 'get'): mixed
     {
+        if ($method !== 'get' && $method !== 'set') {
+            throw CastException::forInvalidMethod($method);
+        }
+
         // If the type is not defined, return as it is.
-        if (!isset($this->types[$field])) {
+        if (! isset($this->types[$field])) {
             return $value;
         }
 
@@ -134,14 +142,14 @@ final class DataCaster
         if (str_starts_with($type, '?')) {
             $isNullable = true;
 
-            if (null === $value) {
+            if ($value === null) {
                 return null;
             }
 
             $type = substr($type, 1);
-        } elseif (null === $value) {
+        } elseif ($value === null) {
             if ($this->strict) {
-                $message = 'Field "'.$field.'" is not nullable, but null was passed.';
+                $message = 'Field "' . $field . '" is not nullable, but null was passed.';
 
                 throw new InvalidArgumentException($message);
             }
@@ -149,18 +157,18 @@ final class DataCaster
 
         // In order not to create a separate handler for the
         // json-array type, we transform the required one.
-        $type = ('json-array' === $type) ? 'json[array]' : $type;
+        $type = ($type === 'json-array') ? 'json[array]' : $type;
 
         $params = [];
 
         // Attempt to retrieve additional parameters if specified
         // type[param, param2,param3]
         if (preg_match('/\A(.+)\[(.+)\]\z/', $type, $matches)) {
-            $type = $matches[1];
+            $type   = $matches[1];
             $params = array_map(trim(...), explode(',', $matches[2]));
         }
 
-        if ($isNullable && !$this->strict) {
+        if ($isNullable && ! $this->strict) {
             $params[] = 'nullable';
         }
 
@@ -168,18 +176,18 @@ final class DataCaster
 
         $handlers = $this->castHandlers;
 
-        if (!isset($handlers[$type])) {
+        if (! isset($handlers[$type])) {
             throw new InvalidArgumentException(
-                'No such handler for "'.$field.'". Invalid type: '.$type,
+                'No such handler for "' . $field . '". Invalid type: ' . $type,
             );
         }
 
         $handler = $handlers[$type];
 
         if (
-            !$this->strict
-            && !is_subclass_of($handler, CastInterface::class)
-            && !is_subclass_of($handler, EntityCastInterface::class)
+            ! $this->strict
+            && ! is_subclass_of($handler, CastInterface::class)
+            && ! is_subclass_of($handler, EntityCastInterface::class)
         ) {
             throw CastException::forInvalidInterface($handler);
         }

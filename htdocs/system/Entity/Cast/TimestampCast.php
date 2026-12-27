@@ -16,7 +16,7 @@ namespace CodeIgniter\Entity\Cast;
 use CodeIgniter\Entity\Exceptions\CastException;
 
 /**
- * Class TimestampCast.
+ * @extends BaseCast<int, string>
  */
 class TimestampCast extends BaseCast
 {
@@ -24,7 +24,7 @@ class TimestampCast extends BaseCast
     {
         $value = strtotime($value);
 
-        if (false === $value) {
+        if ($value === false) {
             throw CastException::forInvalidTimestamp();
         }
 

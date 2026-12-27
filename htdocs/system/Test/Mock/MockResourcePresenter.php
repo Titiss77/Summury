@@ -21,7 +21,7 @@ class MockResourcePresenter extends ResourcePresenter
     use ResponseTrait;
 
     /**
-     * @return null|object
+     * @return object|null
      */
     public function getModel()
     {
@@ -29,7 +29,7 @@ class MockResourcePresenter extends ResourcePresenter
     }
 
     /**
-     * @return null|class-string
+     * @return class-string|null
      */
     public function getModelName()
     {
@@ -37,7 +37,7 @@ class MockResourcePresenter extends ResourcePresenter
     }
 
     /**
-     * @return null|'json'|'xml'
+     * @return 'json'|'xml'|null
      */
     public function getFormat()
     {

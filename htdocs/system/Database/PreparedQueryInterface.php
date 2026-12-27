@@ -26,9 +26,9 @@ interface PreparedQueryInterface
      * Takes a new set of data and runs it against the currently
      * prepared query. Upon success, will return a Results object.
      *
-     * @return bool|ResultInterface
+     * @param mixed ...$data
      *
-     * @phpstan-return bool|ResultInterface<TConnection, TResult>
+     * @return bool|ResultInterface<TConnection, TResult>
      */
     public function execute(...$data);
 
@@ -36,12 +36,14 @@ interface PreparedQueryInterface
      * Prepares the query against the database, and saves the connection
      * info necessary to execute the query later.
      *
+     * @param array<array-key, mixed> $options
+     *
      * @return $this
      */
     public function prepare(string $sql, array $options = []);
 
     /**
-     * Explicity closes the statement.
+     * Explicitly closes the statement.
      *
      * @throws BadMethodCallException
      */

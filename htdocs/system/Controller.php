@@ -24,11 +24,6 @@ use CodeIgniter\Validation\ValidationInterface;
 use Config\Validation;
 use Psr\Log\LoggerInterface;
 
-/**
- * Class Controller.
- *
- * @see ControllerTest
- */
 class Controller
 {
     /**
@@ -69,20 +64,24 @@ class Controller
     /**
      * Once validation has been run, will hold the Validation instance.
      *
-     * @var null|ValidationInterface
+     * @var ValidationInterface|null
      */
     protected $validator;
 
     /**
      * Constructor.
      *
+     * @param CLIRequest|IncomingRequest $request
+     *
+     * @return void
+     *
      * @throws HTTPException|RedirectException
      */
-    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger): void
+    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
     {
-        $this->request = $request;
+        $this->request  = $request;
         $this->response = $response;
-        $this->logger = $logger;
+        $this->logger   = $logger;
 
         if ($this->forceHTTPS > 0) {
             $this->forceHTTPS($this->forceHTTPS);
@@ -102,9 +101,11 @@ class Controller
      *                      considered secure for. Only with HSTS header.
      *                      Default value is 1 year.
      *
+     * @return void
+     *
      * @throws HTTPException|RedirectException
      */
-    protected function forceHTTPS(int $duration = 31_536_000): void
+    protected function forceHTTPS(int $duration = 31_536_000)
     {
         force_https($duration, $this->request, $this->response);
     }
@@ -113,8 +114,10 @@ class Controller
      * How long to cache the current page for.
      *
      * @params int $time time to live in seconds.
+     *
+     * @return void
      */
-    protected function cachePage(int $time): void
+    protected function cachePage(int $time)
     {
         service('responsecache')->setTtl($time);
     }
@@ -122,8 +125,8 @@ class Controller
     /**
      * A shortcut to performing validation on Request data.
      *
-     * @param array|string $rules
-     * @param array        $messages An array of custom error messages
+     * @param array<array-key, mixed>|string              $rules
+     * @param array<string, array<string, string>|string> $messages An array of custom error messages
      */
     protected function validate($rules, array $messages = []): bool
     {
@@ -135,10 +138,10 @@ class Controller
     /**
      * A shortcut to performing validation on any input data.
      *
-     * @param array        $data     The data to validate
-     * @param array|string $rules
-     * @param array        $messages An array of custom error messages
-     * @param null|string  $dbGroup  The database group to use
+     * @param array<array-key, mixed>                     $data     The data to validate
+     * @param array<array-key, mixed>|string              $rules
+     * @param array<string, array<string, string>|string> $messages An array of custom error messages
+     * @param string|null                                 $dbGroup  The database group to use
      */
     protected function validateData(array $data, $rules, array $messages = [], ?string $dbGroup = null): bool
     {
@@ -148,7 +151,8 @@ class Controller
     }
 
     /**
-     * @param array|string $rules
+     * @param array<array-key, mixed>|string              $rules
+     * @param array<string, array<string, string>|string> $messages
      */
     private function setValidator($rules, array $messages): void
     {
@@ -160,14 +164,14 @@ class Controller
 
             // If the rule wasn't found in the \Config\Validation, we
             // should throw an exception so the developer can find it.
-            if (!isset($validation->{$rules})) {
+            if (! isset($validation->{$rules})) {
                 throw ValidationException::forRuleNotFound($rules);
             }
 
             // If no error message is defined, use the error message in the Config\Validation file
-            if ([] === $messages) {
-                $errorName = $rules.'_errors';
-                $messages = $validation->{$errorName} ?? [];
+            if ($messages === []) {
+                $errorName = $rules . '_errors';
+                $messages  = $validation->{$errorName} ?? [];
             }
 
             $rules = $validation->{$rules};

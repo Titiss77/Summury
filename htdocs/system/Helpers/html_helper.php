@@ -17,15 +17,15 @@ use Config\Mimes;
 
 // CodeIgniter HTML Helpers
 
-if (!function_exists('ul')) {
+if (! function_exists('ul')) {
     /**
-     * Unordered List.
+     * Unordered List
      *
      * Generates an HTML unordered list from a single or
      * multidimensional array.
      *
-     * @param array               $list       List entries
-     * @param array|object|string $attributes HTML attributes string, array, object
+     * @param array<array-key, array<array-key, mixed>|string> $list       List entries
+     * @param array<string, scalar|null>|object|string         $attributes HTML attributes string, array, object
      */
     function ul(array $list, $attributes = ''): string
     {
@@ -33,14 +33,14 @@ if (!function_exists('ul')) {
     }
 }
 
-if (!function_exists('ol')) {
+if (! function_exists('ol')) {
     /**
-     * Ordered List.
+     * Ordered List
      *
      * Generates an HTML ordered list from a single or multidimensional array.
      *
-     * @param array               $list       List entries
-     * @param array|object|string $attributes HTML attributes string, array, object
+     * @param array<array-key, array<array-key, mixed>|string> $list       List entries
+     * @param array<string, scalar|null>|object|string         $attributes HTML attributes string, array, object
      */
     function ol(array $list, $attributes = ''): string
     {
@@ -48,75 +48,71 @@ if (!function_exists('ol')) {
     }
 }
 
-if (!function_exists('_list')) {
+if (! function_exists('_list')) {
     /**
-     * Generates the list.
+     * Generates the list
      *
      * Generates an HTML ordered list from a single or multidimensional array.
      *
-     * @param array               $list       List entries
-     * @param array|object|string $attributes HTML attributes string, array, object
+     * @param array<array-key, array<array-key, mixed>|string> $list       List entries
+     * @param array<string, scalar|null>|object|string         $attributes HTML attributes string, array, object
      */
     function _list(string $type = 'ul', $list = [], $attributes = '', int $depth = 0): string
     {
         // Set the indentation based on the depth
         $out = str_repeat(' ', $depth)
                 // Write the opening list tag
-                .'<'.$type.stringify_attributes($attributes).">\n";
+                . '<' . $type . stringify_attributes($attributes) . ">\n";
 
         // Cycle through the list elements.  If an array is
         // encountered we will recursively call _list()
 
         foreach ($list as $key => $val) {
-            $out .= str_repeat(' ', $depth + 2).'<li>';
+            $out .= str_repeat(' ', $depth + 2) . '<li>';
 
-            if (!is_array($val)) {
+            if (! is_array($val)) {
                 $out .= $val;
             } else {
                 $out .= $key
-                    ."\n"
-                    ._list($type, $val, '', $depth + 4)
-                    .str_repeat(' ', $depth + 2);
+                    . "\n"
+                    . _list($type, $val, '', $depth + 4)
+                    . str_repeat(' ', $depth + 2);
             }
 
             $out .= "</li>\n";
         }
 
         // Set the indentation for the closing tag and apply it
-        return $out.str_repeat(' ', $depth).'</'.$type.">\n";
+        return $out . str_repeat(' ', $depth) . '</' . $type . ">\n";
     }
 }
 
-if (!function_exists('img')) {
+if (! function_exists('img')) {
     /**
-     * Image.
+     * Image
      *
      * Generates an image element
      *
-     * @param array|string        $src        Image source URI, or array of attributes and values
-     * @param bool                $indexPage  Should `Config\App::$indexPage` be added to the source path
-     * @param array|object|string $attributes Additional HTML attributes
+     * @param array<string, scalar|null>|string        $src        Image source URI, or array of attributes and values
+     * @param bool                                     $indexPage  Should `Config\App::$indexPage` be added to the source path
+     * @param array<string, scalar|null>|object|string $attributes Additional HTML attributes
      */
     function img($src = '', bool $indexPage = false, $attributes = ''): string
     {
-        if (!is_array($src)) {
+        if (! is_array($src)) {
             $src = ['src' => $src];
         }
-        if (!isset($src['src'])) {
-            $src['src'] = $attributes['src'] ?? '';
-        }
-        if (!isset($src['alt'])) {
-            $src['alt'] = $attributes['alt'] ?? '';
-        }
+        $src['src'] ??= $attributes['src'] ?? '';
+        $src['alt'] ??= $attributes['alt'] ?? '';
 
         $img = '<img';
 
         // Check for a relative URI
-        if (1 !== preg_match('#^([a-z]+:)?//#i', $src['src']) && !str_starts_with($src['src'], 'data:')) {
+        if (preg_match('#^([a-z]+:)?//#i', $src['src']) !== 1 && ! str_starts_with($src['src'], 'data:')) {
             if ($indexPage) {
-                $img .= ' src="'.site_url($src['src']).'"';
+                $img .= ' src="' . esc(site_url($src['src'])) . '"';
             } else {
-                $img .= ' src="'.slash_item('baseURL').$src['src'].'"';
+                $img .= ' src="' . esc(slash_item('baseURL') . $src['src']) . '"';
             }
 
             unset($src['src']);
@@ -124,7 +120,7 @@ if (!function_exists('img')) {
 
         // Append any other values
         foreach ($src as $key => $value) {
-            $img .= ' '.$key.'="'.$value.'"';
+            $img .= ' ' . $key . '="' . esc($value) . '"';
         }
 
         // Prevent passing completed values to stringify_attributes
@@ -132,28 +128,28 @@ if (!function_exists('img')) {
             unset($attributes['alt'], $attributes['src']);
         }
 
-        return $img.stringify_attributes($attributes)._solidus().'>';
+        return $img . stringify_attributes($attributes) . _solidus() . '>';
     }
 }
 
-if (!function_exists('img_data')) {
+if (! function_exists('img_data')) {
     /**
-     * Image (data).
+     * Image (data)
      *
      * Generates a src-ready string from an image using the "data:" protocol
      *
      * @param string      $path Image source path
-     * @param null|string $mime MIME type to use, or null to guess
+     * @param string|null $mime MIME type to use, or null to guess
      */
     function img_data(string $path, ?string $mime = null): string
     {
-        if (!is_file($path) || !is_readable($path)) {
+        if (! is_file($path) || ! is_readable($path)) {
             throw FileNotFoundException::forFileNotFound($path);
         }
 
         // Read in file binary data
         $handle = fopen($path, 'rb');
-        $data = fread($handle, filesize($path));
+        $data   = fread($handle, filesize($path));
         fclose($handle);
 
         // Encode as base64
@@ -162,13 +158,13 @@ if (!function_exists('img_data')) {
         // Figure out the type (Hail Mary to JPEG)
         $mime ??= Mimes::guessTypeFromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? 'image/jpg';
 
-        return 'data:'.$mime.';base64,'.$data;
+        return 'data:' . $mime . ';base64,' . $data;
     }
 }
 
-if (!function_exists('doctype')) {
+if (! function_exists('doctype')) {
     /**
-     * Doctype.
+     * Doctype
      *
      * Generates a page document type declaration
      *
@@ -180,56 +176,56 @@ if (!function_exists('doctype')) {
      */
     function doctype(string $type = 'html5'): string
     {
-        $config = new DocTypes();
+        $config   = new DocTypes();
         $doctypes = $config->list;
 
         return $doctypes[$type] ?? '';
     }
 }
 
-if (!function_exists('script_tag')) {
+if (! function_exists('script_tag')) {
     /**
-     * Script.
+     * Script
      *
      * Generates link to a JS file
      *
-     * @param array|string $src       Script source or an array of attributes
-     * @param bool         $indexPage Should `Config\App::$indexPage` be added to the JS path
+     * @param array<string, scalar|null>|string $src       Script source or an array of attributes
+     * @param bool                              $indexPage Should `Config\App::$indexPage` be added to the JS path
      */
     function script_tag($src = '', bool $indexPage = false): string
     {
         $cspNonce = csp_script_nonce();
-        $cspNonce = '' !== $cspNonce ? ' '.$cspNonce : $cspNonce;
-        $script = '<script'.$cspNonce.' ';
-        if (!is_array($src)) {
+        $cspNonce = $cspNonce !== '' ? ' ' . $cspNonce : $cspNonce;
+        $script   = '<script' . $cspNonce . ' ';
+        if (! is_array($src)) {
             $src = ['src' => $src];
         }
 
         foreach ($src as $k => $v) {
-            if ('src' === $k && 1 !== preg_match('#^([a-z]+:)?//#i', $v)) {
+            if ($k === 'src' && preg_match('#^([a-z]+:)?//#i', $v) !== 1) {
                 if ($indexPage) {
-                    $script .= 'src="'.site_url($v).'" ';
+                    $script .= 'src="' . esc(site_url($v)) . '" ';
                 } else {
-                    $script .= 'src="'.slash_item('baseURL').$v.'" ';
+                    $script .= 'src="' . esc(slash_item('baseURL') . $v) . '" ';
                 }
             } else {
                 // for attributes without values, like async or defer, use NULL.
-                $script .= $k.(null === $v ? ' ' : '="'.$v.'" ');
+                $script .= $k . (null === $v ? ' ' : '="' . esc($v) . '" ');
             }
         }
 
-        return rtrim($script).'></script>';
+        return rtrim($script) . '></script>';
     }
 }
 
-if (!function_exists('link_tag')) {
+if (! function_exists('link_tag')) {
     /**
-     * Link.
+     * Link
      *
      * Generates link tag
      *
      * @param array<string, bool|string>|string $href      Stylesheet href or an array
-     * @param bool                              $indexPage should `Config\App::$indexPage` be added to the CSS path
+     * @param bool                              $indexPage Should `Config\App::$indexPage` be added to the CSS path.
      */
     function link_tag(
         $href = '',
@@ -243,54 +239,55 @@ if (!function_exists('link_tag')) {
         $attributes = [];
         // extract fields if needed
         if (is_array($href)) {
-            $rel = $href['rel'] ?? $rel;
-            $type = $href['type'] ?? $type;
-            $title = $href['title'] ?? $title;
-            $media = $href['media'] ?? $media;
-            $hreflang = $href['hreflang'] ?? '';
+            $rel       = $href['rel'] ?? $rel;
+            $type      = $href['type'] ?? $type;
+            $title     = $href['title'] ?? $title;
+            $media     = $href['media'] ?? $media;
+            $hreflang  = $href['hreflang'] ?? '';
             $indexPage = $href['indexPage'] ?? $indexPage;
-            $href = $href['href'] ?? '';
+            $href      = $href['href'] ?? '';
         }
 
-        if (1 !== preg_match('#^([a-z]+:)?//#i', $href)) {
-            $attributes['href'] = $indexPage ? site_url($href) : slash_item('baseURL').$href;
+        if (preg_match('#^([a-z]+:)?//#i', $href) !== 1) {
+            $attributes['href'] = $indexPage ? site_url($href) : slash_item('baseURL') . $href;
         } else {
             $attributes['href'] = $href;
         }
 
-        if ('' !== $hreflang) {
+        if ($hreflang !== '') {
             $attributes['hreflang'] = $hreflang;
         }
 
         $attributes['rel'] = $rel;
 
-        if ('' !== $type && 'canonical' !== $rel && '' === $hreflang && !('alternate' === $rel && '' !== $media)) {
+        if ($type !== '' && $rel !== 'canonical' && $hreflang === '' && ! ($rel === 'alternate' && $media !== '')) {
             $attributes['type'] = $type;
         }
 
-        if ('' !== $media) {
+        if ($media !== '') {
             $attributes['media'] = $media;
         }
 
-        if ('' !== $title) {
+        if ($title !== '') {
             $attributes['title'] = $title;
         }
 
-        return '<link'.stringify_attributes($attributes)._solidus().'>';
+        return '<link' . stringify_attributes($attributes) . _solidus() . '>';
     }
 }
 
-if (!function_exists('video')) {
+if (! function_exists('video')) {
     /**
-     * Video.
+     * Video
      *
      * Generates a video element to embed videos. The video element can
      * contain one or more video sources
      *
-     * @param array|string $src                Either a source string or an array of sources
-     * @param string       $unsupportedMessage The message to display if the media tag is not supported by the browser
-     * @param string       $attributes         HTML attributes
-     * @param bool         $indexPage          Should `Config\App::$indexPage` be added to the source path
+     * @param list<string>|string $src                Either a source string or an array of sources
+     * @param string              $unsupportedMessage The message to display if the media tag is not supported by the browser
+     * @param string              $attributes         HTML attributes
+     * @param list<string>        $tracks             Track elements
+     * @param bool                $indexPage          Should `Config\App::$indexPage` be added to the source path
      */
     function video($src, string $unsupportedMessage = '', string $attributes = '', array $tracks = [], bool $indexPage = false): string
     {
@@ -301,43 +298,44 @@ if (!function_exists('video')) {
         $video = '<video';
 
         if (_has_protocol($src)) {
-            $video .= ' src="'.$src.'"';
+            $video .= ' src="' . esc($src, 'html') . '"';
         } elseif ($indexPage) {
-            $video .= ' src="'.site_url($src).'"';
+            $video .= ' src="' . esc(site_url($src), 'html') . '"';
         } else {
-            $video .= ' src="'.slash_item('baseURL').$src.'"';
+            $video .= ' src="' . esc(slash_item('baseURL') . $src, 'html') . '"';
         }
 
-        if ('' !== $attributes) {
-            $video .= ' '.$attributes;
+        if ($attributes !== '') {
+            $video .= ' ' . $attributes;
         }
 
         $video .= ">\n";
 
         foreach ($tracks as $track) {
-            $video .= _space_indent().$track."\n";
+            $video .= _space_indent() . $track . "\n";
         }
 
-        if ('' !== $unsupportedMessage) {
+        if ($unsupportedMessage !== '') {
             $video .= _space_indent()
-                    .$unsupportedMessage
-                    ."\n";
+                    . $unsupportedMessage
+                    . "\n";
         }
 
-        return $video."</video>\n";
+        return $video . "</video>\n";
     }
 }
 
-if (!function_exists('audio')) {
+if (! function_exists('audio')) {
     /**
-     * Audio.
+     * Audio
      *
      * Generates an audio element to embed sounds
      *
-     * @param array|string $src                Either a source string or an array of sources
-     * @param string       $unsupportedMessage the message to display if the media tag is not supported by the browser
-     * @param string       $attributes         HTML attributes
-     * @param bool         $indexPage          Should `Config\App::$indexPage` be added to the source path
+     * @param list<string>|string $src                Either a source string or an array of sources
+     * @param string              $unsupportedMessage The message to display if the media tag is not supported by the browser.
+     * @param string              $attributes         HTML attributes
+     * @param list<string>        $tracks             Track elements
+     * @param bool                $indexPage          Should `Config\App::$indexPage` be added to the source path
      */
     function audio($src, string $unsupportedMessage = '', string $attributes = '', array $tracks = [], bool $indexPage = false): string
     {
@@ -348,68 +346,70 @@ if (!function_exists('audio')) {
         $audio = '<audio';
 
         if (_has_protocol($src)) {
-            $audio .= ' src="'.$src.'"';
+            $audio .= ' src="' . esc($src, 'html') . '"';
         } elseif ($indexPage) {
-            $audio .= ' src="'.site_url($src).'"';
+            $audio .= ' src="' . esc(site_url($src), 'html') . '"';
         } else {
-            $audio .= ' src="'.slash_item('baseURL').$src.'"';
+            $audio .= ' src="' . esc(slash_item('baseURL') . $src, 'html') . '"';
         }
 
-        if ('' !== $attributes) {
-            $audio .= ' '.$attributes;
+        if ($attributes !== '') {
+            $audio .= ' ' . $attributes;
         }
 
         $audio .= '>';
 
         foreach ($tracks as $track) {
-            $audio .= "\n"._space_indent().$track;
+            $audio .= "\n" . _space_indent() . $track;
         }
 
-        if ('' !== $unsupportedMessage) {
-            $audio .= "\n"._space_indent().$unsupportedMessage."\n";
+        if ($unsupportedMessage !== '') {
+            $audio .= "\n" . _space_indent() . $unsupportedMessage . "\n";
         }
 
-        return $audio."</audio>\n";
+        return $audio . "</audio>\n";
     }
 }
 
-if (!function_exists('_media')) {
+if (! function_exists('_media')) {
     /**
-     * Generate media based tag.
+     * Generate media based tag
      *
-     * @param string $unsupportedMessage the message to display if the media tag is not supported by the browser
+     * @param list<string> $types              Source elements
+     * @param string       $unsupportedMessage The message to display if the media tag is not supported by the browser.
+     * @param list<string> $tracks             Track elements
      */
     function _media(string $name, array $types = [], string $unsupportedMessage = '', string $attributes = '', array $tracks = []): string
     {
-        $media = '<'.$name;
+        $media = '<' . $name;
 
-        if ('' === $attributes) {
+        if ($attributes === '') {
             $media .= '>';
         } else {
-            $media .= ' '.$attributes.'>';
+            $media .= ' ' . $attributes . '>';
         }
 
         $media .= "\n";
 
         foreach ($types as $option) {
-            $media .= _space_indent().$option."\n";
+            $media .= _space_indent() . $option . "\n";
         }
 
         foreach ($tracks as $track) {
-            $media .= _space_indent().$track."\n";
+            $media .= _space_indent() . $track . "\n";
         }
 
-        if ('' !== $unsupportedMessage) {
-            $media .= _space_indent().$unsupportedMessage."\n";
+        if ($unsupportedMessage !== '') {
+            $media .= _space_indent() . $unsupportedMessage . "\n";
         }
 
-        return $media.('</'.$name.">\n");
+        return $media . ('</' . $name . ">\n");
     }
 }
 
-if (!function_exists('source')) {
+if (! function_exists('source')) {
     /**
-     * Source.
+     * Source
      *
      * Generates a source element that specifies multiple media resources
      * for either audio or video element
@@ -421,24 +421,24 @@ if (!function_exists('source')) {
      */
     function source(string $src, string $type = 'unknown', string $attributes = '', bool $indexPage = false): string
     {
-        if (!_has_protocol($src)) {
-            $src = $indexPage ? site_url($src) : slash_item('baseURL').$src;
+        if (! _has_protocol($src)) {
+            $src = $indexPage ? site_url($src) : slash_item('baseURL') . $src;
         }
 
-        $source = '<source src="'.$src
-                .'" type="'.$type.'"';
+        $source = '<source src="' . esc($src, 'html')
+                . '" type="' . esc($type, 'html') . '"';
 
-        if ('' !== $attributes) {
-            $source .= ' '.$attributes;
+        if ($attributes !== '') {
+            $source .= ' ' . $attributes;
         }
 
-        return $source._solidus().'>';
+        return $source . _solidus() . '>';
     }
 }
 
-if (!function_exists('track')) {
+if (! function_exists('track')) {
     /**
-     * Track.
+     * Track
      *
      * Generates a track element to specify timed tracks. The tracks are
      * formatted in WebVTT format.
@@ -450,51 +450,52 @@ if (!function_exists('track')) {
      */
     function track(string $src, string $kind, string $srcLanguage, string $label): string
     {
-        return '<track src="'.$src
-                .'" kind="'.$kind
-                .'" srclang="'.$srcLanguage
-                .'" label="'.$label
-                .'"'._solidus().'>';
+        return '<track src="' . esc($src, 'html')
+                . '" kind="' . esc($kind, 'html')
+                . '" srclang="' . esc($srcLanguage, 'html')
+                . '" label="' . esc($label, 'html')
+                . '"' . _solidus() . '>';
     }
 }
 
-if (!function_exists('object')) {
+if (! function_exists('object')) {
     /**
-     * Object.
+     * Object
      *
      * Generates an object element that represents the media
      * as either image or a resource plugin such as audio, video,
      * Java applets, ActiveX, PDF and Flash
      *
-     * @param string $data       A resource URL
-     * @param string $type       Content-type of the resource
-     * @param string $attributes HTML attributes
-     * @param bool   $indexPage  Should `Config\App::$indexPage` be added to the data path
+     * @param string       $data       A resource URL
+     * @param string       $type       Content-type of the resource
+     * @param string       $attributes HTML attributes
+     * @param list<string> $params     Param elements
+     * @param bool         $indexPage  Should `Config\App::$indexPage` be added to the data path
      */
     function object(string $data, string $type = 'unknown', string $attributes = '', array $params = [], bool $indexPage = false): string
     {
-        if (!_has_protocol($data)) {
-            $data = $indexPage ? site_url($data) : slash_item('baseURL').$data;
+        if (! _has_protocol($data)) {
+            $data = $indexPage ? site_url($data) : slash_item('baseURL') . $data;
         }
 
-        $object = '<object data="'.$data.'" '
-                .$attributes.'>';
+        $object = '<object data="' . esc($data, 'html') . '" '
+                . $attributes . '>';
 
-        if ([] !== $params) {
+        if ($params !== []) {
             $object .= "\n";
         }
 
         foreach ($params as $param) {
-            $object .= _space_indent().$param."\n";
+            $object .= _space_indent() . $param . "\n";
         }
 
-        return $object."</object>\n";
+        return $object . "</object>\n";
     }
 }
 
-if (!function_exists('param')) {
+if (! function_exists('param')) {
     /**
-     * Param.
+     * Param
      *
      * Generates a param element that defines parameters
      * for the object element.
@@ -506,16 +507,16 @@ if (!function_exists('param')) {
      */
     function param(string $name, string $value, string $type = 'ref', string $attributes = ''): string
     {
-        return '<param name="'.$name
-                .'" type="'.$type
-                .'" value="'.$value
-                .'" '.$attributes._solidus().'>';
+        return '<param name="' . esc($name, 'html')
+                . '" type="' . esc($type, 'html')
+                . '" value="' . esc($value, 'html')
+                . '" ' . $attributes . _solidus() . '>';
     }
 }
 
-if (!function_exists('embed')) {
+if (! function_exists('embed')) {
     /**
-     * Embed.
+     * Embed
      *
      * Generates an embed element
      *
@@ -526,29 +527,27 @@ if (!function_exists('embed')) {
      */
     function embed(string $src, string $type = 'unknown', string $attributes = '', bool $indexPage = false): string
     {
-        if (!_has_protocol($src)) {
-            $src = $indexPage ? site_url($src) : slash_item('baseURL').$src;
+        if (! _has_protocol($src)) {
+            $src = $indexPage ? site_url($src) : slash_item('baseURL') . $src;
         }
 
-        return '<embed src="'.$src
-                .'" type="'.$type.'" '
-                .$attributes._solidus().">\n";
+        return '<embed src="' . esc($src, 'html')
+                . '" type="' . esc($type, 'html') . '" '
+                . $attributes . _solidus() . ">\n";
     }
 }
 
-if (!function_exists('_has_protocol')) {
+if (! function_exists('_has_protocol')) {
     /**
      * Test the protocol of a URI.
-     *
-     * @return false|int
      */
-    function _has_protocol(string $url)
+    function _has_protocol(string $url): false|int
     {
         return preg_match('#^([a-z]+:)?//#i', $url);
     }
 }
 
-if (!function_exists('_space_indent')) {
+if (! function_exists('_space_indent')) {
     /**
      * Provide space indenting.
      */

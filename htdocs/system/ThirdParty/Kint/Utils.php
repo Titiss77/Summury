@@ -29,7 +29,9 @@ namespace Kint;
 
 use Kint\Value\StringValue;
 use Kint\Value\TraceFrameValue;
+use ReflectionNamedType;
 use ReflectionType;
+use UnexpectedValueException;
 
 /**
  * A collection of utility methods. Should all be static methods with no dependencies.
@@ -127,7 +129,9 @@ final class Utils
      *
      * @psalm-suppress UnusedConstructor
      */
-    private function __construct() {}
+    private function __construct()
+    {
+    }
 
     /**
      * Turns a byte value into a human-readable representation.
@@ -159,7 +163,7 @@ final class Utils
         }
 
         if ($i) {
-            $value = $value / 1024 ** $i;
+            $value = $value / \pow(1024, $i);
         }
 
         if ($negative) {
@@ -252,7 +256,6 @@ final class Utils
                     ];
                 } else {
                     unset($aliases[$index]);
-
                     continue;
                 }
             } elseif (\is_string($alias)) {
@@ -261,7 +264,6 @@ final class Utils
                     $aliases[$index] = \end($alias);
                 } else {
                     unset($aliases[$index]);
-
                     continue;
                 }
             } else {
@@ -275,7 +277,7 @@ final class Utils
     /** @psalm-pure */
     public static function isValidPhpName(string $name): bool
     {
-        return (bool) \preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $name);
+        return (bool) \preg_match('/^[a-zA-Z_\\x80-\\xff][a-zA-Z0-9_\\x80-\\xff]*$/', $name);
     }
 
     /** @psalm-pure */
@@ -311,22 +313,22 @@ final class Utils
             return $input;
         }
 
-        return \strtok($input, "\0"); // @codeCoverageIgnore
+        return (string) \strtok($input, "\0"); // @codeCoverageIgnore
     }
 
     /** @psalm-pure */
-    public static function getTypeString(\ReflectionType $type): string
+    public static function getTypeString(ReflectionType $type): string
     {
         // @codeCoverageIgnoreStart
         // ReflectionType::__toString was deprecated in 7.4 and undeprecated in 8
         // and toString doesn't correctly show the nullable ? in the type before 8
         if (!KINT_PHP80) {
-            if (!$type instanceof \ReflectionNamedType) {
-                throw new \UnexpectedValueException('ReflectionType on PHP 7 must be ReflectionNamedType');
+            if (!$type instanceof ReflectionNamedType) {
+                throw new UnexpectedValueException('ReflectionType on PHP 7 must be ReflectionNamedType');
             }
 
             $name = $type->getName();
-            if ($type->allowsNull() && 'mixed' !== $name && !\str_contains($name, '|')) {
+            if ($type->allowsNull() && 'mixed' !== $name && false === \strpos($name, '|')) {
                 $name = '?'.$name;
             }
 
@@ -338,8 +340,6 @@ final class Utils
     }
 
     /**
-     * @param mixed $encoding
-     *
      * @psalm-param Encoding $encoding
      */
     public static function truncateString(string $input, int $length = PHP_INT_MAX, string $end = '...', $encoding = false): string
@@ -373,7 +373,7 @@ final class Utils
         // Pretty much every character encoding uses first 32 bytes as control
         // characters. If it's not a multi-byte format it's safe to say matching
         // any control character besides tab, nl, and cr means it's binary.
-        if (\preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $string)) {
+        if (\preg_match('/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]/', $string)) {
             return false;
         }
 
@@ -398,8 +398,6 @@ final class Utils
     }
 
     /**
-     * @param mixed $encoding
-     *
      * @psalm-param Encoding $encoding
      */
     public static function strlen(string $string, $encoding = false): int
@@ -418,8 +416,6 @@ final class Utils
     }
 
     /**
-     * @param mixed $encoding
-     *
      * @psalm-param Encoding $encoding
      */
     public static function substr(string $string, int $start, ?int $length = null, $encoding = false): string
@@ -439,7 +435,7 @@ final class Utils
             return '';
         }
 
-        return \substr($string, $start, $length ?? PHP_INT_MAX);
+        return (string) \substr($string, $start, $length ?? PHP_INT_MAX);
     }
 
     public static function shortenPath(string $file): string
@@ -503,7 +499,7 @@ final class Utils
 
     public static function composerGetExtras(string $key = 'kint'): array
     {
-        if (\str_starts_with(KINT_DIR, 'phar://')) {
+        if (0 === \strpos(KINT_DIR, 'phar://')) {
             // Only run inside phar file, so skip for code coverage
             return []; // @codeCoverageIgnore
         }
@@ -516,7 +512,7 @@ final class Utils
             $installed = $folder.'/composer/installed.json';
 
             if (\file_exists($installed) && \is_readable($installed)) {
-                $packages = \json_decode(\file_get_contents($installed), true);
+                $packages = \json_decode((string) \file_get_contents($installed), true);
 
                 if (!\is_array($packages)) {
                     continue;
@@ -533,7 +529,7 @@ final class Utils
                 $folder = \dirname($folder);
 
                 if (\file_exists($folder.'/composer.json') && \is_readable($folder.'/composer.json')) {
-                    $composer = \json_decode(\file_get_contents($folder.'/composer.json'), true);
+                    $composer = \json_decode((string) \file_get_contents($folder.'/composer.json'), true);
 
                     if (\is_array($composer['extra'][$key] ?? null)) {
                         $extras = \array_replace($extras, $composer['extra'][$key]);

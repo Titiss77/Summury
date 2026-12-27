@@ -18,12 +18,14 @@ use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Database\RawSql;
 
 /**
- * Builder for MySQLi.
+ * Builder for MySQLi
+ *
+ * @extends BaseBuilder<Connection>
  */
 class Builder extends BaseBuilder
 {
     /**
-     * Identifier escape character.
+     * Identifier escape character
      *
      * @var string
      */
@@ -33,7 +35,7 @@ class Builder extends BaseBuilder
      * Specifies which sql statements
      * support the ignore option.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected $supportedIgnoreStatements = [
         'update' => 'IGNORE',
@@ -42,7 +44,7 @@ class Builder extends BaseBuilder
     ];
 
     /**
-     * FROM tables.
+     * FROM tables
      *
      * Groups tables in FROM clauses if needed, so there is no confusion
      * about operator precedence.
@@ -51,25 +53,25 @@ class Builder extends BaseBuilder
      */
     protected function _fromTables(): string
     {
-        if ([] !== $this->QBJoin && count($this->QBFrom) > 1) {
-            return '('.implode(', ', $this->QBFrom).')';
+        if ($this->QBJoin !== [] && count($this->QBFrom) > 1) {
+            return '(' . implode(', ', $this->QBFrom) . ')';
         }
 
         return implode(', ', $this->QBFrom);
     }
 
     /**
-     * Generates a platform-specific batch update string from the supplied data.
+     * Generates a platform-specific batch update string from the supplied data
      */
     protected function _updateBatch(string $table, array $keys, array $values): string
     {
         $sql = $this->QBOptions['sql'] ?? '';
 
         // if this is the first iteration of batch then we need to build skeleton sql
-        if ('' === $sql) {
+        if ($sql === '') {
             $constraints = $this->QBOptions['constraints'] ?? [];
 
-            if ([] === $constraints) {
+            if ($constraints === []) {
                 if ($this->db->DBDebug) {
                     throw new DatabaseException('You must specify a constraint to match on for batch updates.'); // @codeCoverageIgnore
                 }
@@ -77,41 +79,47 @@ class Builder extends BaseBuilder
                 return ''; // @codeCoverageIgnore
             }
 
-            $updateFields = $this->QBOptions['updateFields']
-                ?? $this->updateFields($keys, false, $constraints)->QBOptions['updateFields']
-                ?? [];
+            $updateFields = $this->QBOptions['updateFields'] ??
+                $this->updateFields($keys, false, $constraints)->QBOptions['updateFields'] ??
+                [];
 
             $alias = $this->QBOptions['alias'] ?? '`_u`';
 
-            $sql = 'UPDATE '.$this->compileIgnore('update').$table."\n";
+            $sql = 'UPDATE ' . $this->compileIgnore('update') . $table . "\n";
 
             $sql .= "INNER JOIN (\n{:_table_:}";
 
-            $sql .= ') '.$alias."\n";
+            $sql .= ') ' . $alias . "\n";
 
-            $sql .= 'ON '.implode(
+            $sql .= 'ON ' . implode(
                 ' AND ',
                 array_map(
-                    static fn ($key, $value) => ($value instanceof RawSql && is_string($key))
-                        ? $table.'.'.$key.' = '.$value
-                        : (
+                    static fn ($key, $value): RawSql|string => (
+                        ($value instanceof RawSql && is_string($key))
+                        ?
+                        $table . '.' . $key . ' = ' . $value
+                        :
+                        (
                             $value instanceof RawSql
-                            ? $value
-                            : $table.'.'.$value.' = '.$alias.'.'.$value
-                        ),
+                            ?
+                            $value
+                            :
+                            $table . '.' . $value . ' = ' . $alias . '.' . $value
+                        )
+                    ),
                     array_keys($constraints),
                     $constraints,
                 ),
-            )."\n";
+            ) . "\n";
 
             $sql .= "SET\n";
 
             $sql .= implode(
                 ",\n",
                 array_map(
-                    static fn ($key, $value): string => $table.'.'.$key.($value instanceof RawSql
-                        ? ' = '.$value
-                        : ' = '.$alias.'.'.$value),
+                    static fn ($key, $value): string => $table . '.' . $key . ($value instanceof RawSql ?
+                        ' = ' . $value :
+                        ' = ' . $alias . '.' . $value),
                     array_keys($updateFields),
                     $updateFields,
                 ),
@@ -126,14 +134,14 @@ class Builder extends BaseBuilder
             $data = implode(
                 " UNION ALL\n",
                 array_map(
-                    static fn ($value): string => 'SELECT '.implode(', ', array_map(
-                        static fn ($key, $index): string => $index.' '.$key,
+                    static fn ($value): string => 'SELECT ' . implode(', ', array_map(
+                        static fn ($key, $index): string => $index . ' ' . $key,
                         $keys,
                         $value,
                     )),
                     $values,
                 ),
-            )."\n";
+            ) . "\n";
         }
 
         return str_replace('{:_table_:}', $data, $sql);

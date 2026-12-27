@@ -20,23 +20,36 @@ use CodeIgniter\HTTP\Method;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\Router\Exceptions\RouterException;
 use Config\App;
+use Config\Feature;
 use Config\Modules;
 use Config\Routing;
+use ReflectionClass;
+use ReflectionFunction;
+use Throwable;
 
 /**
  * @todo Implement nested resource routing (See CakePHP)
- *
- * @see RouteCollectionTest
  */
 class RouteCollection implements RouteCollectionInterface
 {
     /**
-     * The default list of HTTP methods (and CLI for command line usage)
-     * that is allowed if no other method is provided.
-     *
-     * @var list<string>
+     * Settings restored after collecting a callback for another environment.
      */
-    public $defaultHTTPMethods = Router::HTTP_METHODS;
+    private const ENVIRONMENT_SETTINGS = [
+        'group',
+        'currentOptions',
+        'defaultNamespace',
+        'defaultController',
+        'defaultMethod',
+        'defaultPlaceholder',
+        'translateURIDashes',
+        'autoRoute',
+        'override404',
+        'placeholders',
+        'prioritize',
+        'useSupportedLocalesOnly',
+        'HTTPVerb',
+    ];
 
     /**
      * The namespace to be added to any Controllers.
@@ -99,35 +112,35 @@ class RouteCollection implements RouteCollectionInterface
      * A callable that will be shown
      * when the route cannot be matched.
      *
-     * @var (\Closure(string): (ResponseInterface|string|void))|string
+     * @var (Closure(string): (ResponseInterface|string|void))|string
      */
     protected $override404;
 
     /**
      * An array of files that would contain route definitions.
+     *
+     * @var list<string>
      */
     protected array $routeFiles = [];
 
     /**
      * Defined placeholders that can be used
-     * within the.
+     * within the
      *
      * @var array<string, string>
      */
     protected $placeholders = [
-        'any' => '.*',
-        'segment' => '[^/]+',
+        'any'      => '.*',
+        'segment'  => '[^/]+',
         'alphanum' => '[a-zA-Z0-9]+',
-        'num' => '[0-9]+',
-        'alpha' => '[a-zA-Z]+',
-        'hash' => '[^/]+',
+        'num'      => '[0-9]+',
+        'alpha'    => '[a-zA-Z]+',
+        'hash'     => '[^/]+',
     ];
 
     /**
      * An array of all routes and their mappings.
-     *
-     * @var array
-     *
+     *```
      * [
      *     verb => [
      *         routeKey(regex) => [
@@ -146,51 +159,80 @@ class RouteCollection implements RouteCollectionInterface
      *         ],
      *     ],
      * ]
+     * ```
+     *
+     * @var array<string, array<string, array<string, mixed>>>
      */
     protected $routes = [
-        '*' => [],
+        '*'             => [],
         Method::OPTIONS => [],
-        Method::GET => [],
-        Method::HEAD => [],
-        Method::POST => [],
-        Method::PATCH => [],
-        Method::PUT => [],
-        Method::DELETE => [],
-        Method::TRACE => [],
+        Method::GET     => [],
+        Method::HEAD    => [],
+        Method::POST    => [],
+        Method::PATCH   => [],
+        Method::PUT     => [],
+        Method::DELETE  => [],
+        Method::TRACE   => [],
         Method::CONNECT => [],
-        'CLI' => [],
+        'CLI'           => [],
     ];
 
     /**
-     * Array of routes names.
+     * Handlers of all defined routes, including routes discarded by hostname
+     * or subdomain restrictions and routes that were not added because the
+     * route already existed. Used to protect their controllers from
+     * Auto Routing (Improved).
      *
-     * @var array
+     * @var list<(Closure(mixed...): (ResponseInterface|string|void))|string>
+     */
+    private array $definedHandlers = [];
+
+    /**
+     * Controllers resolved from $definedHandlers.
      *
-     * [
-     *     verb => [
-     *         routeName => routeKey(regex)
-     *     ],
-     * ]
+     * @var list<string>|null
+     */
+    private ?array $definedControllers = null;
+
+    /**
+     * Callbacks for other environments, with their declaration context
+     * (group, current options, default namespace).
+     *
+     * @var list<array{Closure(RouteCollection): void, string|null, array<string, mixed>|null, string}>
+     */
+    private array $environmentCallbacks = [];
+
+    /**
+     * Whether a callback for another environment is being collected.
+     * Its routes are tracked for protection, but not registered.
+     */
+    private bool $collectingEnvironment = false;
+
+    /**
+     * Array of routes names
+     * ```
+     * [verb => [routeName => routeKey(regex)]]
+     * ```
+     *
+     * @var array<string, array<string, string>>
      */
     protected $routesNames = [
-        '*' => [],
+        '*'             => [],
         Method::OPTIONS => [],
-        Method::GET => [],
-        Method::HEAD => [],
-        Method::POST => [],
-        Method::PATCH => [],
-        Method::PUT => [],
-        Method::DELETE => [],
-        Method::TRACE => [],
+        Method::GET     => [],
+        Method::HEAD    => [],
+        Method::POST    => [],
+        Method::PATCH   => [],
+        Method::PUT     => [],
+        Method::DELETE  => [],
+        Method::TRACE   => [],
         Method::CONNECT => [],
-        'CLI' => [],
+        'CLI'           => [],
     ];
 
     /**
-     * Array of routes options.
-     *
-     * @var array
-     *
+     * Array of routes options
+     * ```
      * [
      *     verb => [
      *         routeKey(regex) => [
@@ -198,6 +240,9 @@ class RouteCollection implements RouteCollectionInterface
      *         ]
      *     ],
      * ]
+     * ```
+     *
+     * @var array<string, array<string, array<string, mixed>>>
      */
     protected $routesOptions = [];
 
@@ -209,16 +254,24 @@ class RouteCollection implements RouteCollectionInterface
     protected $HTTPVerb = '*';
 
     /**
+     * The default list of HTTP methods (and CLI for command line usage)
+     * that is allowed if no other method is provided.
+     *
+     * @var list<string>
+     */
+    public $defaultHTTPMethods = Router::HTTP_METHODS;
+
+    /**
      * The name of the current group, if any.
      *
-     * @var null|string
+     * @var string|null
      */
     protected $group;
 
     /**
      * The current subdomain.
      *
-     * @var null|string
+     * @var string|null
      */
     protected $currentSubdomain;
 
@@ -226,7 +279,7 @@ class RouteCollection implements RouteCollectionInterface
      * Stores copy of current options being
      * applied during creation.
      *
-     * @var null|array
+     * @var array<string, mixed>|null
      */
     protected $currentOptions;
 
@@ -266,39 +319,39 @@ class RouteCollection implements RouteCollectionInterface
     protected $prioritizeDetected = false;
 
     /**
-     * Flag to limit or not the routes with {locale} placeholder to App::$supportedLocales.
-     */
-    protected bool $useSupportedLocalesOnly = false;
-
-    /**
-     * The current hostname from $_SERVER['HTTP_HOST'].
+     * The current hostname from $_SERVER['HTTP_HOST']
      */
     private ?string $httpHost = null;
 
     /**
-     * Constructor.
+     * Flag to limit or not the routes with {locale} placeholder to App::$supportedLocales
+     */
+    protected bool $useSupportedLocalesOnly = false;
+
+    /**
+     * Constructor
      */
     public function __construct(FileLocatorInterface $locator, Modules $moduleConfig, Routing $routing)
     {
-        $this->fileLocator = $locator;
+        $this->fileLocator  = $locator;
         $this->moduleConfig = $moduleConfig;
 
         $this->httpHost = service('request')->getServer('HTTP_HOST');
 
         // Setup based on config file. Let routes file override.
-        $this->defaultNamespace = rtrim($routing->defaultNamespace, '\\').'\\';
-        $this->defaultController = $routing->defaultController;
-        $this->defaultMethod = $routing->defaultMethod;
+        $this->defaultNamespace   = rtrim($routing->defaultNamespace, '\\') . '\\';
+        $this->defaultController  = $routing->defaultController;
+        $this->defaultMethod      = $routing->defaultMethod;
         $this->translateURIDashes = $routing->translateURIDashes;
-        $this->override404 = $routing->override404;
-        $this->autoRoute = $routing->autoRoute;
-        $this->routeFiles = $routing->routeFiles;
-        $this->prioritize = $routing->prioritize;
+        $this->override404        = $routing->override404;
+        $this->autoRoute          = $routing->autoRoute;
+        $this->routeFiles         = $routing->routeFiles;
+        $this->prioritize         = $routing->prioritize;
 
         // Normalize the path string in routeFiles array.
         foreach ($this->routeFiles as $routeKey => $routesFile) {
-            $realpath = realpath($routesFile);
-            $this->routeFiles[$routeKey] = (false === $realpath) ? $routesFile : $realpath;
+            $realpath                    = realpath($routesFile);
+            $this->routeFiles[$routeKey] = ($realpath === false) ? $routesFile : $realpath;
         }
     }
 
@@ -309,20 +362,20 @@ class RouteCollection implements RouteCollectionInterface
      *
      * @return $this
      */
-    public function loadRoutes(string $routesFile = APPPATH.'Config/Routes.php')
+    public function loadRoutes(string $routesFile = APPPATH . 'Config/Routes.php')
     {
         if ($this->didDiscover) {
             return $this;
         }
 
         // Normalize the path string in routesFile
-        $realpath = realpath($routesFile);
-        $routesFile = (false === $realpath) ? $routesFile : $realpath;
+        $realpath   = realpath($routesFile);
+        $routesFile = ($realpath === false) ? $routesFile : $realpath;
 
         // Include the passed in routesFile if it doesn't exist.
         // Only keeping that around for BC purposes for now.
         $routeFiles = $this->routeFiles;
-        if (!in_array($routesFile, $routeFiles, true)) {
+        if (! in_array($routesFile, $routeFiles, true)) {
             $routeFiles[] = $routesFile;
         }
 
@@ -331,7 +384,7 @@ class RouteCollection implements RouteCollectionInterface
         $routes = $this;
 
         foreach ($routeFiles as $routesFile) {
-            if (!is_file($routesFile)) {
+            if (! is_file($routesFile)) {
                 log_message('warning', sprintf('Routes file not found: "%s"', $routesFile));
 
                 continue;
@@ -346,18 +399,40 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * Registers a new constraint with the system. Constraints are used
-     * by the routes as placeholders for regular expressions to make defining
-     * the routes more human-friendly.
+     * Will attempt to discover any additional routes, either through
+     * the local PSR4 namespaces, or through selected Composer packages.
      *
-     * You can pass an associative array as $placeholder, and have
-     * multiple placeholders added at once.
-     *
-     * @param array|string $placeholder
+     * @return void
      */
+    protected function discoverRoutes()
+    {
+        if ($this->didDiscover) {
+            return;
+        }
+
+        // We need this var in local scope
+        // so route files can access it.
+        $routes = $this;
+
+        if ($this->moduleConfig->shouldDiscover('routes')) {
+            $files = $this->fileLocator->search('Config/Routes.php');
+
+            foreach ($files as $file) {
+                // Don't include our main file again...
+                if (in_array($file, $this->routeFiles, true)) {
+                    continue;
+                }
+
+                include $file;
+            }
+        }
+
+        $this->didDiscover = true;
+    }
+
     public function addPlaceholder($placeholder, ?string $pattern = null): RouteCollectionInterface
     {
-        if (!is_array($placeholder)) {
+        if (! is_array($placeholder)) {
             $placeholder = [$placeholder => $pattern];
         }
 
@@ -367,7 +442,7 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * For `spark routes`.
+     * For `spark routes`
      *
      * @return array<string, string>
      *
@@ -378,22 +453,14 @@ class RouteCollection implements RouteCollectionInterface
         return $this->placeholders;
     }
 
-    /**
-     * Sets the default namespace to use for Controllers when no other
-     * namespace has been specified.
-     */
     public function setDefaultNamespace(string $value): RouteCollectionInterface
     {
         $this->defaultNamespace = esc(strip_tags($value));
-        $this->defaultNamespace = rtrim($this->defaultNamespace, '\\').'\\';
+        $this->defaultNamespace = rtrim($this->defaultNamespace, '\\') . '\\';
 
         return $this;
     }
 
-    /**
-     * Sets the default controller to use when no other controller has been
-     * specified.
-     */
     public function setDefaultController(string $value): RouteCollectionInterface
     {
         $this->defaultController = esc(strip_tags($value));
@@ -401,10 +468,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Sets the default method to call on the controller when no other
-     * method has been set in the route.
-     */
     public function setDefaultMethod(string $value): RouteCollectionInterface
     {
         $this->defaultMethod = esc(strip_tags($value));
@@ -412,13 +475,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Tells the system whether to convert dashes in URI strings into
-     * underscores. In some search engines, including Google, dashes
-     * create more meaning and make it easier for the search engine to
-     * find words and meaning in the URI for better SEO. But it
-     * doesn't work well with PHP method names....
-     */
     public function setTranslateURIDashes(bool $value): RouteCollectionInterface
     {
         $this->translateURIDashes = $value;
@@ -426,14 +482,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * If TRUE, the system will attempt to match the URI against
-     * Controllers by matching each segment against folders/files
-     * in APPPATH/Controllers, when a match wasn't found against
-     * defined routes.
-     *
-     * If FALSE, will stop searching and do NO automatic routing.
-     */
     public function setAutoRoute(bool $value): RouteCollectionInterface
     {
         $this->autoRoute = $value;
@@ -441,15 +489,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Sets the class/method that should be called if routing doesn't
-     * find a match. It can be either a closure or the controller/method
-     * name exactly like a route is defined: Users::index.
-     *
-     * This setting is passed to the Router class and handled there.
-     *
-     * @param null|callable|string $callable
-     */
     public function set404Override($callable = null): RouteCollectionInterface
     {
         $this->override404 = $callable;
@@ -457,12 +496,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Returns the 404 Override setting, which can be null, a closure
-     * or the controller/string.
-     *
-     * @return null|(\Closure(string): (ResponseInterface|string|void))|string
-     */
     public function get404Override()
     {
         return $this->override404;
@@ -481,55 +514,34 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Returns the name of the default controller. With Namespace.
-     */
     public function getDefaultController(): string
     {
         return $this->defaultController;
     }
 
-    /**
-     * Returns the name of the default method to use within the controller.
-     */
     public function getDefaultMethod(): string
     {
         return $this->defaultMethod;
     }
 
-    /**
-     * Returns the default namespace as set in the Routes config file.
-     */
     public function getDefaultNamespace(): string
     {
         return $this->defaultNamespace;
     }
 
-    /**
-     * Returns the current value of the translateURIDashes setting.
-     */
     public function shouldTranslateURIDashes(): bool
     {
         return $this->translateURIDashes;
     }
 
-    /**
-     * Returns the flag that tells whether to autoRoute URI against Controllers.
-     */
     public function shouldAutoRoute(): bool
     {
         return $this->autoRoute;
     }
 
-    /**
-     * Returns the raw array of available routes.
-     *
-     * @param null|non-empty-string $verb            HTTP verb like `GET`,`POST` or `*` or `CLI`
-     * @param bool                  $includeWildcard whether to include '*' routes
-     */
     public function getRoutes(?string $verb = null, bool $includeWildcard = true): array
     {
-        if ('' === (string) $verb) {
+        if ((string) $verb === '') {
             $verb = $this->getHTTPVerb();
         }
 
@@ -551,12 +563,12 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // sorting routes by priority
-        if ($this->prioritizeDetected && $this->prioritize && [] !== $routes) {
+        if ($this->prioritizeDetected && $this->prioritize && $routes !== []) {
             $order = [];
 
             foreach ($routes as $key => $value) {
-                $key = '/' === $key ? $key : ltrim($key, '/ ');
-                $priority = $this->getRoutesOptions($key, $verb)['priority'] ?? 0;
+                $key                    = $key === '/' ? $key : ltrim($key, '/ ');
+                $priority               = $this->getRoutesOptions($key, $verb)['priority'] ?? 0;
                 $order[$priority][$key] = $value;
             }
 
@@ -567,47 +579,29 @@ class RouteCollection implements RouteCollectionInterface
         return $routes;
     }
 
-    /**
-     * Returns one or all routes options.
-     *
-     * @param null|string $verb HTTP verb like `GET`,`POST` or `*` or `CLI`
-     *
-     * @return array<string, int|string> [key => value]
-     */
     public function getRoutesOptions(?string $from = null, ?string $verb = null): array
     {
         $options = $this->loadRoutesOptions($verb);
 
-        return ('' !== (string) $from) ? $options[$from] ?? [] : $options;
+        return ((string) $from !== '') ? $options[$from] ?? [] : $options;
     }
 
-    /**
-     * Returns the current HTTP Verb being used.
-     */
     public function getHTTPVerb(): string
     {
         return $this->HTTPVerb;
     }
 
-    /**
-     * Sets the current HTTP verb.
-     * Used primarily for testing.
-     *
-     * @param string $verb HTTP verb
-     *
-     * @return $this
-     */
     public function setHTTPVerb(string $verb)
     {
-        if ('*' !== $verb && $verb === strtolower($verb)) {
+        if ($verb !== '*' && $verb === strtolower($verb)) {
             @trigger_error(
-                'Passing lowercase HTTP method "'.$verb.'" is deprecated.'
-                .' Use uppercase HTTP method like "'.strtoupper($verb).'".',
+                'Passing lowercase HTTP method "' . $verb . '" is deprecated.'
+                . ' Use uppercase HTTP method like "' . strtoupper($verb) . '".',
                 E_USER_DEPRECATED,
             );
         }
 
-        /*
+        /**
          * @deprecated 4.5.0
          * @TODO Remove strtoupper() in the future.
          */
@@ -620,6 +614,9 @@ class RouteCollection implements RouteCollectionInterface
      * A shortcut method to add a number of routes at a single time.
      * It does not allow any options to be set on the route, or to
      * define the method used.
+     *
+     * @param array<string, mixed>      $routes
+     * @param array<string, mixed>|null $options
      */
     public function map(array $routes = [], ?array $options = null): RouteCollectionInterface
     {
@@ -630,14 +627,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Adds a single route to the collection.
-     *
-     * Example:
-     *      $routes->add('news', 'Posts::index');
-     *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
-     */
     public function add(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
         $this->create('*', $from, $to, $options);
@@ -660,12 +649,12 @@ class RouteCollection implements RouteCollectionInterface
     {
         // Use the named route's pattern if this is a named route.
         if (array_key_exists($to, $this->routesNames['*'])) {
-            $routeName = $to;
-            $routeKey = $this->routesNames['*'][$routeName];
+            $routeName  = $to;
+            $routeKey   = $this->routesNames['*'][$routeName];
             $redirectTo = [$routeKey => $this->routes['*'][$routeKey]['handler']];
         } elseif (array_key_exists($to, $this->routesNames[Method::GET])) {
-            $routeName = $to;
-            $routeKey = $this->routesNames[Method::GET][$routeName];
+            $routeName  = $to;
+            $routeKey   = $this->routesNames[Method::GET][$routeName];
             $redirectTo = [$routeKey => $this->routes[Method::GET][$routeKey]['handler']];
         } else {
             // The named route is not found.
@@ -677,11 +666,6 @@ class RouteCollection implements RouteCollectionInterface
         return $this;
     }
 
-    /**
-     * Determines if the route is a redirecting route.
-     *
-     * @param string $routeKey routeKey or route name
-     */
     public function isRedirect(string $routeKey): bool
     {
         if (isset($this->routes['*'][$routeKey]['redirect'])) {
@@ -699,11 +683,6 @@ class RouteCollection implements RouteCollectionInterface
         return false;
     }
 
-    /**
-     * Grabs the HTTP status code from a redirecting Route.
-     *
-     * @param string $routeKey routeKey or route name
-     */
     public function getRedirectCode(string $routeKey): int
     {
         if (isset($this->routes['*'][$routeKey]['redirect'])) {
@@ -731,27 +710,29 @@ class RouteCollection implements RouteCollectionInterface
      *            $route->resource('users');
      *     });
      *
-     * @param string         $name      the name to group/prefix the routes with
-     * @param array|callable ...$params
+     * @param string                                        $name      The name to group/prefix the routes with.
+     * @param array<string, mixed>|(callable(static): void) ...$params
+     *
+     * @return void
      */
-    public function group(string $name, ...$params): void
+    public function group(string $name, ...$params)
     {
-        $oldGroup = $this->group;
+        $oldGroup   = $this->group;
         $oldOptions = $this->currentOptions;
 
         // To register a route, we'll set a flag so that our router
         // will see the group name.
         // If the group name is empty, we go on using the previously built group name.
-        $this->group = '' !== $name ? trim($oldGroup.'/'.$name, '/') : $oldGroup;
+        $this->group = $name !== '' ? trim($oldGroup . '/' . $name, '/') : $oldGroup;
 
         $callback = array_pop($params);
 
-        if ([] !== $params && is_array($params[0])) {
+        if ($params !== [] && is_array($params[0])) {
             $options = array_shift($params);
 
             if (isset($options['filter'])) {
                 // Merge filters.
-                $currentFilter = (array) ($this->currentOptions['filter'] ?? []);
+                $currentFilter     = (array) ($this->currentOptions['filter'] ?? []);
                 $options['filter'] = array_merge($currentFilter, (array) $options['filter']);
             }
 
@@ -766,7 +747,7 @@ class RouteCollection implements RouteCollectionInterface
             $callback($this);
         }
 
-        $this->group = $oldGroup;
+        $this->group          = $oldGroup;
         $this->currentOptions = $oldOptions;
     }
 
@@ -811,8 +792,8 @@ class RouteCollection implements RouteCollectionInterface
      *      POST		/photos/{id}/delete delete
      *      POST        /photos/{id}        update
      *
-     * @param string     $name    the name of the resource/controller to route to
-     * @param null|array $options a list of possible ways to customize the routing
+     * @param string                    $name    The name of the resource/controller to route to.
+     * @param array<string, mixed>|null $options A list of possible ways to customize the routing.
      */
     public function resource(string $name, ?array $options = null): RouteCollectionInterface
     {
@@ -832,7 +813,7 @@ class RouteCollection implements RouteCollectionInterface
         $id = $options['placeholder'] ?? $this->placeholders[$this->defaultPlaceholder] ?? '(:segment)';
 
         // Make sure we capture back-references
-        $id = '('.trim($id, '()').')';
+        $id = '(' . trim($id, '()') . ')';
 
         $methods = isset($options['only']) ? (is_string($options['only']) ? explode(',', $options['only']) : $options['only']) : ['index', 'show', 'create', 'update', 'delete', 'new', 'edit'];
 
@@ -847,35 +828,35 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         if (in_array('index', $methods, true)) {
-            $this->get($name, $newName.'::index', $options);
+            $this->get($name, $newName . '::index', $options);
         }
         if (in_array('new', $methods, true)) {
-            $this->get($name.'/new', $newName.'::new', $options);
+            $this->get($name . '/new', $newName . '::new', $options);
         }
         if (in_array('edit', $methods, true)) {
-            $this->get($name.'/'.$id.'/edit', $newName.'::edit/$1', $options);
+            $this->get($name . '/' . $id . '/edit', $newName . '::edit/$1', $options);
         }
         if (in_array('show', $methods, true)) {
-            $this->get($name.'/'.$id, $newName.'::show/$1', $options);
+            $this->get($name . '/' . $id, $newName . '::show/$1', $options);
         }
         if (in_array('create', $methods, true)) {
-            $this->post($name, $newName.'::create', $options);
+            $this->post($name, $newName . '::create', $options);
         }
         if (in_array('update', $methods, true)) {
-            $this->put($name.'/'.$id, $newName.'::update/$1', $options);
-            $this->patch($name.'/'.$id, $newName.'::update/$1', $options);
+            $this->put($name . '/' . $id, $newName . '::update/$1', $options);
+            $this->patch($name . '/' . $id, $newName . '::update/$1', $options);
         }
         if (in_array('delete', $methods, true)) {
-            $this->delete($name.'/'.$id, $newName.'::delete/$1', $options);
+            $this->delete($name . '/' . $id, $newName . '::delete/$1', $options);
         }
 
         // Web Safe? delete needs checking before update because of method name
         if (isset($options['websafe'])) {
             if (in_array('delete', $methods, true)) {
-                $this->post($name.'/'.$id.'/delete', $newName.'::delete/$1', $options);
+                $this->post($name . '/' . $id . '/delete', $newName . '::delete/$1', $options);
             }
             if (in_array('update', $methods, true)) {
-                $this->post($name.'/'.$id, $newName.'::update/$1', $options);
+                $this->post($name . '/' . $id, $newName . '::update/$1', $options);
             }
         }
 
@@ -905,8 +886,8 @@ class RouteCollection implements RouteCollectionInterface
      *      GET         /photos/remove/{id} remove          show a form to confirm deletion of a specific photo object
      *      POST        /photos/delete/{id} delete          deleting the specified photo object
      *
-     * @param string     $name    the name of the controller to route to
-     * @param null|array $options a list of possible ways to customize the routing
+     * @param string                    $name    The name of the controller to route to.
+     * @param array<string, mixed>|null $options A list of possible ways to customize the routing.
      */
     public function presenter(string $name, ?array $options = null): RouteCollectionInterface
     {
@@ -926,7 +907,7 @@ class RouteCollection implements RouteCollectionInterface
         $id = $options['placeholder'] ?? $this->placeholders[$this->defaultPlaceholder] ?? '(:segment)';
 
         // Make sure we capture back-references
-        $id = '('.trim($id, '()').')';
+        $id = '(' . trim($id, '()') . ')';
 
         $methods = isset($options['only']) ? (is_string($options['only']) ? explode(',', $options['only']) : $options['only']) : ['index', 'show', 'new', 'create', 'edit', 'update', 'remove', 'delete'];
 
@@ -941,34 +922,34 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         if (in_array('index', $methods, true)) {
-            $this->get($name, $newName.'::index', $options);
+            $this->get($name, $newName . '::index', $options);
         }
         if (in_array('show', $methods, true)) {
-            $this->get($name.'/show/'.$id, $newName.'::show/$1', $options);
+            $this->get($name . '/show/' . $id, $newName . '::show/$1', $options);
         }
         if (in_array('new', $methods, true)) {
-            $this->get($name.'/new', $newName.'::new', $options);
+            $this->get($name . '/new', $newName . '::new', $options);
         }
         if (in_array('create', $methods, true)) {
-            $this->post($name.'/create', $newName.'::create', $options);
+            $this->post($name . '/create', $newName . '::create', $options);
         }
         if (in_array('edit', $methods, true)) {
-            $this->get($name.'/edit/'.$id, $newName.'::edit/$1', $options);
+            $this->get($name . '/edit/' . $id, $newName . '::edit/$1', $options);
         }
         if (in_array('update', $methods, true)) {
-            $this->post($name.'/update/'.$id, $newName.'::update/$1', $options);
+            $this->post($name . '/update/' . $id, $newName . '::update/$1', $options);
         }
         if (in_array('remove', $methods, true)) {
-            $this->get($name.'/remove/'.$id, $newName.'::remove/$1', $options);
+            $this->get($name . '/remove/' . $id, $newName . '::remove/$1', $options);
         }
         if (in_array('delete', $methods, true)) {
-            $this->post($name.'/delete/'.$id, $newName.'::delete/$1', $options);
+            $this->post($name . '/delete/' . $id, $newName . '::delete/$1', $options);
         }
         if (in_array('show', $methods, true)) {
-            $this->get($name.'/'.$id, $newName.'::show/$1', $options);
+            $this->get($name . '/' . $id, $newName . '::show/$1', $options);
         }
         if (in_array('create', $methods, true)) {
-            $this->post($name, $newName.'::create', $options);
+            $this->post($name, $newName . '::create', $options);
         }
 
         return $this;
@@ -980,26 +961,27 @@ class RouteCollection implements RouteCollectionInterface
      * Example:
      *  $route->match( ['GET', 'POST'], 'users/(:num)', 'users/$1);
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param list<string>                                                                        $verbs
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function match(array $verbs = [], string $from = '', $to = '', ?array $options = null): RouteCollectionInterface
     {
-        if ('' === $from || empty($to)) {
+        if ($from === '' || in_array($to, ['', []], true)) {
             throw new InvalidArgumentException('You must supply the parameters: from, to.');
         }
 
         foreach ($verbs as $verb) {
             if ($verb === strtolower($verb)) {
                 @trigger_error(
-                    'Passing lowercase HTTP method "'.$verb.'" is deprecated.'
-                    .' Use uppercase HTTP method like "'.strtoupper($verb).'".',
+                    'Passing lowercase HTTP method "' . $verb . '" is deprecated.'
+                    . ' Use uppercase HTTP method like "' . strtoupper($verb) . '".',
                     E_USER_DEPRECATED,
                 );
             }
 
             /**
              * @TODO We should use correct uppercase verb.
-             *
              * @deprecated 4.5.0
              */
             $verb = strtolower($verb);
@@ -1013,7 +995,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to GET requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function get(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1025,7 +1008,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to POST requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function post(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1037,7 +1021,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to PUT requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function put(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1049,7 +1034,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to DELETE requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function delete(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1061,7 +1047,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to HEAD requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function head(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1073,7 +1060,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to PATCH requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function patch(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1085,7 +1073,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to OPTIONS requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function options(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1097,7 +1086,8 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that is only available to command-line requests.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
      */
     public function cli(string $from, $to, ?array $options = null): RouteCollectionInterface
     {
@@ -1109,13 +1099,14 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Specifies a route that will only display a view.
      * Only works for GET requests.
+     *
+     * @param array<string, mixed>|null $options
      */
     public function view(string $from, string $view, ?array $options = null): RouteCollectionInterface
     {
         $to = static fn (...$data) => service('renderer')
             ->setData(['segments' => $data], 'raw')
-            ->render($view, $options)
-        ;
+            ->render($view, $options);
 
         $routeOptions = $options ?? [];
         $routeOptions = array_merge($routeOptions, ['view' => $view]);
@@ -1128,39 +1119,25 @@ class RouteCollection implements RouteCollectionInterface
     /**
      * Limits the routes to a specified ENVIRONMENT or they won't run.
      *
-     * @param \Closure(RouteCollection): void $callback
+     * Callbacks for other environments are kept, so that Auto Routing (Improved)
+     * can protect their controllers. Their routes are never registered.
+     *
+     * @param Closure(RouteCollection): void $callback
      */
-    public function environment(string $env, \Closure $callback): RouteCollectionInterface
+    public function environment(string $env, Closure $callback): RouteCollectionInterface
     {
-        if (ENVIRONMENT === $env) {
+        if ($env === ENVIRONMENT) {
             $callback($this);
+        } else {
+            $this->environmentCallbacks[] = [$callback, $this->group, $this->currentOptions, $this->defaultNamespace];
         }
 
         return $this;
     }
 
-    /**
-     * Attempts to look up a route based on its destination.
-     *
-     * If a route exists:
-     *
-     *      'path/(:any)/(:any)' => 'Controller::method/$1/$2'
-     *
-     * This method allows you to know the Controller and method
-     * and get the route that leads to it.
-     *
-     *      // Equals 'path/$param1/$param2'
-     *      reverseRoute('Controller::method', $param1, $param2);
-     *
-     * @param string     $search    Route name or Controller::method
-     * @param int|string ...$params One or more parameters to be passed to the route.
-     *                              The last parameter allows you to set the locale.
-     *
-     * @return false|string the route (URI path relative to baseURL) or false if not found
-     */
     public function reverseRoute(string $search, ...$params)
     {
-        if ('' === $search) {
+        if ($search === '') {
             return false;
         }
 
@@ -1176,34 +1153,34 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // Add the default namespace if needed.
-        $namespace = trim($this->defaultNamespace, '\\').'\\';
+        $namespace = trim($this->defaultNamespace, '\\') . '\\';
         if (
-            !str_starts_with($search, '\\')
-            && !str_starts_with($search, $namespace)
+            ! str_starts_with($search, '\\')
+            && ! str_starts_with($search, $namespace)
         ) {
-            $search = $namespace.$search;
+            $search = $namespace . $search;
         }
 
         // If it's not a named route, then loop over
         // all routes to find a match.
         foreach ($this->routes as $collection) {
             foreach ($collection as $route) {
-                $to = $route['handler'];
+                $to   = $route['handler'];
                 $from = $route['from'];
 
                 // ignore closures
-                if (!is_string($to)) {
+                if (! is_string($to)) {
                     continue;
                 }
 
                 // Lose any namespace slash at beginning of strings
                 // to ensure more consistent match.
-                $to = ltrim($to, '\\');
+                $to     = ltrim($to, '\\');
                 $search = ltrim($search, '\\');
 
                 // If there's any chance of a match, then it will
                 // be with $search at the beginning of the $to string.
-                if (!str_starts_with($to, $search)) {
+                if (! str_starts_with($to, $search)) {
                     continue;
                 }
 
@@ -1222,10 +1199,15 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * Checks a route (using the "from") to see if it's filtered or not.
+     * Replaces the {locale} tag with the current application locale
      *
-     * @param null|string $verb HTTP verb like `GET`,`POST` or `*` or `CLI`
+     * @deprecated Unused.
      */
+    protected function localizeRoute(string $route): string
+    {
+        return strtr($route, ['{locale}' => service('request')->getLocale()]);
+    }
+
     public function isFiltered(string $search, ?string $verb = null): bool
     {
         $options = $this->loadRoutesOptions($verb);
@@ -1233,26 +1215,11 @@ class RouteCollection implements RouteCollectionInterface
         return isset($options[$search]['filter']);
     }
 
-    /**
-     * Returns the filters that should be applied for a single route, along
-     * with any parameters it might have. Parameters are found by splitting
-     * the parameter name on a colon to separate the filter name from the parameter list,
-     * and the splitting the result on commas. So:
-     *
-     *    'role:admin,manager'
-     *
-     * has a filter of "role", with parameters of ['admin', 'manager'].
-     *
-     * @param string      $search routeKey
-     * @param null|string $verb   HTTP verb like `GET`,`POST` or `*` or `CLI`
-     *
-     * @return list<string> filter_name or filter_name:arguments like 'role:admin,manager'
-     */
     public function getFiltersForRoute(string $search, ?string $verb = null): array
     {
         $options = $this->loadRoutesOptions($verb);
 
-        if (!array_key_exists($search, $options) || !array_key_exists('filter', $options[$search])) {
+        if (! array_key_exists($search, $options) || ! array_key_exists('filter', $options[$search])) {
             return [];
         }
 
@@ -1264,150 +1231,9 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * Reset the routes, so that a test case can provide the
-     * explicit ones needed for it.
-     */
-    public function resetRoutes(): void
-    {
-        $this->routes = $this->routesNames = ['*' => []];
-
-        foreach ($this->defaultHTTPMethods as $verb) {
-            $this->routes[$verb] = [];
-            $this->routesNames[$verb] = [];
-        }
-
-        $this->routesOptions = [];
-
-        $this->prioritizeDetected = false;
-        $this->didDiscover = false;
-    }
-
-    /**
-     * Enable or Disable sorting routes by priority.
+     * Given a
      *
-     * @param bool $enabled The value status
-     *
-     * @return $this
-     */
-    public function setPrioritize(bool $enabled = true)
-    {
-        $this->prioritize = $enabled;
-
-        return $this;
-    }
-
-    /**
-     * Get all controllers in Route Handlers.
-     *
-     * @param null|string $verb HTTP verb like `GET`,`POST` or `*` or `CLI`.
-     *                          `'*'` returns all controllers in any verb.
-     *
-     * @return list<string> controller name list
-     *
-     * @interal
-     */
-    public function getRegisteredControllers(?string $verb = '*'): array
-    {
-        if ('*' !== $verb && $verb === strtolower($verb)) {
-            @trigger_error(
-                'Passing lowercase HTTP method "'.$verb.'" is deprecated.'
-                .' Use uppercase HTTP method like "'.strtoupper($verb).'".',
-                E_USER_DEPRECATED,
-            );
-        }
-
-        /**
-         * @deprecated 4.5.0
-         *
-         * @TODO Remove this in the future.
-         */
-        $verb = strtoupper($verb);
-
-        $controllers = [];
-
-        if ('*' === $verb) {
-            foreach ($this->defaultHTTPMethods as $tmpVerb) {
-                foreach ($this->routes[$tmpVerb] as $route) {
-                    $controller = $this->getControllerName($route['handler']);
-                    if (null !== $controller) {
-                        $controllers[] = $controller;
-                    }
-                }
-            }
-        } else {
-            $routes = $this->getRoutes($verb);
-
-            foreach ($routes as $handler) {
-                $controller = $this->getControllerName($handler);
-                if (null !== $controller) {
-                    $controllers[] = $controller;
-                }
-            }
-        }
-
-        return array_unique($controllers);
-    }
-
-    /**
-     * Set The flag that limit or not the routes with {locale} placeholder to App::$supportedLocales.
-     */
-    public function useSupportedLocalesOnly(bool $useOnly): self
-    {
-        $this->useSupportedLocalesOnly = $useOnly;
-
-        return $this;
-    }
-
-    /**
-     * Get the flag that limit or not the routes with {locale} placeholder to App::$supportedLocales.
-     */
-    public function shouldUseSupportedLocalesOnly(): bool
-    {
-        return $this->useSupportedLocalesOnly;
-    }
-
-    /**
-     * Will attempt to discover any additional routes, either through
-     * the local PSR4 namespaces, or through selected Composer packages.
-     */
-    protected function discoverRoutes(): void
-    {
-        if ($this->didDiscover) {
-            return;
-        }
-
-        // We need this var in local scope
-        // so route files can access it.
-        $routes = $this;
-
-        if ($this->moduleConfig->shouldDiscover('routes')) {
-            $files = $this->fileLocator->search('Config/Routes.php');
-
-            foreach ($files as $file) {
-                // Don't include our main file again...
-                if (in_array($file, $this->routeFiles, true)) {
-                    continue;
-                }
-
-                include $file;
-            }
-        }
-
-        $this->didDiscover = true;
-    }
-
-    /**
-     * Replaces the {locale} tag with the current application locale.
-     *
-     * @deprecated unused
-     */
-    protected function localizeRoute(string $route): string
-    {
-        return strtr($route, ['{locale}' => service('request')->getLocale()]);
-    }
-
-    /**
-     * Given a.
+     * @param list<int|string>|null $params
      *
      * @throws RouterException
      *
@@ -1418,8 +1244,8 @@ class RouteCollection implements RouteCollectionInterface
         // Find all of our back-references in the original route
         preg_match_all('/\(([^)]+)\)/', $from, $matches);
 
-        if (empty($matches[0])) {
-            return '/'.ltrim($from, '/');
+        if ($matches[0] === []) {
+            return '/' . ltrim($from, '/');
         }
 
         /**
@@ -1431,24 +1257,24 @@ class RouteCollection implements RouteCollectionInterface
         $patterns = $matches[0];
 
         foreach ($patterns as $index => $pattern) {
-            if (1 !== preg_match('#^'.$pattern.'$#u', $params[$index])) {
+            if (preg_match('#^' . $pattern . '$#u', $params[$index]) !== 1) {
                 throw RouterException::forInvalidParameterType();
             }
 
             // Ensure that the param we're inserting matches
             // the expected param type.
-            $pos = strpos($from, $pattern);
+            $pos  = strpos($from, (string) $pattern);
             $from = substr_replace($from, $params[$index], $pos, strlen($pattern));
         }
 
-        return '/'.ltrim($from, '/');
+        return '/' . ltrim($from, '/');
     }
 
     /**
-     * Builds reverse route.
+     * Builds reverse route
      *
-     * @param array $params One or more parameters to be passed to the route.
-     *                      The last parameter allows you to set the locale.
+     * @param list<int|string> $params One or more parameters to be passed to the route.
+     *                                 The last parameter allows you to set the locale.
      */
     protected function buildReverseRoute(string $from, array $params): string
     {
@@ -1457,14 +1283,14 @@ class RouteCollection implements RouteCollectionInterface
         // Find all of our back-references in the original route
         preg_match_all('/\(([^)]+)\)/', $from, $matches);
 
-        if (empty($matches[0])) {
+        if ($matches[0] === []) {
             if (str_contains($from, '{locale}')) {
                 $locale = $params[0] ?? null;
             }
 
             $from = $this->replaceLocale($from, $locale);
 
-            return '/'.ltrim($from, '/');
+            return '/' . ltrim($from, '/');
         }
 
         // Locale is passed?
@@ -1482,9 +1308,9 @@ class RouteCollection implements RouteCollectionInterface
         $placeholders = $matches[0];
 
         foreach ($placeholders as $index => $placeholder) {
-            if (!isset($params[$index])) {
+            if (! isset($params[$index])) {
                 throw new InvalidArgumentException(
-                    'Missing argument for "'.$placeholder.'" in route "'.$from.'".',
+                    'Missing argument for "' . $placeholder . '" in route "' . $from . '".',
                 );
             }
 
@@ -1493,19 +1319,43 @@ class RouteCollection implements RouteCollectionInterface
             // or maybe $placeholder is not a placeholder, but a regex.
             $pattern = $this->placeholders[$placeholderName] ?? $placeholder;
 
-            if (1 !== preg_match('#^'.$pattern.'$#u', (string) $params[$index])) {
+            if (preg_match('#^' . $pattern . '$#u', (string) $params[$index]) !== 1) {
                 throw RouterException::forInvalidParameterType();
             }
 
             // Ensure that the param we're inserting matches
             // the expected param type.
-            $pos = strpos($from, $placeholder);
+            $pos  = strpos($from, (string) $placeholder);
             $from = substr_replace($from, (string) $params[$index], $pos, strlen($placeholder));
         }
 
         $from = $this->replaceLocale($from, $locale);
 
-        return '/'.ltrim($from, '/');
+        return '/' . ltrim($from, '/');
+    }
+
+    /**
+     * Replaces the {locale} tag with the locale
+     */
+    private function replaceLocale(string $route, ?string $locale = null): string
+    {
+        if (! str_contains($route, '{locale}')) {
+            return $route;
+        }
+
+        // Check invalid locale
+        if ((string) $locale !== '') {
+            $config = config(App::class);
+            if (! in_array($locale, $config->supportedLocales, true)) {
+                $locale = null;
+            }
+        }
+
+        if ((string) $locale === '') {
+            $locale = service('request')->getLocale();
+        }
+
+        return strtr($route, ['{locale}' => $locale]);
     }
 
     /**
@@ -1513,18 +1363,21 @@ class RouteCollection implements RouteCollectionInterface
      * the request method(s) that this route will work for. They can be separated
      * by a pipe character "|" if there is more than one.
      *
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to
+     * @param array<string, mixed>|null                                                           $options
+     *
+     * @return void
      */
-    protected function create(string $verb, string $from, $to, ?array $options = null): void
+    protected function create(string $verb, string $from, $to, ?array $options = null)
     {
         $overwrite = false;
-        $prefix = null === $this->group ? '' : $this->group.'/';
+        $prefix    = $this->group === null ? '' : $this->group . '/';
 
-        $from = esc(strip_tags($prefix.$from));
+        $from = esc(strip_tags($prefix . $from));
 
         // While we want to add a route within a group of '/',
         // it doesn't work with matching, so remove them...
-        if ('/' !== $from) {
+        if ($from !== '/') {
             $from = trim($from, '/');
         }
 
@@ -1535,11 +1388,34 @@ class RouteCollection implements RouteCollectionInterface
 
         // Merge group filters.
         if (isset($options['filter'])) {
-            $currentFilter = (array) ($this->currentOptions['filter'] ?? []);
+            $currentFilter     = (array) ($this->currentOptions['filter'] ?? []);
             $options['filter'] = array_merge($currentFilter, (array) $options['filter']);
         }
 
         $options = array_merge($this->currentOptions ?? [], $options ?? []);
+
+        // If is redirect, No processing
+        if (! isset($options['redirect']) && is_string($to)) {
+            // If no namespace found, add the default namespace
+            if (! str_contains($to, '\\') || strpos($to, '\\') > 0) {
+                $namespace = $options['namespace'] ?? $this->defaultNamespace;
+                $to        = trim($namespace, '\\') . '\\' . $to;
+            }
+            // Always ensure that we escape our namespace so we're not pointing to
+            // \CodeIgniter\Routes\Controller::method.
+            $to = '\\' . ltrim($to, '\\');
+        }
+
+        // Track the handler before hostname, subdomain, environment or
+        // overwrite checks can discard the route.
+        if (! isset($options['redirect'])) {
+            $this->definedHandlers[]  = $to;
+            $this->definedControllers = null;
+        }
+
+        if ($this->collectingEnvironment) {
+            return;
+        }
 
         // Route priority detect
         if (isset($options['priority'])) {
@@ -1551,19 +1427,19 @@ class RouteCollection implements RouteCollectionInterface
         }
 
         // Hostname limiting?
-        if (!empty($options['hostname'])) {
+        if (! in_array($options['hostname'] ?? '', ['', '0', []], true)) {
             // @todo determine if there's a way to whitelist hosts?
-            if (!$this->checkHostname($options['hostname'])) {
+            if (! $this->checkHostname($options['hostname'])) {
                 return;
             }
 
             $overwrite = true;
         }
         // Limiting to subdomains?
-        elseif (!empty($options['subdomain'])) {
+        elseif (! in_array($options['subdomain'] ?? '', ['', '0', []], true)) {
             // If we don't match the current subdomain, then
             // we don't need to add the route.
-            if (!$this->checkSubdomains($options['subdomain'])) {
+            if (! $this->checkSubdomains($options['subdomain'])) {
                 return;
             }
 
@@ -1577,10 +1453,10 @@ class RouteCollection implements RouteCollectionInterface
             // Get a constant string to work with.
             $to = preg_replace('/(\$\d+)/', '$X', $to);
 
-            for ($i = (int) $options['offset'] + 1; $i < (int) $options['offset'] + 7; ++$i) {
+            for ($i = (int) $options['offset'] + 1; $i < (int) $options['offset'] + 7; $i++) {
                 $to = preg_replace_callback(
                     '/\$X/',
-                    static fn ($m): string => '$'.$i,
+                    static fn ($m): string => '$' . $i,
                     $to,
                     1,
                 );
@@ -1592,19 +1468,7 @@ class RouteCollection implements RouteCollectionInterface
         // Replace our regex pattern placeholders with the actual thing
         // so that the Router doesn't need to know about any of this.
         foreach ($this->placeholders as $tag => $pattern) {
-            $routeKey = str_ireplace(':'.$tag, $pattern, $routeKey);
-        }
-
-        // If is redirect, No processing
-        if (!isset($options['redirect']) && is_string($to)) {
-            // If no namespace found, add the default namespace
-            if (!str_contains($to, '\\') || strpos($to, '\\') > 0) {
-                $namespace = $options['namespace'] ?? $this->defaultNamespace;
-                $to = trim($namespace, '\\').'\\'.$to;
-            }
-            // Always ensure that we escape our namespace so we're not pointing to
-            // \CodeIgniter\Routes\Controller::method.
-            $to = '\\'.ltrim($to, '\\');
+            $routeKey = str_ireplace(':' . $tag, $pattern, $routeKey);
         }
 
         $name = $options['as'] ?? $routeKey;
@@ -1617,17 +1481,17 @@ class RouteCollection implements RouteCollectionInterface
         // this works only because discovered routes are added just prior
         // to attempting to route the request.
         $routeKeyExists = isset($this->routes[$verb][$routeKey]);
-        if ((isset($this->routesNames[$verb][$name]) || $routeKeyExists) && !$overwrite) {
+        if ((isset($this->routesNames[$verb][$name]) || $routeKeyExists) && ! $overwrite) {
             return;
         }
 
         $this->routes[$verb][$routeKey] = [
-            'name' => $name,
+            'name'    => $name,
             'handler' => $to,
-            'from' => $from,
+            'from'    => $from,
         ];
         $this->routesOptions[$verb][$routeKey] = $options;
-        $this->routesNames[$verb][$name] = $routeKey;
+        $this->routesNames[$verb][$name]       = $routeKey;
 
         // Is this a redirect?
         if (isset($options['redirect']) && is_numeric($options['redirect'])) {
@@ -1636,7 +1500,128 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * Load routes options based on verb.
+     * Compares the hostname passed in against the current hostname
+     * on this page request.
+     *
+     * @param list<string>|string $hostname Hostname in route options
+     */
+    private function checkHostname($hostname): bool
+    {
+        // CLI calls can't be on hostname.
+        if (! isset($this->httpHost)) {
+            return false;
+        }
+
+        // Has multiple hostnames
+        if (is_array($hostname)) {
+            $hostnameLower = array_map(strtolower(...), $hostname);
+
+            return in_array(strtolower($this->httpHost), $hostnameLower, true);
+        }
+
+        return strtolower($this->httpHost) === strtolower($hostname);
+    }
+
+    /**
+     * @param array<array-key, mixed> $to
+     *
+     * @return array<array-key, mixed>|string
+     */
+    private function processArrayCallableSyntax(string $from, array $to): array|string
+    {
+        // [classname, method]
+        // eg, [Home::class, 'index']
+        if (is_callable($to, true, $callableName)) {
+            // If the route has placeholders, add params automatically.
+            $params = $this->getMethodParams($from);
+
+            return '\\' . $callableName . $params;
+        }
+
+        // [[classname, method], params]
+        // eg, [[Home::class, 'index'], '$1/$2']
+        if (
+            isset($to[0], $to[1])
+            && is_callable($to[0], true, $callableName)
+            && is_string($to[1])
+        ) {
+            return '\\' . $callableName . '/' . $to[1];
+        }
+
+        return $to;
+    }
+
+    /**
+     * Returns the method param string like `/$1/$2` for placeholders
+     */
+    private function getMethodParams(string $from): string
+    {
+        preg_match_all('/\(.+?\)/', $from, $matches);
+        $count = count($matches[0]);
+
+        $params = '';
+
+        for ($i = 1; $i <= $count; $i++) {
+            $params .= '/$' . $i;
+        }
+
+        return $params;
+    }
+
+    /**
+     * Compares the subdomain(s) passed in against the current subdomain
+     * on this page request.
+     *
+     * @param list<string>|string $subdomains
+     */
+    private function checkSubdomains($subdomains): bool
+    {
+        // CLI calls can't be on subdomain.
+        if (! isset($this->httpHost)) {
+            return false;
+        }
+
+        $this->currentSubdomain ??= parse_subdomain($this->httpHost);
+
+        if (! is_array($subdomains)) {
+            $subdomains = [$subdomains];
+        }
+
+        // Routes can be limited to any sub-domain. In that case, though,
+        // it does require a sub-domain to be present.
+        if ($this->currentSubdomain !== '' && in_array('*', $subdomains, true)) {
+            return true;
+        }
+
+        return in_array($this->currentSubdomain, $subdomains, true);
+    }
+
+    /**
+     * Reset the routes, so that a test case can provide the
+     * explicit ones needed for it.
+     *
+     * @return void
+     */
+    public function resetRoutes()
+    {
+        $this->routes = $this->routesNames = ['*' => []];
+
+        foreach ($this->defaultHTTPMethods as $verb) {
+            $this->routes[$verb]      = [];
+            $this->routesNames[$verb] = [];
+        }
+
+        $this->routesOptions        = [];
+        $this->definedHandlers      = [];
+        $this->definedControllers   = null;
+        $this->environmentCallbacks = [];
+
+        $this->prioritizeDetected = false;
+        $this->didDiscover        = false;
+    }
+
+    /**
+     * Load routes options based on verb
      *
      * @return array<
      *     string,
@@ -1656,7 +1641,7 @@ class RouteCollection implements RouteCollectionInterface
         if (isset($this->routesOptions['*'])) {
             foreach ($this->routesOptions['*'] as $key => $val) {
                 if (isset($options[$key])) {
-                    $extraOptions = array_diff_key($val, $options[$key]);
+                    $extraOptions  = array_diff_key($val, $options[$key]);
                     $options[$key] = array_merge($options[$key], $extraOptions);
                 } else {
                     $options[$key] = $val;
@@ -1668,180 +1653,184 @@ class RouteCollection implements RouteCollectionInterface
     }
 
     /**
-     * Replaces the {locale} tag with the locale.
+     * Enable or Disable sorting routes by priority
+     *
+     * @param bool $enabled The value status
+     *
+     * @return $this
      */
-    private function replaceLocale(string $route, ?string $locale = null): string
+    public function setPrioritize(bool $enabled = true)
     {
-        if (!str_contains($route, '{locale}')) {
-            return $route;
+        $this->prioritize = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Get all controllers in Route Handlers
+     *
+     * @param string|null $verb HTTP verb like `GET`,`POST` or `*` or `CLI`.
+     *                          `'*'` returns all controllers in defined routes,
+     *                          including routes for other hostnames, subdomains
+     *                          and environments.
+     *
+     * @return list<string> controller name list
+     *
+     * @interal
+     */
+    public function getRegisteredControllers(?string $verb = '*'): array
+    {
+        if ($verb !== '*' && $verb === strtolower($verb)) {
+            @trigger_error(
+                'Passing lowercase HTTP method "' . $verb . '" is deprecated.'
+                . ' Use uppercase HTTP method like "' . strtoupper($verb) . '".',
+                E_USER_DEPRECATED,
+            );
         }
 
-        // Check invalid locale
-        if ('' !== (string) $locale) {
-            $config = config(App::class);
-            if (!in_array($locale, $config->supportedLocales, true)) {
-                $locale = null;
+        /**
+         * @deprecated 4.5.0
+         * @TODO Remove this in the future.
+         */
+        $verb = strtoupper($verb);
+
+        if ($verb === '*') {
+            return $this->getDefinedControllers();
+        }
+
+        $controllers = [];
+
+        foreach ($this->getRoutes($verb) as $handler) {
+            $controller = $this->getControllerName($handler);
+            if ($controller !== null) {
+                $controllers[] = $controller;
             }
         }
 
-        if ('' === (string) $locale) {
-            $locale = service('request')->getLocale();
-        }
-
-        return strtr($route, ['{locale}' => $locale]);
+        return array_unique($controllers);
     }
 
     /**
-     * Compares the hostname passed in against the current hostname
-     * on this page request.
-     *
-     * @param list<string>|string $hostname Hostname in route options
+     * @return list<string>
      */
-    private function checkHostname($hostname): bool
+    private function getDefinedControllers(): array
     {
-        // CLI calls can't be on hostname.
-        if (!isset($this->httpHost)) {
-            return false;
+        $this->discoverRoutes();
+        $this->collectEnvironmentCallbacks();
+
+        if ($this->definedControllers !== null) {
+            return $this->definedControllers;
         }
 
-        // Has multiple hostnames
-        if (is_array($hostname)) {
-            $hostnameLower = array_map('strtolower', $hostname);
+        $controllers = [];
 
-            return in_array(strtolower($this->httpHost), $hostnameLower, true);
+        foreach ($this->definedHandlers as $handler) {
+            $controller = $this->getControllerName($handler);
+            if ($controller !== null) {
+                $controllers[$controller] = true;
+            }
         }
 
-        return strtolower($this->httpHost) === strtolower($hostname);
+        return $this->definedControllers = array_keys($controllers);
     }
 
-    private function processArrayCallableSyntax(string $from, array $to): string
+    /**
+     * Runs the callbacks for other environments to track their handlers.
+     * They are needed only by Auto Routing (Improved), so they stay pending otherwise.
+     * A callback that throws remains pending, so an incomplete list is never used.
+     */
+    private function collectEnvironmentCallbacks(): void
     {
-        // [classname, method]
-        // eg, [Home::class, 'index']
-        if (is_callable($to, true, $callableName)) {
-            // If the route has placeholders, add params automatically.
-            $params = $this->getMethodParams($from);
-
-            return '\\'.$callableName.$params;
-        }
-
-        // [[classname, method], params]
-        // eg, [[Home::class, 'index'], '$1/$2']
         if (
-            isset($to[0], $to[1])
-            && is_callable($to[0], true, $callableName)
-            && is_string($to[1])
+            $this->collectingEnvironment
+            || $this->environmentCallbacks === []
+            || ! $this->shouldAutoRoute()
+            || ! config(Feature::class)->autoRoutesImproved
         ) {
-            $to = '\\'.$callableName.'/'.$to[1];
+            return;
         }
 
-        return $to;
+        while (($key = array_key_first($this->environmentCallbacks)) !== null) {
+            $pending       = $this->environmentCallbacks;
+            $handlersCount = count($this->definedHandlers);
+
+            [$callback, $group, $options, $namespace] = $pending[$key];
+
+            // The callback belongs to another environment, so any setting it
+            // changes, like the 404 override, must not affect this collection.
+            $settings = [];
+
+            foreach (self::ENVIRONMENT_SETTINGS as $property) {
+                $settings[$property] = $this->{$property};
+            }
+
+            $this->collectingEnvironment = true;
+            $this->group                 = $group;
+            $this->currentOptions        = $options;
+            $this->defaultNamespace      = $namespace;
+
+            try {
+                $callback($this);
+            } catch (Throwable $e) {
+                // Drop the callbacks and handlers declared by the failed attempt,
+                // so retries do not accumulate them.
+                $this->environmentCallbacks = $pending;
+                $this->definedHandlers      = array_slice($this->definedHandlers, 0, $handlersCount);
+                $this->definedControllers   = null;
+
+                throw $e;
+            } finally {
+                $this->collectingEnvironment = false;
+
+                foreach ($settings as $property => $value) {
+                    $this->{$property} = $value;
+                }
+            }
+
+            unset($this->environmentCallbacks[$key]);
+        }
     }
 
     /**
-     * Returns the method param string like `/$1/$2` for placeholders.
-     */
-    private function getMethodParams(string $from): string
-    {
-        preg_match_all('/\(.+?\)/', $from, $matches);
-        $count = count($matches[0]);
-
-        $params = '';
-
-        for ($i = 1; $i <= $count; ++$i) {
-            $params .= '/$'.$i;
-        }
-
-        return $params;
-    }
-
-    /**
-     * Compares the subdomain(s) passed in against the current subdomain
-     * on this page request.
+     * @param (Closure(mixed...): (ResponseInterface|string|void))|string $handler Handler
      *
-     * @param list<string>|string $subdomains
-     */
-    private function checkSubdomains($subdomains): bool
-    {
-        // CLI calls can't be on subdomain.
-        if (!isset($this->httpHost)) {
-            return false;
-        }
-
-        if (null === $this->currentSubdomain) {
-            $this->currentSubdomain = $this->determineCurrentSubdomain();
-        }
-
-        if (!is_array($subdomains)) {
-            $subdomains = [$subdomains];
-        }
-
-        // Routes can be limited to any sub-domain. In that case, though,
-        // it does require a sub-domain to be present.
-        if (!empty($this->currentSubdomain) && in_array('*', $subdomains, true)) {
-            return true;
-        }
-
-        return in_array($this->currentSubdomain, $subdomains, true);
-    }
-
-    /**
-     * Examines the HTTP_HOST to get the best match for the subdomain. It
-     * won't be perfect, but should work for our needs.
-     *
-     * It's especially not perfect since it's possible to register a domain
-     * with a period (.) as part of the domain name.
-     *
-     * @return false|string the subdomain
-     */
-    private function determineCurrentSubdomain()
-    {
-        // We have to ensure that a scheme exists
-        // on the URL else parse_url will mis-interpret
-        // 'host' as the 'path'.
-        $url = $this->httpHost;
-        if (!str_starts_with($url, 'http')) {
-            $url = 'http://'.$url;
-        }
-
-        $parsedUrl = parse_url($url);
-
-        $host = explode('.', $parsedUrl['host']);
-
-        if ('www' === $host[0]) {
-            unset($host[0]);
-        }
-
-        // Get rid of any domains, which will be the last
-        unset($host[count($host) - 1]);
-
-        // Account for .co.uk, .co.nz, etc. domains
-        if ('co' === end($host)) {
-            $host = array_slice($host, 0, -1);
-        }
-
-        // If we only have 1 part left, then we don't have a sub-domain.
-        if (1 === count($host)) {
-            // Set it to false so we don't make it back here again.
-            return false;
-        }
-
-        return array_shift($host);
-    }
-
-    /**
-     * @param (\Closure(mixed...): (ResponseInterface|string|void))|string $handler Handler
-     *
-     * @return null|string Controller classname
+     * @return string|null Controller classname
      */
     private function getControllerName($handler)
     {
-        if (!is_string($handler)) {
+        // A named method passed as a closure, like `$controller->index(...)`.
+        if ($handler instanceof Closure) {
+            $reflection = new ReflectionFunction($handler);
+            if ($reflection->isAnonymous()) {
+                return null;
+            }
+
+            $class = $reflection->getClosureCalledClass();
+
+            return $class instanceof ReflectionClass ? '\\' . $class->getName() : null;
+        }
+
+        if (! is_string($handler)) {
             return null;
         }
 
         [$controller] = explode('::', $handler, 2);
 
         return $controller;
+    }
+
+    /**
+     * Set The flag that limit or not the routes with {locale} placeholder to App::$supportedLocales
+     */
+    public function useSupportedLocalesOnly(bool $useOnly): self
+    {
+        $this->useSupportedLocalesOnly = $useOnly;
+
+        return $this;
+    }
+
+    public function shouldUseSupportedLocalesOnly(): bool
+    {
+        return $this->useSupportedLocalesOnly;
     }
 }

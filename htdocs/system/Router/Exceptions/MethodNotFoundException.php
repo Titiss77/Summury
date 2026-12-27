@@ -18,4 +18,6 @@ use CodeIgniter\Exceptions\RuntimeException;
 /**
  * @internal
  */
-final class MethodNotFoundException extends RuntimeException implements ExceptionInterface {}
+final class MethodNotFoundException extends RuntimeException implements ExceptionInterface
+{
+}

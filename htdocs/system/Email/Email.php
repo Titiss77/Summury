@@ -16,22 +16,28 @@ namespace CodeIgniter\Email;
 use CodeIgniter\Events\Events;
 use CodeIgniter\I18n\Time;
 use Config\Mimes;
+use ErrorException;
 
 /**
- * CodeIgniter Email Class.
+ * CodeIgniter Email Class
  *
  * Permits email to be sent using Mail, Sendmail, or SMTP.
- *
- * @see EmailTest
  */
 class Email
 {
     /**
      * Properties from the last successful send.
      *
-     * @var null|array
+     * @var array<string, mixed>|null
      */
     public $archive;
+
+    /**
+     * Properties to be added to the next archive.
+     *
+     * @var array<string, list<string>|string>
+     */
+    protected $tmpArchive = [];
 
     /**
      * @var string
@@ -60,58 +66,60 @@ class Email
     /**
      * Which method to use for sending e-mails.
      *
-     * @var string 'mail', 'sendmail' or 'smtp'
+     * @var 'mail'|'sendmail'|'smtp'
      */
     public $protocol = 'mail';
 
     /**
-     * STMP Server Hostname.
+     * STMP Server Hostname
      *
      * @var string
      */
     public $SMTPHost = '';
 
     /**
-     * SMTP Username.
+     * SMTP Username
      *
      * @var string
      */
     public $SMTPUser = '';
 
     /**
-     * SMTP Password.
+     * SMTP Password
      *
      * @var string
      */
     public $SMTPPass = '';
 
     /**
-     * SMTP Server port.
+     * SMTP Server port
      *
      * @var int
      */
     public $SMTPPort = 25;
 
     /**
-     * SMTP connection timeout in seconds.
+     * SMTP connection timeout in seconds
      *
      * @var int
      */
     public $SMTPTimeout = 5;
 
     /**
-     * SMTP persistent connection.
+     * SMTP persistent connection
      *
      * @var bool
      */
     public $SMTPKeepAlive = false;
 
     /**
-     * SMTP Encryption.
+     * SMTP Encryption
      *
-     * @var string '', 'tls' or 'ssl'. 'tls' will issue a STARTTLS command
-     *             to the server. 'ssl' means implicit SSL. Connection on port
-     *             465 should set this to ''.
+     * * `tls` - will issue a STARTTLS command to the server
+     * * `ssl` - means implicit SSL
+     * * `''` - for connection on port 465
+     *
+     * @var ''|'ssl'|'tls'
      */
     public $SMTPCrypto = '';
 
@@ -134,19 +142,19 @@ class Email
     /**
      * Message format.
      *
-     * @var string 'text' or 'html'
+     * @var 'html'|'text'
      */
     public $mailType = 'text';
 
     /**
-     * Character set (default: utf-8).
+     * Character set (default: utf-8)
      *
      * @var string
      */
     public $charset = 'UTF-8';
 
     /**
-     * Alternative message (for HTML messages only).
+     * Alternative message (for HTML messages only)
      *
      * @var string
      */
@@ -162,7 +170,7 @@ class Email
     /**
      * X-Priority header value.
      *
-     * @var int 1-5
+     * @var int<1, 5>
      */
     public $priority = 3;
 
@@ -172,12 +180,12 @@ class Email
      *
      * @see http://www.ietf.org/rfc/rfc822.txt
      *
-     * @var string "\r\n" or "\n"
+     * @var "\r\n"|"n"
      */
     public $newline = "\r\n";
 
     /**
-     * CRLF character sequence.
+     * CRLF character sequence
      *
      * RFC 2045 specifies that for 'quoted-printable' encoding,
      * "\r\n" must be used. However, it appears that some servers
@@ -187,7 +195,7 @@ class Email
      *
      * @see http://www.ietf.org/rfc/rfc822.txt
      *
-     * @var string
+     * @var "\n"|"\r\n"
      */
     public $CRLF = "\r\n";
 
@@ -223,21 +231,14 @@ class Email
     public $BCCBatchSize = 200;
 
     /**
-     * Properties to be added to the next archive.
-     *
-     * @var array
-     */
-    protected $tmpArchive = [];
-
-    /**
-     * Subject header.
+     * Subject header
      *
      * @var string
      */
     protected $subject = '';
 
     /**
-     * Message body.
+     * Message body
      *
      * @var string
      */
@@ -251,90 +252,109 @@ class Email
     protected $finalBody = '';
 
     /**
-     * Final headers to send.
+     * Final headers to send
      *
      * @var string
      */
     protected $headerStr = '';
 
     /**
-     * SMTP Connection socket placeholder.
+     * SMTP Connection socket placeholder
      *
-     * @var null|resource
+     * @var false|resource|null
      */
     protected $SMTPConnect;
 
     /**
-     * Mail encoding.
+     * Mail encoding
      *
-     * @var string '8bit' or '7bit'
+     * @var '7bit'|'8bit'
      */
     protected $encoding = '8bit';
 
     /**
-     * Whether to perform SMTP authentication.
+     * Whether to perform SMTP authentication
      *
      * @var bool
      */
     protected $SMTPAuth = false;
 
     /**
-     * Whether to send a Reply-To header.
+     * Which SMTP authentication method to use: login, plain
+     */
+    protected string $SMTPAuthMethod = 'login';
+
+    /**
+     * Whether to send a Reply-To header
      *
      * @var bool
      */
     protected $replyToFlag = false;
 
     /**
-     * Debug messages.
+     * Debug messages
      *
      * @see Email::printDebugger()
      *
-     * @var array
+     * @var list<string>
      */
     protected $debugMessage = [];
 
     /**
-     * Recipients.
+     * Raw debug messages
      *
-     * @var array|string
+     * @var list<string>
+     */
+    private array $debugMessageRaw = [];
+
+    /**
+     * Recipients
+     *
+     * @var list<string>
      */
     protected $recipients = [];
 
     /**
-     * CC Recipients.
+     * CC Recipients
      *
-     * @var array
+     * @var list<string>
      */
     protected $CCArray = [];
 
     /**
-     * BCC Recipients.
+     * BCC Recipients
      *
-     * @var array
+     * @var list<string>
      */
     protected $BCCArray = [];
 
     /**
-     * Message headers.
+     * Message headers
      *
-     * @var array
+     * @var array<string, string>
      */
     protected $headers = [];
 
     /**
-     * Attachment data.
+     * Attachment data
      *
-     * @var array
+     * @var list<array{
+     *     name: array{0: string, 1: string|null},
+     *     disposition: string,
+     *     type: string,
+     *     content: string,
+     *     multipart: 'mixed'|'related',
+     *     cid?: string,
+     * }>
      */
     protected $attachments = [];
 
     /**
-     * Valid $protocol values.
+     * Valid $protocol values
      *
      * @see Email::$protocol
      *
-     * @var array
+     * @var list<string>
      */
     protected $protocols = [
         'mail',
@@ -354,13 +374,13 @@ class Email
     ];
 
     /**
-     * Bit depths.
+     * Bit depths
      *
      * Valid mail encodings
      *
      * @see Email::$encoding
      *
-     * @var array
+     * @var list<string>
      */
     protected $bitDepths = [
         '7bit',
@@ -368,11 +388,11 @@ class Email
     ];
 
     /**
-     * $priority translations.
+     * $priority translations
      *
      * Actual values to send with the X-Priority header
      *
-     * @var array
+     * @var array<int, string>
      */
     protected $priorities = [
         1 => '1 (Highest)',
@@ -383,50 +403,28 @@ class Email
     ];
 
     /**
-     * mbstring.func_overload flag.
+     * mbstring.func_overload flag
      *
-     * @var null|bool
+     * @var bool|null
      */
     protected static $func_overload;
 
     /**
-     * Raw debug messages.
-     *
-     * @var list<string>
-     */
-    private array $debugMessageRaw = [];
-
-    /**
-     * @param null|array|\Config\Email $config
+     * @param array<string, mixed>|\Config\Email|null $config
      */
     public function __construct($config = null)
     {
         $this->initialize($config);
 
-        if (!isset(static::$func_overload)) {
-            static::$func_overload = extension_loaded('mbstring') && ini_get('mbstring.func_overload');
-        }
-    }
-
-    public function __destruct()
-    {
-        if (is_resource($this->SMTPConnect)) {
-            try {
-                $this->sendCommand('quit');
-            } catch (\ErrorException $e) {
-                $protocol = $this->getProtocol();
-                $method = 'sendWith'.ucfirst($protocol);
-                log_message('error', 'Email: '.$method.' throwed '.$e);
-            }
-        }
+        static::$func_overload ??= extension_loaded('mbstring') && ini_get('mbstring.func_overload');
     }
 
     /**
-     * Initialize preferences.
+     * Initialize preferences
      *
-     * @param null|array|\Config\Email $config
+     * @param array<string, mixed>|\Config\Email|null $config
      *
-     * @return Email
+     * @return $this
      */
     public function initialize($config)
     {
@@ -438,7 +436,7 @@ class Email
 
         foreach (array_keys(get_class_vars(static::class)) as $key) {
             if (property_exists($this, $key) && isset($config[$key])) {
-                $method = 'set'.ucfirst($key);
+                $method = 'set' . ucfirst($key);
 
                 if (method_exists($this, $method)) {
                     $this->{$method}($config[$key]);
@@ -448,7 +446,7 @@ class Email
             }
         }
 
-        $this->charset = strtoupper($this->charset);
+        $this->charset  = strtoupper($this->charset);
         $this->SMTPAuth = isset($this->SMTPUser[0], $this->SMTPPass[0]);
 
         return $this;
@@ -457,25 +455,25 @@ class Email
     /**
      * @param bool $clearAttachments
      *
-     * @return Email
+     * @return $this
      */
     public function clear($clearAttachments = false)
     {
-        $this->subject = '';
-        $this->body = '';
-        $this->finalBody = '';
-        $this->headerStr = '';
-        $this->replyToFlag = false;
-        $this->recipients = [];
-        $this->CCArray = [];
-        $this->BCCArray = [];
-        $this->headers = [];
-        $this->debugMessage = [];
+        $this->subject         = '';
+        $this->body            = '';
+        $this->finalBody       = '';
+        $this->headerStr       = '';
+        $this->replyToFlag     = false;
+        $this->recipients      = [];
+        $this->CCArray         = [];
+        $this->BCCArray        = [];
+        $this->headers         = [];
+        $this->debugMessage    = [];
         $this->debugMessageRaw = [];
 
         $this->setHeader('Date', $this->setDate());
 
-        if (false !== $clearAttachments) {
+        if ($clearAttachments) {
             $this->attachments = [];
         }
 
@@ -485,41 +483,40 @@ class Email
     /**
      * @param string      $from
      * @param string      $name
-     * @param null|string $returnPath Return-Path
+     * @param string|null $returnPath
      *
-     * @return Email
+     * @return $this
      */
     public function setFrom($from, $name = '', $returnPath = null)
     {
-        if (preg_match('/\<(.*)\>/', $from, $match)) {
+        if (preg_match('/\<(.*)\>/', $from, $match) === 1) {
             $from = $match[1];
         }
 
         if ($this->validate) {
             $this->validateEmail($this->stringToArray($from));
 
-            if (null !== $returnPath) {
+            if ($returnPath !== null) {
                 $this->validateEmail($this->stringToArray($returnPath));
             }
         }
 
         $this->tmpArchive['fromEmail'] = $from;
-        $this->tmpArchive['fromName'] = $name;
+        $this->tmpArchive['fromName']  = $name;
 
-        if ('' !== $name) {
+        if ($name !== '') {
             // only use Q encoding if there are characters that would require it
-            if (1 !== preg_match('/[\200-\377]/', $name)) {
-                $name = '"'.addcslashes($name, "\0..\37\177'\"\\").'"';
+            if (preg_match('/[\200-\377]/', $name) !== 1) {
+                $name = '"' . addcslashes($name, "\0..\37\177'\"\\") . '"';
             } else {
                 $name = $this->prepQEncoding($name);
             }
         }
 
-        $this->setHeader('From', $name.' <'.$from.'>');
-        if (!isset($returnPath)) {
-            $returnPath = $from;
-        }
-        $this->setHeader('Return-Path', '<'.$returnPath.'>');
+        $this->setHeader('From', $name . ' <' . $from . '>');
+        $returnPath ??= $from;
+
+        $this->setHeader('Return-Path', '<' . $returnPath . '>');
         $this->tmpArchive['returnPath'] = $returnPath;
 
         return $this;
@@ -529,11 +526,11 @@ class Email
      * @param string $replyto
      * @param string $name
      *
-     * @return Email
+     * @return $this
      */
     public function setReplyTo($replyto, $name = '')
     {
-        if (preg_match('/\<(.*)\>/', $replyto, $match)) {
+        if (preg_match('/\<(.*)\>/', $replyto, $match) === 1) {
             $replyto = $match[1];
         }
 
@@ -541,28 +538,28 @@ class Email
             $this->validateEmail($this->stringToArray($replyto));
         }
 
-        if ('' !== $name) {
+        if ($name !== '') {
             $this->tmpArchive['replyName'] = $name;
 
             // only use Q encoding if there are characters that would require it
-            if (1 !== preg_match('/[\200-\377]/', $name)) {
-                $name = '"'.addcslashes($name, "\0..\37\177'\"\\").'"';
+            if (preg_match('/[\200-\377]/', $name) !== 1) {
+                $name = '"' . addcslashes($name, "\0..\37\177'\"\\") . '"';
             } else {
                 $name = $this->prepQEncoding($name);
             }
         }
 
-        $this->setHeader('Reply-To', $name.' <'.$replyto.'>');
-        $this->replyToFlag = true;
+        $this->setHeader('Reply-To', $name . ' <' . $replyto . '>');
+        $this->replyToFlag           = true;
         $this->tmpArchive['replyTo'] = $replyto;
 
         return $this;
     }
 
     /**
-     * @param array|string $to
+     * @param list<string>|string $to
      *
-     * @return Email
+     * @return $this
      */
     public function setTo($to)
     {
@@ -573,7 +570,7 @@ class Email
             $this->validateEmail($to);
         }
 
-        if ('mail' !== $this->getProtocol()) {
+        if ($this->getProtocol() !== 'mail') {
             $this->setHeader('To', implode(', ', $to));
         }
 
@@ -585,7 +582,7 @@ class Email
     /**
      * @param string $cc
      *
-     * @return Email
+     * @return $this
      */
     public function setCC($cc)
     {
@@ -597,7 +594,7 @@ class Email
 
         $this->setHeader('Cc', implode(', ', $cc));
 
-        if ('smtp' === $this->getProtocol()) {
+        if ($this->getProtocol() === 'smtp') {
             $this->CCArray = $cc;
         }
 
@@ -607,14 +604,14 @@ class Email
     }
 
     /**
-     * @param string $bcc
-     * @param string $limit
+     * @param list<string>|string $bcc
+     * @param string              $limit
      *
-     * @return Email
+     * @return $this
      */
     public function setBCC($bcc, $limit = '')
     {
-        if ('' !== $limit && is_numeric($limit)) {
+        if ($limit !== '' && is_numeric($limit)) {
             $this->BCCBatchMode = true;
             $this->BCCBatchSize = $limit;
         }
@@ -625,7 +622,7 @@ class Email
             $this->validateEmail($bcc);
         }
 
-        if ('smtp' === $this->getProtocol() || ($this->BCCBatchMode && count($bcc) > $this->BCCBatchSize)) {
+        if ($this->getProtocol() === 'smtp' || ($this->BCCBatchMode && count($bcc) > $this->BCCBatchSize)) {
             $this->BCCArray = $bcc;
         } else {
             $this->setHeader('Bcc', implode(', ', $bcc));
@@ -638,7 +635,7 @@ class Email
     /**
      * @param string $subject
      *
-     * @return Email
+     * @return $this
      */
     public function setSubject($subject)
     {
@@ -653,7 +650,7 @@ class Email
     /**
      * @param string $body
      *
-     * @return Email
+     * @return $this
      */
     public function setMessage($body)
     {
@@ -665,21 +662,21 @@ class Email
     /**
      * @param string      $file        Can be local path, URL or buffered content
      * @param string      $disposition 'attachment'
-     * @param null|string $newname
+     * @param string|null $newname
      * @param string      $mime
      *
      * @return bool|Email
      */
     public function attach($file, $disposition = '', $newname = null, $mime = '')
     {
-        if ('' === $mime) {
-            if (!str_contains($file, '://') && !is_file($file)) {
+        if ($mime === '') {
+            if (! str_contains($file, '://') && ! is_file($file)) {
                 $this->setErrorMessage(lang('Email.attachmentMissing', [$file]));
 
                 return false;
             }
 
-            if (!$fp = @fopen($file, 'rb')) {
+            if (! $fp = @fopen($file, 'rb')) {
                 $this->setErrorMessage(lang('Email.attachmentUnreadable', [$file]));
 
                 return false;
@@ -698,11 +695,11 @@ class Email
         $namesAttached = [$file, $newname];
 
         $this->attachments[] = [
-            'name' => $namesAttached,
-            'disposition' => empty($disposition) ? 'attachment' : $disposition,
+            'name'        => $namesAttached,
+            'disposition' => $disposition === '' ? 'attachment' : $disposition,
             // Can also be 'inline'  Not sure if it matters
-            'type' => $mime,
-            'content' => chunk_split(base64_encode($fileContent)),
+            'type'      => $mime,
+            'content'   => chunk_split(base64_encode($fileContent)),
             'multipart' => 'mixed',
         ];
 
@@ -711,7 +708,7 @@ class Email
 
     /**
      * Set and return attachment Content-ID
-     * Useful for attached inline pictures.
+     * Useful for attached inline pictures
      *
      * @param string $filename
      *
@@ -724,7 +721,7 @@ class Email
             if ($attachment['name'][0] === $filename) {
                 $this->attachments[$i]['multipart'] = 'related';
 
-                $this->attachments[$i]['cid'] = uniqid(basename($attachment['name'][0]).'@', true);
+                $this->attachments[$i]['cid'] = uniqid(basename($attachment['name'][0]) . '@', true);
 
                 return $this->attachments[$i]['cid'];
             }
@@ -733,7 +730,7 @@ class Email
             if ($attachment['name'][1] === $filename) {
                 $this->attachments[$i]['multipart'] = 'related';
 
-                $this->attachments[$i]['cid'] = uniqid(basename($attachment['name'][1]).'@', true);
+                $this->attachments[$i]['cid'] = uniqid(basename($attachment['name'][1]) . '@', true);
 
                 return $this->attachments[$i]['cid'];
             }
@@ -746,7 +743,7 @@ class Email
      * @param string $header
      * @param string $value
      *
-     * @return Email
+     * @return $this
      */
     public function setHeader($header, $value)
     {
@@ -756,9 +753,25 @@ class Email
     }
 
     /**
+     * @param list<string>|string $email
+     *
+     * @return list<string>
+     */
+    protected function stringToArray($email)
+    {
+        if (! is_array($email)) {
+            return str_contains($email, ',')
+                ? preg_split('/[\s,]/', $email, -1, PREG_SPLIT_NO_EMPTY)
+                : (array) trim($email);
+        }
+
+        return $email;
+    }
+
+    /**
      * @param string $str
      *
-     * @return Email
+     * @return $this
      */
     public function setAltMessage($str)
     {
@@ -770,11 +783,11 @@ class Email
     /**
      * @param string $type
      *
-     * @return Email
+     * @return $this
      */
     public function setMailType($type = 'text')
     {
-        $this->mailType = ('html' === $type) ? 'html' : 'text';
+        $this->mailType = $type === 'html' ? 'html' : 'text';
 
         return $this;
     }
@@ -782,7 +795,7 @@ class Email
     /**
      * @param bool $wordWrap
      *
-     * @return Email
+     * @return $this
      */
     public function setWordWrap($wordWrap = true)
     {
@@ -794,7 +807,7 @@ class Email
     /**
      * @param string $protocol
      *
-     * @return Email
+     * @return $this
      */
     public function setProtocol($protocol = 'mail')
     {
@@ -806,7 +819,7 @@ class Email
     /**
      * @param int $n
      *
-     * @return Email
+     * @return $this
      */
     public function setPriority($n = 3)
     {
@@ -818,7 +831,7 @@ class Email
     /**
      * @param string $newline
      *
-     * @return Email
+     * @return $this
      */
     public function setNewline($newline = "\n")
     {
@@ -830,30 +843,113 @@ class Email
     /**
      * @param string $CRLF
      *
-     * @return Email
+     * @return $this
      */
     public function setCRLF($CRLF = "\n")
     {
-        $this->CRLF = ("\n" !== $CRLF && "\r\n" !== $CRLF && "\r" !== $CRLF) ? "\n" : $CRLF;
+        $this->CRLF = in_array($CRLF, ["\n", "\r\n", "\r"], true) ? $CRLF : "\n";
 
         return $this;
     }
 
     /**
-     * @param array|string $email
+     * @return string
+     */
+    protected function getMessageID()
+    {
+        $from = str_replace(['>', '<'], '', $this->headers['Return-Path']);
+
+        return '<' . uniqid('', true) . strstr($from, '@') . '>';
+    }
+
+    /**
+     * @return string
+     */
+    protected function getProtocol()
+    {
+        $this->protocol = strtolower($this->protocol);
+
+        if (! in_array($this->protocol, $this->protocols, true)) {
+            $this->protocol = 'mail';
+        }
+
+        return $this->protocol;
+    }
+
+    /**
+     * @return string
+     */
+    protected function getEncoding()
+    {
+        if (! in_array($this->encoding, $this->bitDepths, true)) {
+            $this->encoding = '8bit';
+        }
+
+        foreach ($this->baseCharsets as $charset) {
+            if (str_starts_with($this->charset, $charset)) {
+                $this->encoding = '7bit';
+
+                break;
+            }
+        }
+
+        return $this->encoding;
+    }
+
+    /**
+     * @return string
+     */
+    protected function getContentType()
+    {
+        if ($this->mailType === 'html') {
+            return $this->attachments === [] ? 'html' : 'html-attach';
+        }
+
+        if ($this->mailType === 'text' && $this->attachments !== []) {
+            return 'plain-attach';
+        }
+
+        return 'plain';
+    }
+
+    /**
+     * Set RFC 822 Date
+     *
+     * @return string
+     */
+    protected function setDate()
+    {
+        $timezone = date('Z');
+        $operator = ($timezone[0] === '-') ? '-' : '+';
+        $timezone = abs((int) $timezone);
+        $timezone = floor($timezone / 3600) * 100 + ($timezone % 3600) / 60;
+
+        return sprintf('%s %s%04d', date('D, j M Y H:i:s'), $operator, $timezone);
+    }
+
+    /**
+     * @return string
+     */
+    protected function getMimeMessage()
+    {
+        return 'This is a multi-part message in MIME format.' . $this->newline . 'Your email application may not support this format.';
+    }
+
+    /**
+     * @param list<string>|string $email
      *
      * @return bool
      */
     public function validateEmail($email)
     {
-        if (!is_array($email)) {
+        if (! is_array($email)) {
             $this->setErrorMessage(lang('Email.mustBeArray'));
 
             return false;
         }
 
         foreach ($email as $val) {
-            if (!$this->isValidEmail($val)) {
+            if (! $this->isValidEmail($val)) {
                 $this->setErrorMessage(lang('Email.invalidAddress', [$val]));
 
                 return false;
@@ -870,22 +966,31 @@ class Email
      */
     public function isValidEmail($email)
     {
+        // Bound IDN conversion before processing oversized Unicode input.
+        // Count characters so multibyte addresses over 254 bytes can remain valid.
+        // UTF-8 uses at most four bytes per character: 254 * 4 = 1,016.
+        $length = strlen($email);
+
+        if ($length > 254 && ($length > 1_016 || mb_strlen($email, 'UTF-8') > 254)) {
+            return false;
+        }
+
         if (function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46') && $atpos = strpos($email, '@')) {
             $email = static::substr($email, 0, ++$atpos)
-                .idn_to_ascii(static::substr($email, $atpos), 0, INTL_IDNA_VARIANT_UTS46);
+                . idn_to_ascii(static::substr($email, $atpos), 0, INTL_IDNA_VARIANT_UTS46);
         }
 
         return (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
     }
 
     /**
-     * @param array|string $email
+     * @param list<string>|string $email
      *
-     * @return array|string
+     * @return ($email is array ? list<string> : string)
      */
     public function cleanEmail($email)
     {
-        if (!is_array($email)) {
+        if (! is_array($email)) {
             return preg_match('/\<(.*)\>/', $email, $match) ? $match[1] : $email;
         }
 
@@ -899,15 +1004,46 @@ class Email
     }
 
     /**
+     * Build alternative plain text message
+     *
+     * Provides the raw message for use in plain-text headers of
+     * HTML-formatted emails.
+     *
+     * If the user hasn't specified his own alternative message
+     * it creates one by stripping the HTML
+     *
+     * @return string
+     */
+    protected function getAltMessage()
+    {
+        if ($this->altMessage !== '') {
+            return $this->wordWrap ? $this->wordWrap($this->altMessage, 76) : $this->altMessage;
+        }
+
+        $body = preg_match('/\<body.*?\>(.*)\<\/body\>/si', $this->body, $match) ? $match[1] : $this->body;
+        $body = str_replace("\t", '', preg_replace('#<!--(.*)--\>#', '', trim(strip_tags($body))));
+
+        for ($i = 20; $i >= 3; $i--) {
+            $body = str_replace(str_repeat("\n", $i), "\n\n", $body);
+        }
+
+        $body = preg_replace('| +|', ' ', $body);
+
+        return $this->wordWrap ? $this->wordWrap($body, 76) : $body;
+    }
+
+    /**
      * @param string   $str
-     * @param null|int $charlim Line-length limit
+     * @param int|null $charlim Line-length limit
      *
      * @return string
      */
     public function wordWrap($str, $charlim = null)
     {
-        if (empty($charlim)) {
-            $charlim = empty($this->wrapChars) ? 76 : $this->wrapChars;
+        $charlim ??= 0;
+
+        if ($charlim === 0) {
+            $charlim = $this->wrapChars === 0 ? 76 : $this->wrapChars;
         }
 
         if (str_contains($str, "\r")) {
@@ -919,9 +1055,9 @@ class Email
         $unwrap = [];
 
         if (preg_match_all('|\{unwrap\}(.+?)\{/unwrap\}|s', $str, $matches) >= 1) {
-            for ($i = 0, $c = count($matches[0]); $i < $c; ++$i) {
+            for ($i = 0, $c = count($matches[0]); $i < $c; $i++) {
                 $unwrap[] = $matches[1][$i];
-                $str = str_replace($matches[0][$i], '{{unwrapped'.$i.'}}', $str);
+                $str      = str_replace($matches[0][$i], '{{unwrapped' . $i . '}}', $str);
             }
         }
 
@@ -935,7 +1071,7 @@ class Email
 
         foreach (explode("\n", $str) as $line) {
             if (static::strlen($line) <= $charlim) {
-                $output .= $line.$this->newline;
+                $output .= $line . $this->newline;
 
                 continue;
             }
@@ -951,18 +1087,407 @@ class Email
                 $line = static::substr($line, $charlim - 1);
             } while (static::strlen($line) > $charlim);
 
-            if ('' !== $temp) {
-                $output .= $temp.$this->newline;
+            if ($temp !== '') {
+                $output .= $temp . $this->newline;
             }
 
-            $output .= $line.$this->newline;
+            $output .= $line . $this->newline;
         }
 
         foreach ($unwrap as $key => $val) {
-            $output = str_replace('{{unwrapped'.$key.'}}', $val, $output);
+            $output = str_replace('{{unwrapped' . $key . '}}', $val, $output);
         }
 
         return $output;
+    }
+
+    /**
+     * Build final headers
+     *
+     * @return void
+     */
+    protected function buildHeaders()
+    {
+        $this->setHeader('User-Agent', $this->userAgent);
+        $this->setHeader('X-Sender', $this->cleanEmail($this->headers['From']));
+        $this->setHeader('X-Mailer', $this->userAgent);
+        $this->setHeader('X-Priority', $this->priorities[$this->priority]);
+        $this->setHeader('Message-ID', $this->getMessageID());
+        $this->setHeader('Mime-Version', '1.0');
+    }
+
+    /**
+     * Write Headers as a string
+     *
+     * @return void
+     */
+    protected function writeHeaders()
+    {
+        if ($this->protocol === 'mail' && isset($this->headers['Subject'])) {
+            $this->subject = $this->headers['Subject'];
+            unset($this->headers['Subject']);
+        }
+
+        reset($this->headers);
+        $this->headerStr = '';
+
+        foreach ($this->headers as $key => $val) {
+            $val = trim($val);
+
+            if ($val !== '') {
+                $this->headerStr .= $key . ': ' . $val . $this->newline;
+            }
+        }
+
+        if ($this->getProtocol() === 'mail') {
+            $this->headerStr = rtrim($this->headerStr);
+        }
+    }
+
+    /**
+     * Build Final Body and attachments
+     *
+     * @return void
+     */
+    protected function buildMessage()
+    {
+        if ($this->wordWrap === true && $this->mailType !== 'html') {
+            $this->body = $this->wordWrap($this->body);
+        }
+
+        $this->writeHeaders();
+        $hdr  = ($this->getProtocol() === 'mail') ? $this->newline : '';
+        $body = '';
+
+        switch ($this->getContentType()) {
+            case 'plain':
+                $hdr .= 'Content-Type: text/plain; charset='
+                    . $this->charset
+                    . $this->newline
+                    . 'Content-Transfer-Encoding: '
+                    . $this->getEncoding();
+
+                if ($this->getProtocol() === 'mail') {
+                    $this->headerStr .= $hdr;
+                    $this->finalBody = $this->body;
+                } else {
+                    $this->finalBody = $hdr . $this->newline . $this->newline . $this->body;
+                }
+
+                return;
+
+            case 'html':
+                $boundary = uniqid('B_ALT_', true);
+
+                if ($this->sendMultipart === false) {
+                    $hdr .= 'Content-Type: text/html; charset='
+                        . $this->charset . $this->newline
+                        . 'Content-Transfer-Encoding: quoted-printable';
+                } else {
+                    $hdr  .= 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
+                    $body .= $this->getMimeMessage() . $this->newline . $this->newline
+                        . '--' . $boundary . $this->newline
+                        . 'Content-Type: text/plain; charset=' . $this->charset . $this->newline
+                        . 'Content-Transfer-Encoding: ' . $this->getEncoding() . $this->newline . $this->newline
+                        . $this->getAltMessage() . $this->newline . $this->newline
+                        . '--' . $boundary . $this->newline
+                        . 'Content-Type: text/html; charset=' . $this->charset . $this->newline
+                        . 'Content-Transfer-Encoding: quoted-printable' . $this->newline . $this->newline;
+                }
+
+                $this->finalBody = $body . $this->prepQuotedPrintable($this->body) . $this->newline . $this->newline;
+
+                if ($this->getProtocol() === 'mail') {
+                    $this->headerStr .= $hdr;
+                } else {
+                    $this->finalBody = $hdr . $this->newline . $this->newline . $this->finalBody;
+                }
+
+                if ($this->sendMultipart !== false) {
+                    $this->finalBody .= '--' . $boundary . '--';
+                }
+
+                return;
+
+            case 'plain-attach':
+                $boundary = uniqid('B_ATC_', true);
+                $hdr .= 'Content-Type: multipart/mixed; boundary="' . $boundary . '"';
+
+                if ($this->getProtocol() === 'mail') {
+                    $this->headerStr .= $hdr;
+                }
+
+                $body .= $this->getMimeMessage() . $this->newline
+                    . $this->newline
+                    . '--' . $boundary . $this->newline
+                    . 'Content-Type: text/plain; charset=' . $this->charset . $this->newline
+                    . 'Content-Transfer-Encoding: ' . $this->getEncoding() . $this->newline
+                    . $this->newline
+                    . $this->body . $this->newline . $this->newline;
+
+                $this->appendAttachments($body, $boundary);
+                break;
+
+            case 'html-attach':
+                $altBoundary  = uniqid('B_ALT_', true);
+                $lastBoundary = null;
+
+                if ($this->attachmentsHaveMultipart('mixed')) {
+                    $atcBoundary = uniqid('B_ATC_', true);
+                    $hdr .= 'Content-Type: multipart/mixed; boundary="' . $atcBoundary . '"';
+                    $lastBoundary = $atcBoundary;
+                }
+
+                if ($this->attachmentsHaveMultipart('related')) {
+                    $relBoundary = uniqid('B_REL_', true);
+
+                    $relBoundaryHeader = 'Content-Type: multipart/related; boundary="' . $relBoundary . '"';
+
+                    if (isset($lastBoundary)) {
+                        $body .= '--' . $lastBoundary . $this->newline . $relBoundaryHeader;
+                    } else {
+                        $hdr .= $relBoundaryHeader;
+                    }
+
+                    $lastBoundary = $relBoundary;
+                }
+
+                if ($this->getProtocol() === 'mail') {
+                    $this->headerStr .= $hdr;
+                }
+
+                if (static::strlen($body) > 0) {
+                    $body .= $this->newline . $this->newline;
+                }
+
+                $body .= $this->getMimeMessage() . $this->newline . $this->newline
+                    . '--' . $lastBoundary . $this->newline
+                    . 'Content-Type: multipart/alternative; boundary="' . $altBoundary . '"' . $this->newline . $this->newline
+                    . '--' . $altBoundary . $this->newline
+                    . 'Content-Type: text/plain; charset=' . $this->charset . $this->newline
+                    . 'Content-Transfer-Encoding: ' . $this->getEncoding() . $this->newline . $this->newline
+                    . $this->getAltMessage() . $this->newline . $this->newline
+                    . '--' . $altBoundary . $this->newline
+                    . 'Content-Type: text/html; charset=' . $this->charset . $this->newline
+                    . 'Content-Transfer-Encoding: quoted-printable' . $this->newline . $this->newline
+                    . $this->prepQuotedPrintable($this->body) . $this->newline . $this->newline
+                    . '--' . $altBoundary . '--' . $this->newline . $this->newline;
+
+                if (isset($relBoundary)) {
+                    $body .= $this->newline . $this->newline;
+                    $this->appendAttachments($body, $relBoundary, 'related');
+                }
+
+                // multipart/mixed attachments
+                if (isset($atcBoundary)) {
+                    $body .= $this->newline . $this->newline;
+                    $this->appendAttachments($body, $atcBoundary, 'mixed');
+                }
+
+                break;
+        }
+
+        $this->finalBody = ($this->getProtocol() === 'mail') ? $body : $hdr . $this->newline . $this->newline . $body;
+    }
+
+    /**
+     * @param string $type
+     *
+     * @return bool
+     */
+    protected function attachmentsHaveMultipart($type)
+    {
+        foreach ($this->attachments as $attachment) {
+            if ($attachment['multipart'] === $type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param string      $body      Message body to append to
+     * @param string      $boundary  Multipart boundary
+     * @param string|null $multipart When provided, only attachments of this type will be processed
+     *
+     * @return void
+     */
+    protected function appendAttachments(&$body, $boundary, $multipart = null)
+    {
+        foreach ($this->attachments as $attachment) {
+            if (isset($multipart) && $attachment['multipart'] !== $multipart) {
+                continue;
+            }
+
+            $name = $attachment['name'][1] ?? basename($attachment['name'][0]);
+            $body .= '--' . $boundary . $this->newline
+                . 'Content-Type: ' . $attachment['type'] . '; name="' . $name . '"' . $this->newline
+                . 'Content-Disposition: ' . $attachment['disposition'] . ';' . $this->newline
+                . 'Content-Transfer-Encoding: base64' . $this->newline
+                . (isset($attachment['cid']) && $attachment['cid'] !== '' ? 'Content-ID: <' . $attachment['cid'] . '>' . $this->newline : '')
+                . $this->newline
+                . $attachment['content'] . $this->newline;
+        }
+
+        // $name won't be set if no attachments were appended,
+        // and therefore a boundary wouldn't be necessary
+        if (isset($name)) {
+            $body .= '--' . $boundary . '--';
+        }
+    }
+
+    /**
+     * Prepares string for Quoted-Printable Content-Transfer-Encoding
+     * Refer to RFC 2045 http://www.ietf.org/rfc/rfc2045.txt
+     *
+     * @param string $str
+     *
+     * @return string
+     */
+    protected function prepQuotedPrintable($str)
+    {
+        // We are intentionally wrapping so mail servers will encode characters
+        // properly and MUAs will behave, so {unwrap} must go!
+        $str = str_replace(['{unwrap}', '{/unwrap}'], '', $str);
+
+        // RFC 2045 specifies CRLF as "\r\n".
+        // However, many developers choose to override that and violate
+        // the RFC rules due to (apparently) a bug in MS Exchange,
+        // which only works with "\n".
+        if ($this->CRLF === "\r\n") {
+            return quoted_printable_encode($str);
+        }
+
+        // Reduce multiple spaces & remove nulls
+        $str = preg_replace(['| +|', '/\x00+/'], [' ', ''], $str);
+
+        // Standardize newlines
+        if (str_contains($str, "\r")) {
+            $str = str_replace(["\r\n", "\r"], "\n", $str);
+        }
+
+        static $asciiSafeChars;
+        if ($asciiSafeChars === null) {
+            $safeChars      = [39, 40, 41, 43, 44, 45, 46, 47, 58, 61, 63];
+            $safeChars      = array_merge($safeChars, range(48, 57), range(65, 90), range(97, 122));
+            $asciiSafeChars = array_fill_keys($safeChars, true);
+        }
+
+        $output = '';
+
+        foreach (explode("\n", $str) as $line) {
+            $length  = static::strlen($line);
+            $temp    = '';
+            $tempLen = 0;
+
+            // Loop through each character in the line to add soft-wrap
+            // characters at the end of a line " =\r\n" and add the newly
+            // processed line(s) to the output (see comment on $crlf class property)
+            for ($i = 0; $i < $length; $i++) {
+                $char    = $line[$i];
+                $ascii   = ord($char);
+                $charLen = 1;
+
+                // Convert spaces and tabs but only if it's the end of the line
+                if ($ascii === 32 || $ascii === 9) {
+                    if ($i === ($length - 1)) {
+                        $char    = sprintf('=%02X', $ascii);
+                        $charLen = 3;
+                    }
+                }
+                // DO NOT move this below the $ascii_safe_chars line!
+                //
+                // = (equals) signs are allowed by RFC2049, but must be encoded
+                // as they are the encoding delimiter!
+                elseif ($ascii === 61 || ! isset($asciiSafeChars[$ascii])) {
+                    $char    = sprintf('=%02X', $ascii);
+                    $charLen = 3;
+                }
+
+                // If we're at the character limit, add the line to the output,
+                // reset our temp variable, and keep on chuggin'
+                if (($tempLen + $charLen) >= 76) {
+                    $output .= $temp . '=' . $this->CRLF;
+                    $temp    = '';
+                    $tempLen = 0;
+                }
+
+                // Add the character to our temporary line
+                $temp .= $char;
+                $tempLen += $charLen;
+            }
+
+            // Add our completed line to the output
+            $output .= $temp . $this->CRLF;
+        }
+
+        // get rid of extra CRLF tacked onto the end
+        return static::substr($output, 0, static::strlen($this->CRLF) * -1);
+    }
+
+    /**
+     * Performs "Q Encoding" on a string for use in email headers.
+     * It's related but not identical to quoted-printable, so it has its
+     * own method.
+     *
+     * @param string $str
+     *
+     * @return string
+     */
+    protected function prepQEncoding($str)
+    {
+        $str = str_replace(["\r", "\n"], '', $str);
+
+        if ($this->charset === 'UTF-8') {
+            // Note: We used to have mb_encode_mimeheader() as the first choice
+            // here, but it turned out to be buggy and unreliable. DO NOT
+            // re-add it! -- Narf
+            if (extension_loaded('iconv')) {
+                $output = @iconv_mime_encode('', $str, [
+                    'scheme'           => 'Q',
+                    'line-length'      => 76,
+                    'input-charset'    => $this->charset,
+                    'output-charset'   => $this->charset,
+                    'line-break-chars' => $this->CRLF,
+                ]);
+
+                // There are reports that iconv_mime_encode() might fail and return FALSE
+                if ($output !== false) {
+                    // iconv_mime_encode() will always put a header field name.
+                    // We've passed it an empty one, but it still prepends our
+                    // encoded string with ': ', so we need to strip it.
+                    return static::substr($output, 2);
+                }
+
+                $chars = iconv_strlen($str, 'UTF-8');
+            } elseif (extension_loaded('mbstring')) {
+                $chars = mb_strlen($str, 'UTF-8');
+            }
+        }
+
+        $chars ??= static::strlen($str);
+
+        $output = '=?' . $this->charset . '?Q?';
+
+        for ($i = 0, $length = static::strlen($output); $i < $chars; $i++) {
+            $chr = ($this->charset === 'UTF-8' && extension_loaded('iconv')) ? '=' . implode('=', str_split(strtoupper(bin2hex(iconv_substr($str, $i, 1, $this->charset))), 2)) : '=' . strtoupper(bin2hex($str[$i]));
+
+            // RFC 2045 sets a limit of 76 characters per line.
+            // We'll append ?= to the end of each line though.
+            if ($length + ($l = static::strlen($chr)) > 74) {
+                $output .= '?=' . $this->CRLF // EOL
+                    . ' =?' . $this->charset . '?Q?' . $chr; // New line
+
+                $length = 6 + static::strlen($this->charset) + $l; // Reset the length for the new line
+            } else {
+                $output .= $chr;
+                $length += $l;
+            }
+        }
+
+        // End the header
+        return $output . '?=';
     }
 
     /**
@@ -972,28 +1497,42 @@ class Email
      */
     public function send($autoClear = true)
     {
-        if (!isset($this->headers['From']) && !empty($this->fromEmail)) {
+        if (! isset($this->headers['From']) && $this->fromEmail !== null && $this->fromEmail !== '') {
             $this->setFrom($this->fromEmail, $this->fromName);
         }
 
-        if (!isset($this->headers['From'])) {
+        if (! isset($this->headers['From'])) {
             $this->setErrorMessage(lang('Email.noFrom'));
 
             return false;
         }
 
-        if (false === $this->replyToFlag) {
+        if ($this->replyToFlag === false) {
             $this->setReplyTo($this->headers['From']);
         }
 
         if (
-            empty($this->recipients) && !isset($this->headers['To'])
-            && empty($this->BCCArray) && !isset($this->headers['Bcc'])
-            && !isset($this->headers['Cc'])
+            $this->recipients === [] && ! isset($this->headers['To'])
+            && $this->BCCArray === [] && ! isset($this->headers['Bcc'])
+            && ! isset($this->headers['Cc'])
         ) {
             $this->setErrorMessage(lang('Email.noRecipients'));
 
             return false;
+        }
+
+        // Only SMTP writes raw addresses into protocol commands. Other protocols
+        // pass them through setHeader() or mail(), which neutralize line breaks.
+        if ($this->getProtocol() === 'smtp') {
+            foreach ([$this->recipients, $this->CCArray, $this->BCCArray] as $addresses) {
+                foreach ($addresses as $address) {
+                    if (strpbrk($address, "\r\n") !== false) {
+                        $this->setErrorMessage(lang('Email.invalidAddress', [addcslashes($address, "\r\n")]));
+
+                        return false;
+                    }
+                }
+            }
         }
 
         $this->buildHeaders();
@@ -1025,17 +1564,19 @@ class Email
     }
 
     /**
-     * Batch Bcc Send. Sends groups of BCCs in batches.
+     * Batch Bcc Send. Sends groups of BCCs in batches
+     *
+     * @return void
      */
-    public function batchBCCSend(): void
+    public function batchBCCSend()
     {
         $float = $this->BCCBatchSize - 1;
-        $set = '';
+        $set   = '';
         $chunk = [];
 
-        for ($i = 0, $c = count($this->BCCArray); $i < $c; ++$i) {
+        for ($i = 0, $c = count($this->BCCArray); $i < $c; $i++) {
             if (isset($this->BCCArray[$i])) {
-                $set .= ', '.$this->BCCArray[$i];
+                $set .= ', ' . $this->BCCArray[$i];
             }
 
             if ($i === $float) {
@@ -1049,11 +1590,11 @@ class Email
             }
         }
 
-        for ($i = 0, $c = count($chunk); $i < $c; ++$i) {
+        for ($i = 0, $c = count($chunk); $i < $c; $i++) {
             unset($this->headers['Bcc']);
             $bcc = $this->cleanEmail($this->stringToArray($chunk[$i]));
 
-            if ('smtp' !== $this->protocol) {
+            if ($this->protocol !== 'smtp') {
                 $this->setHeader('Bcc', implode(', ', $bcc));
             } else {
                 $this->BCCArray = $bcc;
@@ -1069,624 +1610,11 @@ class Email
     }
 
     /**
-     * @param array|string $include List of raw data chunks to include in the output
-     *                              Valid options are: 'headers', 'subject', 'body'
+     * Unwrap special elements
      *
-     * @return string
+     * @return void
      */
-    public function printDebugger($include = ['headers', 'subject', 'body'])
-    {
-        $msg = implode('', $this->debugMessage);
-
-        // Determine which parts of our raw data needs to be printed
-        $rawData = '';
-
-        if (!is_array($include)) {
-            $include = [$include];
-        }
-
-        if (in_array('headers', $include, true)) {
-            $rawData = htmlspecialchars($this->headerStr)."\n";
-        }
-        if (in_array('subject', $include, true)) {
-            $rawData .= htmlspecialchars($this->subject)."\n";
-        }
-        if (in_array('body', $include, true)) {
-            $rawData .= htmlspecialchars($this->finalBody);
-        }
-
-        return $msg.('' === $rawData ? '' : '<pre>'.$rawData.'</pre>');
-    }
-
-    /**
-     * @param array|string $email
-     *
-     * @return array
-     */
-    protected function stringToArray($email)
-    {
-        if (!is_array($email)) {
-            return (str_contains($email, ',')) ? preg_split('/[\s,]/', $email, -1, PREG_SPLIT_NO_EMPTY) : (array) trim($email);
-        }
-
-        return $email;
-    }
-
-    /**
-     * @return string
-     */
-    protected function getMessageID()
-    {
-        $from = str_replace(['>', '<'], '', $this->headers['Return-Path']);
-
-        return '<'.uniqid('', true).strstr($from, '@').'>';
-    }
-
-    /**
-     * @return string
-     */
-    protected function getProtocol()
-    {
-        $this->protocol = strtolower($this->protocol);
-
-        if (!in_array($this->protocol, $this->protocols, true)) {
-            $this->protocol = 'mail';
-        }
-
-        return $this->protocol;
-    }
-
-    /**
-     * @return string
-     */
-    protected function getEncoding()
-    {
-        if (!in_array($this->encoding, $this->bitDepths, true)) {
-            $this->encoding = '8bit';
-        }
-
-        foreach ($this->baseCharsets as $charset) {
-            if (str_starts_with($this->charset, $charset)) {
-                $this->encoding = '7bit';
-
-                break;
-            }
-        }
-
-        return $this->encoding;
-    }
-
-    /**
-     * @return string
-     */
-    protected function getContentType()
-    {
-        if ('html' === $this->mailType) {
-            return empty($this->attachments) ? 'html' : 'html-attach';
-        }
-
-        if ('text' === $this->mailType && !empty($this->attachments)) {
-            return 'plain-attach';
-        }
-
-        return 'plain';
-    }
-
-    /**
-     * Set RFC 822 Date.
-     *
-     * @return string
-     */
-    protected function setDate()
-    {
-        $timezone = date('Z');
-        $operator = ('-' === $timezone[0]) ? '-' : '+';
-        $timezone = abs((int) $timezone);
-        $timezone = floor($timezone / 3600) * 100 + ($timezone % 3600) / 60;
-
-        return sprintf('%s %s%04d', date('D, j M Y H:i:s'), $operator, $timezone);
-    }
-
-    /**
-     * @return string
-     */
-    protected function getMimeMessage()
-    {
-        return 'This is a multi-part message in MIME format.'.$this->newline.'Your email application may not support this format.';
-    }
-
-    /**
-     * Build alternative plain text message.
-     *
-     * Provides the raw message for use in plain-text headers of
-     * HTML-formatted emails.
-     *
-     * If the user hasn't specified his own alternative message
-     * it creates one by stripping the HTML
-     *
-     * @return string
-     */
-    protected function getAltMessage()
-    {
-        if (!empty($this->altMessage)) {
-            return ($this->wordWrap) ? $this->wordWrap($this->altMessage, 76) : $this->altMessage;
-        }
-
-        $body = preg_match('/\<body.*?\>(.*)\<\/body\>/si', $this->body, $match) ? $match[1] : $this->body;
-        $body = str_replace("\t", '', preg_replace('#<!--(.*)--\>#', '', trim(strip_tags($body))));
-
-        for ($i = 20; $i >= 3; --$i) {
-            $body = str_replace(str_repeat("\n", $i), "\n\n", $body);
-        }
-
-        $body = preg_replace('| +|', ' ', $body);
-
-        return ($this->wordWrap) ? $this->wordWrap($body, 76) : $body;
-    }
-
-    /**
-     * Build final headers.
-     */
-    protected function buildHeaders(): void
-    {
-        $this->setHeader('User-Agent', $this->userAgent);
-        $this->setHeader('X-Sender', $this->cleanEmail($this->headers['From']));
-        $this->setHeader('X-Mailer', $this->userAgent);
-        $this->setHeader('X-Priority', $this->priorities[$this->priority]);
-        $this->setHeader('Message-ID', $this->getMessageID());
-        $this->setHeader('Mime-Version', '1.0');
-    }
-
-    /**
-     * Write Headers as a string.
-     */
-    protected function writeHeaders(): void
-    {
-        if ('mail' === $this->protocol && isset($this->headers['Subject'])) {
-            $this->subject = $this->headers['Subject'];
-            unset($this->headers['Subject']);
-        }
-
-        reset($this->headers);
-        $this->headerStr = '';
-
-        foreach ($this->headers as $key => $val) {
-            $val = trim($val);
-
-            if ('' !== $val) {
-                $this->headerStr .= $key.': '.$val.$this->newline;
-            }
-        }
-
-        if ('mail' === $this->getProtocol()) {
-            $this->headerStr = rtrim($this->headerStr);
-        }
-    }
-
-    /**
-     * Build Final Body and attachments.
-     */
-    protected function buildMessage(): void
-    {
-        if (true === $this->wordWrap && 'html' !== $this->mailType) {
-            $this->body = $this->wordWrap($this->body);
-        }
-
-        $this->writeHeaders();
-        $hdr = ('mail' === $this->getProtocol()) ? $this->newline : '';
-        $body = '';
-
-        switch ($this->getContentType()) {
-            case 'plain':
-                $hdr .= 'Content-Type: text/plain; charset='
-                    .$this->charset
-                    .$this->newline
-                    .'Content-Transfer-Encoding: '
-                    .$this->getEncoding();
-
-                if ('mail' === $this->getProtocol()) {
-                    $this->headerStr .= $hdr;
-                    $this->finalBody = $this->body;
-                } else {
-                    $this->finalBody = $hdr.$this->newline.$this->newline.$this->body;
-                }
-
-                return;
-
-            case 'html':
-                $boundary = uniqid('B_ALT_', true);
-
-                if (false === $this->sendMultipart) {
-                    $hdr .= 'Content-Type: text/html; charset='
-                        .$this->charset.$this->newline
-                        .'Content-Transfer-Encoding: quoted-printable';
-                } else {
-                    $hdr .= 'Content-Type: multipart/alternative; boundary="'.$boundary.'"';
-                    $body .= $this->getMimeMessage().$this->newline.$this->newline
-                        .'--'.$boundary.$this->newline
-                        .'Content-Type: text/plain; charset='.$this->charset.$this->newline
-                        .'Content-Transfer-Encoding: '.$this->getEncoding().$this->newline.$this->newline
-                        .$this->getAltMessage().$this->newline.$this->newline
-                        .'--'.$boundary.$this->newline
-                        .'Content-Type: text/html; charset='.$this->charset.$this->newline
-                        .'Content-Transfer-Encoding: quoted-printable'.$this->newline.$this->newline;
-                }
-
-                $this->finalBody = $body.$this->prepQuotedPrintable($this->body).$this->newline.$this->newline;
-
-                if ('mail' === $this->getProtocol()) {
-                    $this->headerStr .= $hdr;
-                } else {
-                    $this->finalBody = $hdr.$this->newline.$this->newline.$this->finalBody;
-                }
-
-                if (false !== $this->sendMultipart) {
-                    $this->finalBody .= '--'.$boundary.'--';
-                }
-
-                return;
-
-            case 'plain-attach':
-                $boundary = uniqid('B_ATC_', true);
-                $hdr .= 'Content-Type: multipart/mixed; boundary="'.$boundary.'"';
-
-                if ('mail' === $this->getProtocol()) {
-                    $this->headerStr .= $hdr;
-                }
-
-                $body .= $this->getMimeMessage().$this->newline
-                    .$this->newline
-                    .'--'.$boundary.$this->newline
-                    .'Content-Type: text/plain; charset='.$this->charset.$this->newline
-                    .'Content-Transfer-Encoding: '.$this->getEncoding().$this->newline
-                    .$this->newline
-                    .$this->body.$this->newline.$this->newline;
-
-                $this->appendAttachments($body, $boundary);
-
-                break;
-
-            case 'html-attach':
-                $altBoundary = uniqid('B_ALT_', true);
-                $lastBoundary = null;
-
-                if ($this->attachmentsHaveMultipart('mixed')) {
-                    $atcBoundary = uniqid('B_ATC_', true);
-                    $hdr .= 'Content-Type: multipart/mixed; boundary="'.$atcBoundary.'"';
-                    $lastBoundary = $atcBoundary;
-                }
-
-                if ($this->attachmentsHaveMultipart('related')) {
-                    $relBoundary = uniqid('B_REL_', true);
-
-                    $relBoundaryHeader = 'Content-Type: multipart/related; boundary="'.$relBoundary.'"';
-
-                    if (isset($lastBoundary)) {
-                        $body .= '--'.$lastBoundary.$this->newline.$relBoundaryHeader;
-                    } else {
-                        $hdr .= $relBoundaryHeader;
-                    }
-
-                    $lastBoundary = $relBoundary;
-                }
-
-                if ('mail' === $this->getProtocol()) {
-                    $this->headerStr .= $hdr;
-                }
-
-                if (static::strlen($body) > 0) {
-                    $body .= $this->newline.$this->newline;
-                }
-
-                $body .= $this->getMimeMessage().$this->newline.$this->newline
-                    .'--'.$lastBoundary.$this->newline
-                    .'Content-Type: multipart/alternative; boundary="'.$altBoundary.'"'.$this->newline.$this->newline
-                    .'--'.$altBoundary.$this->newline
-                    .'Content-Type: text/plain; charset='.$this->charset.$this->newline
-                    .'Content-Transfer-Encoding: '.$this->getEncoding().$this->newline.$this->newline
-                    .$this->getAltMessage().$this->newline.$this->newline
-                    .'--'.$altBoundary.$this->newline
-                    .'Content-Type: text/html; charset='.$this->charset.$this->newline
-                    .'Content-Transfer-Encoding: quoted-printable'.$this->newline.$this->newline
-                    .$this->prepQuotedPrintable($this->body).$this->newline.$this->newline
-                    .'--'.$altBoundary.'--'.$this->newline.$this->newline;
-
-                if (isset($relBoundary)) {
-                    $body .= $this->newline.$this->newline;
-                    $this->appendAttachments($body, $relBoundary, 'related');
-                }
-
-                // multipart/mixed attachments
-                if (isset($atcBoundary)) {
-                    $body .= $this->newline.$this->newline;
-                    $this->appendAttachments($body, $atcBoundary, 'mixed');
-                }
-
-                break;
-        }
-
-        $this->finalBody = ('mail' === $this->getProtocol()) ? $body : $hdr.$this->newline.$this->newline.$body;
-    }
-
-    /**
-     * @param mixed $type
-     *
-     * @return bool
-     */
-    protected function attachmentsHaveMultipart($type)
-    {
-        foreach ($this->attachments as &$attachment) {
-            if ($attachment['multipart'] === $type) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param string      $body      Message body to append to
-     * @param string      $boundary  Multipart boundary
-     * @param null|string $multipart When provided, only attachments of this type will be processed
-     */
-    protected function appendAttachments(&$body, $boundary, $multipart = null): void
-    {
-        foreach ($this->attachments as $attachment) {
-            if (isset($multipart) && $attachment['multipart'] !== $multipart) {
-                continue;
-            }
-
-            $name = $attachment['name'][1] ?? basename($attachment['name'][0]);
-            $body .= '--'.$boundary.$this->newline
-                .'Content-Type: '.$attachment['type'].'; name="'.$name.'"'.$this->newline
-                .'Content-Disposition: '.$attachment['disposition'].';'.$this->newline
-                .'Content-Transfer-Encoding: base64'.$this->newline
-                .(empty($attachment['cid']) ? '' : 'Content-ID: <'.$attachment['cid'].'>'.$this->newline)
-                .$this->newline
-                .$attachment['content'].$this->newline;
-        }
-
-        // $name won't be set if no attachments were appended,
-        // and therefore a boundary wouldn't be necessary
-        if (!empty($name)) {
-            $body .= '--'.$boundary.'--';
-        }
-    }
-
-    /**
-     * Prepares string for Quoted-Printable Content-Transfer-Encoding
-     * Refer to RFC 2045 http://www.ietf.org/rfc/rfc2045.txt.
-     *
-     * @param string $str
-     *
-     * @return string
-     */
-    protected function prepQuotedPrintable($str)
-    {
-        // ASCII code numbers for "safe" characters that can always be
-        // used literally, without encoding, as described in RFC 2049.
-        // http://www.ietf.org/rfc/rfc2049.txt
-        static $asciiSafeChars = [
-            // ' (  )   +   ,   -   .   /   :   =   ?
-            39,
-            40,
-            41,
-            43,
-            44,
-            45,
-            46,
-            47,
-            58,
-            61,
-            63,
-            // numbers
-            48,
-            49,
-            50,
-            51,
-            52,
-            53,
-            54,
-            55,
-            56,
-            57,
-            // upper-case letters
-            65,
-            66,
-            67,
-            68,
-            69,
-            70,
-            71,
-            72,
-            73,
-            74,
-            75,
-            76,
-            77,
-            78,
-            79,
-            80,
-            81,
-            82,
-            83,
-            84,
-            85,
-            86,
-            87,
-            88,
-            89,
-            90,
-            // lower-case letters
-            97,
-            98,
-            99,
-            100,
-            101,
-            102,
-            103,
-            104,
-            105,
-            106,
-            107,
-            108,
-            109,
-            110,
-            111,
-            112,
-            113,
-            114,
-            115,
-            116,
-            117,
-            118,
-            119,
-            120,
-            121,
-            122,
-        ];
-
-        // We are intentionally wrapping so mail servers will encode characters
-        // properly and MUAs will behave, so {unwrap} must go!
-        $str = str_replace(['{unwrap}', '{/unwrap}'], '', $str);
-
-        // RFC 2045 specifies CRLF as "\r\n".
-        // However, many developers choose to override that and violate
-        // the RFC rules due to (apparently) a bug in MS Exchange,
-        // which only works with "\n".
-        if ("\r\n" === $this->CRLF) {
-            return quoted_printable_encode($str);
-        }
-
-        // Reduce multiple spaces & remove nulls
-        $str = preg_replace(['| +|', '/\x00+/'], [' ', ''], $str);
-
-        // Standardize newlines
-        if (str_contains($str, "\r")) {
-            $str = str_replace(["\r\n", "\r"], "\n", $str);
-        }
-
-        $escape = '=';
-        $output = '';
-
-        foreach (explode("\n", $str) as $line) {
-            $length = static::strlen($line);
-            $temp = '';
-
-            // Loop through each character in the line to add soft-wrap
-            // characters at the end of a line " =\r\n" and add the newly
-            // processed line(s) to the output (see comment on $crlf class property)
-            for ($i = 0; $i < $length; ++$i) {
-                // Grab the next character
-                $char = $line[$i];
-                $ascii = ord($char);
-
-                // Convert spaces and tabs but only if it's the end of the line
-                if (32 === $ascii || 9 === $ascii) {
-                    if ($i === ($length - 1)) {
-                        $char = $escape.sprintf('%02s', dechex($ascii));
-                    }
-                }
-                // DO NOT move this below the $ascii_safe_chars line!
-                //
-                // = (equals) signs are allowed by RFC2049, but must be encoded
-                // as they are the encoding delimiter!
-                elseif (61 === $ascii) {
-                    $char = $escape.strtoupper(sprintf('%02s', dechex($ascii)));  // =3D
-                } elseif (!in_array($ascii, $asciiSafeChars, true)) {
-                    $char = $escape.strtoupper(sprintf('%02s', dechex($ascii)));
-                }
-
-                // If we're at the character limit, add the line to the output,
-                // reset our temp variable, and keep on chuggin'
-                if ((static::strlen($temp) + static::strlen($char)) >= 76) {
-                    $output .= $temp.$escape.$this->CRLF;
-                    $temp = '';
-                }
-
-                // Add the character to our temporary line
-                $temp .= $char;
-            }
-
-            // Add our completed line to the output
-            $output .= $temp.$this->CRLF;
-        }
-
-        // get rid of extra CRLF tacked onto the end
-        return static::substr($output, 0, static::strlen($this->CRLF) * -1);
-    }
-
-    /**
-     * Performs "Q Encoding" on a string for use in email headers.
-     * It's related but not identical to quoted-printable, so it has its
-     * own method.
-     *
-     * @param string $str
-     *
-     * @return string
-     */
-    protected function prepQEncoding($str)
-    {
-        $str = str_replace(["\r", "\n"], '', $str);
-
-        if ('UTF-8' === $this->charset) {
-            // Note: We used to have mb_encode_mimeheader() as the first choice
-            // here, but it turned out to be buggy and unreliable. DO NOT
-            // re-add it! -- Narf
-            if (extension_loaded('iconv')) {
-                $output = @iconv_mime_encode('', $str, [
-                    'scheme' => 'Q',
-                    'line-length' => 76,
-                    'input-charset' => $this->charset,
-                    'output-charset' => $this->charset,
-                    'line-break-chars' => $this->CRLF,
-                ]);
-
-                // There are reports that iconv_mime_encode() might fail and return FALSE
-                if (false !== $output) {
-                    // iconv_mime_encode() will always put a header field name.
-                    // We've passed it an empty one, but it still prepends our
-                    // encoded string with ': ', so we need to strip it.
-                    return static::substr($output, 2);
-                }
-
-                $chars = iconv_strlen($str, 'UTF-8');
-            } elseif (extension_loaded('mbstring')) {
-                $chars = mb_strlen($str, 'UTF-8');
-            }
-        }
-
-        // We might already have this set for UTF-8
-        if (!isset($chars)) {
-            $chars = static::strlen($str);
-        }
-
-        $output = '=?'.$this->charset.'?Q?';
-
-        for ($i = 0, $length = static::strlen($output); $i < $chars; ++$i) {
-            $chr = ('UTF-8' === $this->charset && extension_loaded('iconv')) ? '='.implode('=', str_split(strtoupper(bin2hex(iconv_substr($str, $i, 1, $this->charset))), 2)) : '='.strtoupper(bin2hex($str[$i]));
-
-            // RFC 2045 sets a limit of 76 characters per line.
-            // We'll append ?= to the end of each line though.
-            if ($length + ($l = static::strlen($chr)) > 74) {
-                $output .= '?='.$this->CRLF // EOL
-                    .' =?'.$this->charset.'?Q?'.$chr; // New line
-
-                $length = 6 + static::strlen($this->charset) + $l; // Reset the length for the new line
-            } else {
-                $output .= $chr;
-                $length += $l;
-            }
-        }
-
-        // End the header
-        return $output.'?=';
-    }
-
-    /**
-     * Unwrap special elements.
-     */
-    protected function unwrapSpecials(): void
+    protected function unwrapSpecials()
     {
         $this->finalBody = preg_replace_callback(
             '/\{unwrap\}(.*?)\{\/unwrap\}/si',
@@ -1696,7 +1624,7 @@ class Email
     }
 
     /**
-     * Strip line-breaks via callback.
+     * Strip line-breaks via callback
      *
      * @used-by unwrapSpecials()
      *
@@ -1714,28 +1642,28 @@ class Email
     }
 
     /**
-     * Spool mail to the mail server.
+     * Spool mail to the mail server
      *
      * @return bool
      */
     protected function spoolEmail()
     {
         $this->unwrapSpecials();
-        $protocol = $this->getProtocol();
+        $protocol           = $this->getProtocol();
         $upperFirstProtocol = ucfirst($protocol);
-        $method = 'sendWith'.$upperFirstProtocol;
+        $method             = 'sendWith' . $upperFirstProtocol;
 
         try {
             $success = $this->{$method}();
-        } catch (\ErrorException $e) {
+        } catch (ErrorException $e) {
             $success = false;
-            log_message('error', 'Email: '.$method.' throwed '.$e);
+            log_message('error', 'Email: ' . $method . ' threw ' . $e);
         }
 
-        if (!$success) {
-            $message = lang('Email.sendFailure'.('mail' === $protocol ? 'PHPMail' : $upperFirstProtocol));
+        if (! $success) {
+            $message = lang('Email.sendFailure' . ($protocol === 'mail' ? 'PHPMail' : $upperFirstProtocol));
 
-            log_message('error', 'Email: '.$message);
+            log_message('error', 'Email: ' . $message);
             log_message('error', $this->printDebuggerRaw());
 
             $this->setErrorMessage($message);
@@ -1749,7 +1677,7 @@ class Email
     }
 
     /**
-     * Validate email for shell.
+     * Validate email for shell
      *
      * Applies stricter, shell-safe validation to email addresses.
      * Introduced to prevent RCE via sendmail's -f option.
@@ -1767,16 +1695,25 @@ class Email
      */
     protected function validateEmailForShell(&$email)
     {
+        // Same limit as isValidEmail(), checked before the address is altered so
+        // that a rejected address is returned unchanged.
+        // UTF-8 uses at most four bytes per character: 254 * 4 = 1,016.
+        $length = strlen($email);
+
+        if ($length > 254 && ($length > 1_016 || mb_strlen($email, 'UTF-8') > 254)) {
+            return false;
+        }
+
         if (function_exists('idn_to_ascii') && $atpos = strpos($email, '@')) {
             $email = static::substr($email, 0, ++$atpos)
-                .idn_to_ascii(static::substr($email, $atpos), 0, INTL_IDNA_VARIANT_UTS46);
+                . idn_to_ascii(static::substr($email, $atpos), 0, INTL_IDNA_VARIANT_UTS46);
         }
 
         return filter_var($email, FILTER_VALIDATE_EMAIL) === $email && preg_match('#\A[a-z0-9._+-]+@[a-z0-9.-]{1,253}\z#i', $email);
     }
 
     /**
-     * Send using mail().
+     * Send using mail()
      *
      * @return bool
      */
@@ -1788,17 +1725,17 @@ class Email
         // so this needs to be assigned to a variable
         $from = $this->cleanEmail($this->headers['Return-Path']);
 
-        if (!$this->validateEmailForShell($from)) {
+        if (! $this->validateEmailForShell($from)) {
             return mail($recipients, $this->subject, $this->finalBody, $this->headerStr);
         }
 
         // most documentation of sendmail using the "-f" flag lacks a space after it, however
         // we've encountered servers that seem to require it to be in place.
-        return mail($recipients, $this->subject, $this->finalBody, $this->headerStr, '-f '.$from);
+        return mail($recipients, $this->subject, $this->finalBody, $this->headerStr, '-f ' . $from);
     }
 
     /**
-     * Send using Sendmail.
+     * Send using Sendmail
      *
      * @return bool
      */
@@ -1808,9 +1745,9 @@ class Email
         // so this needs to be assigned to a variable
         $from = $this->cleanEmail($this->headers['From']);
 
-        $from = $this->validateEmailForShell($from) ? '-f '.$from : '';
+        $from = $this->validateEmailForShell($from) ? '-f ' . $from : '';
 
-        if (!function_usable('popen') || false === ($fp = @popen($this->mailPath.' -oi '.$from.' -t', 'w'))) {
+        if (! function_usable('popen') || false === ($fp = @popen($this->mailPath . ' -oi ' . $from . ' -t', 'w'))) {
             return false;
         }
 
@@ -1818,7 +1755,7 @@ class Email
         fwrite($fp, $this->finalBody);
         $status = pclose($fp);
 
-        if (0 !== $status) {
+        if ($status !== 0) {
             $this->setErrorMessage(lang('Email.exitStatus', [$status]));
             $this->setErrorMessage(lang('Email.noSocket'));
 
@@ -1829,30 +1766,30 @@ class Email
     }
 
     /**
-     * Send using SMTP.
+     * Send using SMTP
      *
      * @return bool
      */
     protected function sendWithSmtp()
     {
-        if ('' === $this->SMTPHost) {
+        if ($this->SMTPHost === '') {
             $this->setErrorMessage(lang('Email.noHostname'));
 
             return false;
         }
 
-        if (!$this->SMTPConnect() || !$this->SMTPAuthenticate()) {
+        if (! $this->SMTPConnect() || ! $this->SMTPAuthenticate()) {
             return false;
         }
 
-        if (!$this->sendCommand('from', $this->cleanEmail($this->headers['From']))) {
+        if (! $this->sendCommand('from', $this->cleanEmail($this->headers['From']))) {
             $this->SMTPEnd();
 
             return false;
         }
 
         foreach ($this->recipients as $val) {
-            if (!$this->sendCommand('to', $val)) {
+            if (! $this->sendCommand('to', $val)) {
                 $this->SMTPEnd();
 
                 return false;
@@ -1860,7 +1797,7 @@ class Email
         }
 
         foreach ($this->CCArray as $val) {
-            if ('' !== $val && !$this->sendCommand('to', $val)) {
+            if ($val !== '' && ! $this->sendCommand('to', $val)) {
                 $this->SMTPEnd();
 
                 return false;
@@ -1868,27 +1805,27 @@ class Email
         }
 
         foreach ($this->BCCArray as $val) {
-            if ('' !== $val && !$this->sendCommand('to', $val)) {
+            if ($val !== '' && ! $this->sendCommand('to', $val)) {
                 $this->SMTPEnd();
 
                 return false;
             }
         }
 
-        if (!$this->sendCommand('data')) {
+        if (! $this->sendCommand('data')) {
             $this->SMTPEnd();
 
             return false;
         }
 
         // perform dot transformation on any lines that begin with a dot
-        $this->sendData($this->headerStr.preg_replace('/^\./m', '..$1', $this->finalBody));
-        $this->sendData($this->newline.'.');
+        $this->sendData($this->headerStr . preg_replace('/^\./m', '..$1', $this->finalBody));
+        $this->sendData($this->newline . '.');
         $reply = $this->getSMTPData();
         $this->setErrorMessage($reply);
         $this->SMTPEnd();
 
-        if (!str_starts_with($reply, '250')) {
+        if (! str_starts_with($reply, '250')) {
             $this->setErrorMessage(lang('Email.SMTPError', [$reply]));
 
             return false;
@@ -1898,9 +1835,11 @@ class Email
     }
 
     /**
-     * Shortcut to send RSET or QUIT depending on keep-alive.
+     * Shortcut to send RSET or QUIT depending on keep-alive
+     *
+     * @return void
      */
-    protected function SMTPEnd(): void
+    protected function SMTPEnd()
     {
         $this->sendCommand($this->SMTPKeepAlive ? 'reset' : 'quit');
     }
@@ -1910,7 +1849,7 @@ class Email
      */
     protected function SMTPConnect()
     {
-        if (is_resource($this->SMTPConnect)) {
+        if ($this->isSMTPConnected()) {
             return true;
         }
 
@@ -1918,24 +1857,24 @@ class Email
 
         // Connection to port 465 should use implicit TLS (without STARTTLS)
         // as per RFC 8314.
-        if (465 === $this->SMTPPort) {
+        if ($this->SMTPPort === 465) {
             $ssl = 'tls://';
         }
         // But if $SMTPCrypto is set to `ssl`, SSL can be used.
-        if ('ssl' === $this->SMTPCrypto) {
+        if ($this->SMTPCrypto === 'ssl') {
             $ssl = 'ssl://';
         }
 
         $this->SMTPConnect = fsockopen(
-            $ssl.$this->SMTPHost,
+            $ssl . $this->SMTPHost,
             $this->SMTPPort,
             $errno,
             $errstr,
             $this->SMTPTimeout,
         );
 
-        if (!is_resource($this->SMTPConnect)) {
-            $this->setErrorMessage(lang('Email.SMTPError', [$errno.' '.$errstr]));
+        if (! $this->isSMTPConnected()) {
+            $this->setErrorMessage(lang('Email.SMTPError', [$errno . ' ' . $errstr]));
 
             return false;
         }
@@ -1943,7 +1882,7 @@ class Email
         stream_set_timeout($this->SMTPConnect, $this->SMTPTimeout);
         $this->setErrorMessage($this->getSMTPData());
 
-        if ('tls' === $this->SMTPCrypto) {
+        if ($this->SMTPCrypto === 'tls') {
             $this->sendCommand('hello');
             $this->sendCommand('starttls');
             $crypto = stream_socket_enable_crypto(
@@ -1955,7 +1894,7 @@ class Email
                 | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT,
             );
 
-            if (true !== $crypto) {
+            if ($crypto !== true) {
                 $this->setErrorMessage(lang('Email.SMTPError', [$this->getSMTPData()]));
 
                 return false;
@@ -1973,56 +1912,55 @@ class Email
      */
     protected function sendCommand($cmd, $data = '')
     {
+        if (($cmd === 'from' || $cmd === 'to') && strpbrk($data, "\r\n") !== false) {
+            $this->setErrorMessage(lang('Email.invalidAddress', [addcslashes($data, "\r\n")]));
+
+            return false;
+        }
+
         switch ($cmd) {
             case 'hello':
-                if ($this->SMTPAuth || '8bit' === $this->getEncoding()) {
-                    $this->sendData('EHLO '.$this->getHostname());
+                if ($this->SMTPAuth || $this->getEncoding() === '8bit') {
+                    $this->sendData('EHLO ' . $this->getHostname());
                 } else {
-                    $this->sendData('HELO '.$this->getHostname());
+                    $this->sendData('HELO ' . $this->getHostname());
                 }
 
                 $resp = 250;
-
                 break;
 
             case 'starttls':
                 $this->sendData('STARTTLS');
                 $resp = 220;
-
                 break;
 
             case 'from':
-                $this->sendData('MAIL FROM:<'.$data.'>');
+                $this->sendData('MAIL FROM:<' . $data . '>');
                 $resp = 250;
-
                 break;
 
             case 'to':
                 if ($this->DSN) {
-                    $this->sendData('RCPT TO:<'.$data.'> NOTIFY=SUCCESS,DELAY,FAILURE ORCPT=rfc822;'.$data);
+                    $this->sendData('RCPT TO:<' . $data . '> NOTIFY=SUCCESS,DELAY,FAILURE ORCPT=rfc822;' . $data);
                 } else {
-                    $this->sendData('RCPT TO:<'.$data.'>');
+                    $this->sendData('RCPT TO:<' . $data . '>');
                 }
                 $resp = 250;
-
                 break;
 
             case 'data':
                 $this->sendData('DATA');
                 $resp = 354;
-
                 break;
 
             case 'reset':
                 $this->sendData('RSET');
                 $resp = 250;
-
                 break;
 
             case 'quit':
                 $this->sendData('QUIT');
                 $resp = 221;
-
                 break;
 
             default:
@@ -2031,16 +1969,16 @@ class Email
 
         $reply = $this->getSMTPData();
 
-        $this->debugMessage[] = '<pre>'.$cmd.': '.$reply.'</pre>';
-        $this->debugMessageRaw[] = $cmd.': '.$reply;
+        $this->debugMessage[]    = '<pre>' . $cmd . ': ' . $reply . '</pre>';
+        $this->debugMessageRaw[] = $cmd . ': ' . $reply;
 
-        if (null === $resp || ((int) static::substr($reply, 0, 3) !== $resp)) {
+        if ($resp === null || ((int) static::substr($reply, 0, 3) !== $resp)) {
             $this->setErrorMessage(lang('Email.SMTPError', [$reply]));
 
             return false;
         }
 
-        if ('quit' === $cmd) {
+        if ($cmd === 'quit') {
             fclose($this->SMTPConnect);
         }
 
@@ -2052,49 +1990,76 @@ class Email
      */
     protected function SMTPAuthenticate()
     {
-        if (!$this->SMTPAuth) {
+        if (! $this->SMTPAuth) {
             return true;
         }
 
-        if ('' === $this->SMTPUser && '' === $this->SMTPPass) {
+        // If no username or password is set
+        if ($this->SMTPUser === '' || $this->SMTPPass === '') {
             $this->setErrorMessage(lang('Email.noSMTPAuth'));
 
             return false;
         }
 
-        $this->sendData('AUTH LOGIN');
+        // normalize in case user entered capital words LOGIN/PLAIN
+        $this->SMTPAuthMethod = strtolower($this->SMTPAuthMethod);
+
+        // Validate supported authentication methods
+        if (! in_array($this->SMTPAuthMethod, ['login', 'plain'], true)) {
+            $this->setErrorMessage(lang('Email.invalidSMTPAuthMethod', [$this->SMTPAuthMethod]));
+
+            return false;
+        }
+
+        $upperAuthMethod = strtoupper($this->SMTPAuthMethod);
+        // send initial 'AUTH' command
+        $this->sendData('AUTH ' . $upperAuthMethod);
         $reply = $this->getSMTPData();
 
         if (str_starts_with($reply, '503')) {    // Already authenticated
             return true;
         }
 
-        if (!str_starts_with($reply, '334')) {
-            $this->setErrorMessage(lang('Email.failedSMTPLogin', [$reply]));
+        // if 'AUTH' command is unsuported by the server
+        if (! str_starts_with($reply, '334')) {
+            $this->setErrorMessage(lang('Email.failureSMTPAuthMethod', [$upperAuthMethod]));
 
             return false;
         }
 
-        $this->sendData(base64_encode($this->SMTPUser));
-        $reply = $this->getSMTPData();
+        switch ($this->SMTPAuthMethod) {
+            case 'login':
+                $this->sendData(base64_encode($this->SMTPUser));
+                $reply = $this->getSMTPData();
 
-        if (!str_starts_with($reply, '334')) {
-            $this->setErrorMessage(lang('Email.SMTPAuthUsername', [$reply]));
+                if (! str_starts_with($reply, '334')) {
+                    $this->setErrorMessage(lang('Email.SMTPAuthUsername', [$reply]));
 
-            return false;
+                    return false;
+                }
+
+                $this->sendData(base64_encode($this->SMTPPass));
+                break;
+
+            case 'plain':
+                // send credentials as the single second command
+                $authString = "\0" . $this->SMTPUser . "\0" . $this->SMTPPass;
+
+                $this->sendData(base64_encode($authString));
+                break;
         }
 
-        $this->sendData(base64_encode($this->SMTPPass));
         $reply = $this->getSMTPData();
+        if (! str_starts_with($reply, '235')) {  // Authentication failed
+            $errorMessage = $this->SMTPAuthMethod === 'plain' ? 'Email.SMTPAuthCredentials' : 'Email.SMTPAuthPassword';
 
-        if (!str_starts_with($reply, '235')) {
-            $this->setErrorMessage(lang('Email.SMTPAuthPassword', [$reply]));
+            $this->setErrorMessage(lang($errorMessage, [$reply]));
 
             return false;
         }
 
         if ($this->SMTPKeepAlive) {
-            $this->SMTPAuth = false;
+            $this->SMTPAuth = false; // Prevent re-authentication for keep-alive sessions
         }
 
         return true;
@@ -2117,8 +2082,8 @@ class Email
             }
 
             // See https://bugs.php.net/bug.php?id=39598 and http://php.net/manual/en/function.fwrite.php#96951
-            if (0 === $result) {
-                if (0 === $timestamp) {
+            if ($result === 0) {
+                if ($timestamp === 0) {
                     $timestamp = Time::now()->getTimestamp();
                 } elseif ($timestamp < (Time::now()->getTimestamp() - $this->SMTPTimeout)) {
                     $result = false;
@@ -2134,7 +2099,7 @@ class Email
             $timestamp = 0;
         }
 
-        if (!is_int($result)) {
+        if (! is_int($result)) {
             $this->setErrorMessage(lang('Email.SMTPDataFailure', [$data]));
 
             return false;
@@ -2153,7 +2118,7 @@ class Email
         while ($str = fgets($this->SMTPConnect, 512)) {
             $data .= $str;
 
-            if (' ' === $str[3]) {
+            if ($str[3] === ' ') {
                 break;
             }
         }
@@ -2173,16 +2138,20 @@ class Email
      */
     protected function getHostname()
     {
-        if (isset($_SERVER['SERVER_NAME'])) {
-            return $_SERVER['SERVER_NAME'];
+        $superglobals = service('superglobals');
+
+        $serverName = $superglobals->server('SERVER_NAME');
+        if (! in_array($serverName, [null, ''], true)) {
+            return $serverName;
         }
 
-        if (isset($_SERVER['SERVER_ADDR'])) {
-            return '['.$_SERVER['SERVER_ADDR'].']';
+        $serverAddr = $superglobals->server('SERVER_ADDR');
+        if (! in_array($serverAddr, [null, ''], true)) {
+            return '[' . $serverAddr . ']';
         }
 
         $hostname = gethostname();
-        if (false !== $hostname) {
+        if ($hostname !== false) {
             return $hostname;
         }
 
@@ -2190,16 +2159,56 @@ class Email
     }
 
     /**
-     * @param string $msg
+     * @param list<string>|string $include List of raw data chunks to include in the output
+     *                                     Valid options are: 'headers', 'subject', 'body'
+     *
+     * @return string
      */
-    protected function setErrorMessage($msg): void
+    public function printDebugger($include = ['headers', 'subject', 'body'])
     {
-        $this->debugMessage[] = $msg.'<br>';
+        $msg = implode('', $this->debugMessage);
+
+        // Determine which parts of our raw data needs to be printed
+        $rawData = '';
+
+        if (! is_array($include)) {
+            $include = [$include];
+        }
+
+        if (in_array('headers', $include, true)) {
+            $rawData = htmlspecialchars($this->headerStr) . "\n";
+        }
+        if (in_array('subject', $include, true)) {
+            $rawData .= htmlspecialchars($this->subject) . "\n";
+        }
+        if (in_array('body', $include, true)) {
+            $rawData .= htmlspecialchars($this->finalBody);
+        }
+
+        return $msg . ($rawData === '' ? '' : '<pre>' . $rawData . '</pre>');
+    }
+
+    /**
+     * Returns raw debug messages
+     */
+    private function printDebuggerRaw(): string
+    {
+        return implode("\n", $this->debugMessageRaw);
+    }
+
+    /**
+     * @param string $msg
+     *
+     * @return void
+     */
+    protected function setErrorMessage($msg)
+    {
+        $this->debugMessage[]    = $msg . '<br>';
         $this->debugMessageRaw[] = $msg;
     }
 
     /**
-     * Mime Types.
+     * Mime Types
      *
      * @param string $ext
      *
@@ -2209,11 +2218,24 @@ class Email
     {
         $mime = Mimes::guessTypeFromExtension(strtolower($ext));
 
-        return !empty($mime) ? $mime : 'application/x-unknown-content-type';
+        return $mime ?? 'application/x-unknown-content-type';
+    }
+
+    public function __destruct()
+    {
+        if ($this->isSMTPConnected()) {
+            try {
+                $this->sendCommand('quit');
+            } catch (ErrorException $e) {
+                $protocol = $this->getProtocol();
+                $method   = 'sendWith' . ucfirst($protocol);
+                log_message('error', 'Email: ' . $method . ' threw ' . $e);
+            }
+        }
     }
 
     /**
-     * Byte-safe strlen().
+     * Byte-safe strlen()
      *
      * @param string $str
      *
@@ -2225,11 +2247,11 @@ class Email
     }
 
     /**
-     * Byte-safe substr().
+     * Byte-safe substr()
      *
      * @param string   $str
      * @param int      $start
-     * @param null|int $length
+     * @param int|null $length
      *
      * @return string
      */
@@ -2245,7 +2267,7 @@ class Email
     /**
      * Determines the values that should be stored in $archive.
      *
-     * @return array The updated archive values
+     * @return array<string, mixed> The updated archive values
      */
     protected function setArchiveValues(): array
     {
@@ -2260,10 +2282,14 @@ class Email
     }
 
     /**
-     * Returns raw debug messages.
+     * Checks if there is an active SMTP connection.
+     *
+     * @return bool True if SMTP connection is established and open, false otherwise
      */
-    private function printDebuggerRaw(): string
+    protected function isSMTPConnected(): bool
     {
-        return implode("\n", $this->debugMessageRaw);
+        return $this->SMTPConnect !== null
+            && $this->SMTPConnect !== false
+            && get_debug_type($this->SMTPConnect) !== 'resource (closed)';
     }
 }

@@ -17,9 +17,7 @@ use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Add Common Security Headers.
- *
- * @see SecureHeadersTest
+ * Add Common Security Headers
  */
 class SecureHeaders implements FilterInterface
 {
@@ -51,7 +49,7 @@ class SecureHeaders implements FilterInterface
     /**
      * We don't have anything to do here.
      *
-     * @param null|list<string> $arguments
+     * @param list<string>|null $arguments
      */
     public function before(RequestInterface $request, $arguments = null)
     {
@@ -61,7 +59,7 @@ class SecureHeaders implements FilterInterface
     /**
      * Add security headers.
      *
-     * @param null|list<string> $arguments
+     * @param list<string>|null $arguments
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {

@@ -16,20 +16,18 @@ namespace CodeIgniter\Events;
 use Config\Modules;
 
 /**
- * Events.
- *
- * @see EventsTest
+ * Events
  */
 class Events
 {
-    public const PRIORITY_LOW = 200;
+    public const PRIORITY_LOW    = 200;
     public const PRIORITY_NORMAL = 100;
-    public const PRIORITY_HIGH = 10;
+    public const PRIORITY_HIGH   = 10;
 
     /**
      * The list of listeners.
      *
-     * @var array
+     * @var array<string, array{0: bool, 1: list<int>, 2: list<callable(mixed): mixed>}>
      */
     protected static $listeners = [];
 
@@ -53,7 +51,7 @@ class Events
      * Stores information about the events
      * for display in the debug toolbar.
      *
-     * @var list<array<string, float|string>>
+     * @var list<array{start: float, end: float, event: string}>
      */
     protected static $performanceLog = [];
 
@@ -66,8 +64,10 @@ class Events
 
     /**
      * Ensures that we have a events file ready.
+     *
+     * @return void
      */
-    public static function initialize(): void
+    public static function initialize()
     {
         // Don't overwrite anything....
         if (static::$initialized) {
@@ -75,22 +75,19 @@ class Events
         }
 
         $config = new Modules();
-        $events = APPPATH.'Config'.DIRECTORY_SEPARATOR.'Events.php';
-        $files = [];
+        $events = APPPATH . 'Config' . DIRECTORY_SEPARATOR . 'Events.php';
+        $files  = [];
 
         if ($config->shouldDiscover('events')) {
             $files = service('locator')->search('Config/Events.php');
         }
 
-        $files = array_filter(array_map(static function (string $file): false|string {
-            if (is_file($file)) {
-                return realpath($file) ?: $file;
-            }
+        $files = array_filter(array_map(
+            realpath(...),
+            $files,
+        ));
 
-            return false; // @codeCoverageIgnore
-        }, $files));
-
-        static::$files = array_unique(array_merge($files, [$events]));
+        static::$files = array_values(array_unique(array_merge($files, [$events])));
 
         foreach (static::$files as $file) {
             include $file;
@@ -108,20 +105,22 @@ class Events
      *  Events::on('create', [$myInstance, 'myMethod']);  // Method on an existing instance
      *  Events::on('create', function() {});              // Closure
      *
-     * @param string   $eventName
-     * @param callable $callback
-     * @param int      $priority
+     * @param string                 $eventName
+     * @param callable(mixed): mixed $callback
+     * @param int                    $priority
+     *
+     * @return void
      */
-    public static function on($eventName, $callback, $priority = self::PRIORITY_NORMAL): void
+    public static function on($eventName, $callback, $priority = self::PRIORITY_NORMAL)
     {
-        if (!isset(static::$listeners[$eventName])) {
+        if (! isset(static::$listeners[$eventName])) {
             static::$listeners[$eventName] = [
                 true, // If there's only 1 item, it's sorted.
                 [$priority],
                 [$callback],
             ];
         } else {
-            static::$listeners[$eventName][0] = false; // Not sorted
+            static::$listeners[$eventName][0]   = false; // Not sorted
             static::$listeners[$eventName][1][] = $priority;
             static::$listeners[$eventName][2][] = $callback;
         }
@@ -134,12 +133,12 @@ class Events
      *  b) a method returns false, at which point execution of subscribers stops.
      *
      * @param string $eventName
-     * @param mixed  $arguments
+     * @param mixed  ...$arguments
      */
     public static function trigger($eventName, ...$arguments): bool
     {
         // Read in our Config/Events file so that we have them all!
-        if (!static::$initialized) {
+        if (! static::$initialized) {
             static::initialize();
         }
 
@@ -148,17 +147,17 @@ class Events
         foreach ($listeners as $listener) {
             $start = microtime(true);
 
-            $result = false === static::$simulate ? $listener(...$arguments) : true;
+            $result = static::$simulate === false ? $listener(...$arguments) : true;
 
             if (CI_DEBUG) {
                 static::$performanceLog[] = [
                     'start' => $start,
-                    'end' => microtime(true),
+                    'end'   => microtime(true),
                     'event' => $eventName,
                 ];
             }
 
-            if (false === $result) {
+            if ($result === false) {
                 return false;
             }
         }
@@ -171,15 +170,17 @@ class Events
      * sorted by priority.
      *
      * @param string $eventName
+     *
+     * @return list<callable(mixed): mixed>
      */
     public static function listeners($eventName): array
     {
-        if (!isset(static::$listeners[$eventName])) {
+        if (! isset(static::$listeners[$eventName])) {
             return [];
         }
 
         // The list is not sorted
-        if (!static::$listeners[$eventName][0]) {
+        if (! static::$listeners[$eventName][0]) {
             // Sort it!
             array_multisort(static::$listeners[$eventName][1], SORT_NUMERIC, static::$listeners[$eventName][2]);
 
@@ -196,11 +197,12 @@ class Events
      * If the listener couldn't be found, returns FALSE, else TRUE if
      * it was removed.
      *
-     * @param string $eventName
+     * @param string                 $eventName
+     * @param callable(mixed): mixed $listener
      */
     public static function removeListener($eventName, callable $listener): bool
     {
-        if (!isset(static::$listeners[$eventName])) {
+        if (! isset(static::$listeners[$eventName])) {
             return false;
         }
 
@@ -224,11 +226,13 @@ class Events
      * If the event_name is specified, only listeners for that event will be
      * removed, otherwise all listeners for all events are removed.
      *
-     * @param null|string $eventName
+     * @param string|null $eventName
+     *
+     * @return void
      */
-    public static function removeAllListeners($eventName = null): void
+    public static function removeAllListeners($eventName = null)
     {
-        if (null !== $eventName) {
+        if ($eventName !== null) {
             unset(static::$listeners[$eventName]);
         } else {
             static::$listeners = [];
@@ -237,8 +241,12 @@ class Events
 
     /**
      * Sets the path to the file that routes are read from.
+     *
+     * @param list<string> $files
+     *
+     * @return void
      */
-    public static function setFiles(array $files): void
+    public static function setFiles(array $files)
     {
         static::$files = $files;
     }
@@ -257,8 +265,10 @@ class Events
      * Turns simulation on or off. When on, events will not be triggered,
      * simply logged. Useful during testing when you don't actually want
      * the tests to run.
+     *
+     * @return void
      */
-    public static function simulate(bool $choice = true): void
+    public static function simulate(bool $choice = true)
     {
         static::$simulate = $choice;
     }
@@ -266,10 +276,29 @@ class Events
     /**
      * Getter for the performance log records.
      *
-     * @return list<array<string, float|string>>
+     * @return list<array{start: float, end: float, event: string}>
      */
     public static function getPerformanceLogs()
     {
         return static::$performanceLog;
+    }
+
+    /**
+     * Cleanup performance log and request-specific listeners for worker mode.
+     *
+     * Called at the END of each request to clean up state.
+     *
+     * @param list<string> $resetEventListeners Additional event names to reset.
+     */
+    public static function cleanupForWorkerMode(array $resetEventListeners = []): void
+    {
+        if (CI_DEBUG) {
+            static::$performanceLog = [];
+            static::removeAllListeners('DBQuery');
+        }
+
+        foreach ($resetEventListeners as $event) {
+            static::removeAllListeners($event);
+        }
     }
 }

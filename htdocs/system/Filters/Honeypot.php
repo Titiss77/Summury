@@ -19,23 +19,21 @@ use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Honeypot filter.
- *
- * @see HoneypotTest
+ * Honeypot filter
  */
 class Honeypot implements FilterInterface
 {
     /**
      * Checks if Honeypot field is empty, if not then the
-     * requester is a bot.
+     * requester is a bot
      *
-     * @param null|list<string> $arguments
+     * @param list<string>|null $arguments
      *
      * @throws HoneypotException
      */
     public function before(RequestInterface $request, $arguments = null)
     {
-        if (!$request instanceof IncomingRequest) {
+        if (! $request instanceof IncomingRequest) {
             return null;
         }
 
@@ -49,7 +47,7 @@ class Honeypot implements FilterInterface
     /**
      * Attach a honeypot to the current response.
      *
-     * @param null|list<string> $arguments
+     * @param list<string>|null $arguments
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {

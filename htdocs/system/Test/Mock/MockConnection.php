@@ -18,29 +18,40 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\BaseResult;
 use CodeIgniter\Database\Query;
 use CodeIgniter\Database\TableName;
+use stdClass;
 
 /**
  * @extends BaseConnection<object|resource, object|resource>
  */
 class MockConnection extends BaseConnection
 {
-    public $database;
-    public $lastQuery;
-
     /**
-     * @var array{connect?: mixed, execute?: bool|object}
+     * @var array{
+     *   connect?: false|list<false|object|resource>|object|resource,
+     *   execute?: false|object|resource,
+     * }
      */
     protected $returnValues = [];
 
     /**
-     * Database schema for Postgre and SQLSRV.
+     * Database schema for Postgre and SQLSRV
      *
      * @var string
      */
     protected $schema;
 
     /**
-     * @param mixed $return
+     * @var string
+     */
+    public $database;
+
+    /**
+     * @var Query
+     */
+    public $lastQuery;
+
+    /**
+     * @param false|list<false|object|resource>|object|resource $return
      *
      * @return $this
      */
@@ -59,21 +70,22 @@ class MockConnection extends BaseConnection
      * Should automatically handle different connections for read/write
      * queries if needed.
      *
-     * @param mixed ...$binds
+     * @param array<array-key, mixed>|string|null $binds
      *
-     * @return BaseResult|bool|Query
+     * @return BaseResult<object|resource, object|resource>|bool|Query
      *
      * @todo BC set $queryClass default as null in 4.1
      */
     public function query(string $sql, $binds = null, bool $setEscapeFlags = true, string $queryClass = '')
     {
+        /** @var class-string<Query> $queryClass */
         $queryClass = str_replace('Connection', 'Query', static::class);
 
         $query = new $queryClass($this);
 
         $query->setQuery($sql, $binds, $setEscapeFlags);
 
-        if ('' !== $this->swapPre && '' !== $this->DBPrefix) {
+        if ($this->swapPre !== '' && $this->DBPrefix !== '') {
             $query->swapPrefix($this->DBPrefix, $this->swapPre);
         }
 
@@ -81,23 +93,24 @@ class MockConnection extends BaseConnection
 
         $this->lastQuery = $query;
 
-        // Run the query
-        if (false === ($this->resultID = $this->simpleQuery($query->getQuery()))) {
+        $this->resultID = $this->simpleQuery($query->getQuery());
+
+        if ($this->resultID === false) {
             $query->setDuration($startTime, $startTime);
 
             // @todo deal with errors
-
             return false;
         }
 
         $query->setDuration($startTime);
 
         // resultID is not false, so it must be successful
-        if ($query->isWriteType($sql)) {
+        if ($query->isWriteType()) {
             return true;
         }
 
         // query is not write-type, so it must be read-type query; return QueryResult
+        /** @var class-string<BaseResult> $resultClass */
         $resultClass = str_replace('Connection', 'Result', static::class);
 
         return new $resultClass($this->connID, $this->resultID);
@@ -106,7 +119,7 @@ class MockConnection extends BaseConnection
     /**
      * Connect to the database.
      *
-     * @return mixed
+     * @return false|object|resource
      */
     public function connect(bool $persistent = false)
     {
@@ -115,7 +128,7 @@ class MockConnection extends BaseConnection
         if (is_array($return)) {
             // By removing the top item here, we can
             // get a different value for, say, testing failover connections.
-            $return = array_shift($this->returnValues['connect']);
+            return array_shift($this->returnValues['connect']);
         }
 
         return $return;
@@ -151,6 +164,16 @@ class MockConnection extends BaseConnection
     }
 
     /**
+     * Executes the query against the database.
+     *
+     * @return false|object|resource
+     */
+    protected function execute(string $sql)
+    {
+        return $this->returnValues['execute'];
+    }
+
+    /**
      * Returns the total number of rows affected by this query.
      */
     public function affectedRows(): int
@@ -161,40 +184,25 @@ class MockConnection extends BaseConnection
     /**
      * Returns the last error code and message.
      *
-     * Must return an array with keys 'code' and 'message':
-     *
-     *  return ['code' => null, 'message' => null);
+     * @return array{code: int, message: string}
      */
     public function error(): array
     {
         return [
-            'code' => 0,
+            'code'    => 0,
             'message' => '',
         ];
     }
 
-    /**
-     * Insert ID.
-     */
     public function insertID(): int
     {
-        return $this->connID->insert_id;
-    }
-
-    /**
-     * Executes the query against the database.
-     *
-     * @return bool|object
-     */
-    protected function execute(string $sql)
-    {
-        return $this->returnValues['execute'];
+        return 0;
     }
 
     /**
      * Generates the SQL for listing tables in a platform-dependent manner.
      *
-     * @param null|string $tableName if $tableName is provided will return only this table if exists
+     * @param string|null $tableName If $tableName is provided will return only this table if exists.
      */
     protected function _listTables(bool $constrainByPrefix = false, ?string $tableName = null): string
     {
@@ -211,16 +219,25 @@ class MockConnection extends BaseConnection
         return '';
     }
 
+    /**
+     * @return list<stdClass>
+     */
     protected function _fieldData(string $table): array
     {
         return [];
     }
 
+    /**
+     * @return array<string, stdClass>
+     */
     protected function _indexData(string $table): array
     {
         return [];
     }
 
+    /**
+     * @return array<string, stdClass>
+     */
     protected function _foreignKeyData(string $table): array
     {
         return [];
@@ -228,11 +245,15 @@ class MockConnection extends BaseConnection
 
     /**
      * Close the connection.
+     *
+     * @return void
      */
-    protected function _close(): void {}
+    protected function _close()
+    {
+    }
 
     /**
-     * Begin Transaction.
+     * Begin Transaction
      */
     protected function _transBegin(): bool
     {
@@ -240,7 +261,7 @@ class MockConnection extends BaseConnection
     }
 
     /**
-     * Commit Transaction.
+     * Commit Transaction
      */
     protected function _transCommit(): bool
     {
@@ -248,7 +269,7 @@ class MockConnection extends BaseConnection
     }
 
     /**
-     * Rollback Transaction.
+     * Rollback Transaction
      */
     protected function _transRollback(): bool
     {

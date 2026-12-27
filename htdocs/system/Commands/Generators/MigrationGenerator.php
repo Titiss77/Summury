@@ -28,35 +28,35 @@ class MigrationGenerator extends BaseCommand
     use GeneratorTrait;
 
     /**
-     * The Command's Group.
+     * The Command's Group
      *
      * @var string
      */
     protected $group = 'Generators';
 
     /**
-     * The Command's Name.
+     * The Command's Name
      *
      * @var string
      */
     protected $name = 'make:migration';
 
     /**
-     * The Command's Description.
+     * The Command's Description
      *
      * @var string
      */
     protected $description = 'Generates a new migration file.';
 
     /**
-     * The Command's Usage.
+     * The Command's Usage
      *
      * @var string
      */
     protected $usage = 'make:migration <name> [options]';
 
     /**
-     * The Command's Arguments.
+     * The Command's Arguments
      *
      * @var array<string, string>
      */
@@ -65,34 +65,52 @@ class MigrationGenerator extends BaseCommand
     ];
 
     /**
-     * The Command's Options.
+     * The Command's Options
      *
      * @var array<string, string>
      */
     protected $options = [
-        '--session' => 'Generates the migration file for database sessions.',
-        '--table' => 'Table name to use for database sessions. Default: "ci_sessions".',
-        '--dbgroup' => 'Database group to use for database sessions. Default: "default".',
+        '--session'   => 'Generates the migration file for database sessions.',
+        '--table'     => 'Table name to use for database sessions. Default: "ci_sessions".',
+        '--dbgroup'   => 'Database group to use for database sessions. Default: "default".',
         '--namespace' => 'Set root namespace. Default: "APP_NAMESPACE".',
-        '--suffix' => 'Append the component title to the class name (e.g. User => UserMigration).',
+        '--suffix'    => 'Append the component title to the class name (e.g. User => UserMigration).',
     ];
 
     /**
      * Actually execute a command.
      */
-    public function run(array $params): void
+    public function run(array $params)
     {
         $this->component = 'Migration';
         $this->directory = 'Database\Migrations';
-        $this->template = 'migration.tpl.php';
+        $this->template  = 'migration.tpl.php';
 
         if (array_key_exists('session', $params) || CLI::getOption('session')) {
-            $table = $params['table'] ?? CLI::getOption('table') ?? 'ci_sessions';
+            $table     = $params['table'] ?? CLI::getOption('table') ?? 'ci_sessions';
             $params[0] = "_create_{$table}_table";
+
+            $group  = $params['dbgroup'] ?? CLI::getOption('dbgroup');
+            $group  = is_string($group) ? $group : 'default';
+            $driver = config(Database::class)->{$group}['DBDriver'] ?? null;
+
+            if ($driver === null) {
+                CLI::error(lang('CLI.generator.undefinedDatabaseGroup', [$group]));
+
+                return EXIT_ERROR;
+            }
+
+            if ($driver !== 'MySQLi' && $driver !== 'Postgre') {
+                CLI::error(lang('CLI.generator.unsupportedSessionDriver', [$group, $driver]));
+
+                return EXIT_ERROR;
+            }
         }
 
         $this->classNameLang = 'CLI.generator.className.migration';
         $this->generateClass($params);
+
+        return EXIT_SUCCESS;
     }
 
     /**
@@ -100,16 +118,16 @@ class MigrationGenerator extends BaseCommand
      */
     protected function prepare(string $class): string
     {
-        $data = [];
+        $data            = [];
         $data['session'] = false;
 
         if ($this->getOption('session')) {
-            $table = $this->getOption('table');
+            $table   = $this->getOption('table');
             $DBGroup = $this->getOption('dbgroup');
 
-            $data['session'] = true;
-            $data['table'] = is_string($table) ? $table : 'ci_sessions';
-            $data['DBGroup'] = is_string($DBGroup) ? $DBGroup : 'default';
+            $data['session']  = true;
+            $data['table']    = is_string($table) ? $table : 'ci_sessions';
+            $data['DBGroup']  = is_string($DBGroup) ? $DBGroup : 'default';
             $data['DBDriver'] = config(Database::class)->{$data['DBGroup']}['DBDriver'];
 
             $data['matchIP'] = config(SessionConfig::class)->matchIP;
@@ -123,6 +141,6 @@ class MigrationGenerator extends BaseCommand
      */
     protected function basename(string $filename): string
     {
-        return gmdate(config(Migrations::class)->timestampFormat).basename($filename);
+        return gmdate(config(Migrations::class)->timestampFormat) . basename($filename);
     }
 }

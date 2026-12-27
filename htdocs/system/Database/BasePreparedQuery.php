@@ -13,14 +13,17 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Database;
 
+use ArgumentCountError;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Exceptions\BadMethodCallException;
+use ErrorException;
 
 /**
  * @template TConnection
  * @template TStatement
  * @template TResult
+ * @template TDb of BaseConnection
  *
  * @implements PreparedQueryInterface<TConnection, TStatement, TResult>
  */
@@ -29,9 +32,7 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
     /**
      * The prepared statement itself.
      *
-     * @var null|object|resource
-     *
-     * @phpstan-var TStatement|null
+     * @var TStatement|null
      */
     protected $statement;
 
@@ -47,7 +48,7 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
      *
      * @var string
      */
-    protected $errorString;
+    protected $errorString = '';
 
     /**
      * Holds the prepared query object
@@ -60,9 +61,7 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
     /**
      * A reference to the db connection to use.
      *
-     * @var BaseConnection
-     *
-     * @phpstan-var BaseConnection<TConnection, TResult>
+     * @var TDb
      */
     protected $db;
 
@@ -71,28 +70,19 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
         $this->db = $db;
     }
 
-    /**
-     * Prepares the query against the database, and saves the connection
-     * info necessary to execute the query later.
-     *
-     * NOTE: This version is based on SQL code. Child classes should
-     * override this method.
-     *
-     * @return $this
-     */
     public function prepare(string $sql, array $options = [], string $queryClass = Query::class)
     {
-        // We only supports positional placeholders (?)
-        // in order to work with the execute method below, so we
-        // need to replace our named placeholders (:name)
-        $sql = preg_replace('/:[^\s,)]+/', '?', $sql);
+        // We only support positional placeholders (?), so convert
+        // named placeholders (:name or :name:) while leaving dialect
+        // syntax like PostgreSQL casts (::type) untouched.
+        $sql = preg_replace('/(?<!:):([a-zA-Z_]\w*):?(?!:)/', '?', $sql);
 
         /** @var Query $query */
         $query = new $queryClass($this->db);
 
         $query->setQuery($sql);
 
-        if (!empty($this->db->swapPre) && !empty($this->db->DBPrefix)) {
+        if ($this->db->swapPre !== '' && $this->db->DBPrefix !== '') {
             $query->swapPrefix($this->db->DBPrefix, $this->db->swapPre);
         }
 
@@ -102,20 +92,13 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
     }
 
     /**
-     * The database-dependent portion of the prepare statement.
+     * @param array<array-key, mixed> $options Passed to the connection's prepare statement. Only the SQLSRV driver uses it.
      *
      * @return $this
      */
     abstract public function _prepare(string $sql, array $options = []);
 
     /**
-     * Takes a new set of data and runs it against the currently
-     * prepared query. Upon success, will return a Results object.
-     *
-     * @return bool|ResultInterface
-     *
-     * @phpstan-return bool|ResultInterface<TConnection, TResult>
-     *
      * @throws DatabaseException
      */
     public function execute(...$data)
@@ -125,8 +108,8 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
 
         try {
             $exception = null;
-            $result = $this->_execute($data);
-        } catch (\ArgumentCountError|\ErrorException $exception) {
+            $result    = $this->_execute($data);
+        } catch (ArgumentCountError|ErrorException $exception) {
             $result = false;
         }
 
@@ -134,26 +117,23 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
         $query = clone $this->query;
         $query->setBinds($data);
 
-        if (false === $result) {
+        if ($result === false) {
             $query->setDuration($startTime, $startTime);
 
             // This will trigger a rollback if transactions are being used
-            if (0 !== $this->db->transDepth) {
-                $this->db->transStatus = false;
-            }
+            $this->db->handleTransStatus();
 
             if ($this->db->DBDebug) {
                 // We call this function in order to roll-back queries
                 // if transactions are enabled. If we don't call this here
                 // the error message will trigger an exit, causing the
                 // transactions to remain in limbo.
-                while (0 !== $this->db->transDepth) {
+                while ($this->db->transDepth !== 0) {
                     $transDepth = $this->db->transDepth;
                     $this->db->transComplete();
 
                     if ($transDepth === $this->db->transDepth) {
                         log_message('error', 'Database: Failure during an automated transaction commit/rollback!');
-
                         break;
                     }
                 }
@@ -161,7 +141,7 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
                 // Let others do something with this query.
                 Events::trigger('DBQuery', $query);
 
-                if (null !== $exception) {
+                if ($exception !== null) {
                     throw new DatabaseException($exception->getMessage(), $exception->getCode(), $exception);
                 }
 
@@ -192,25 +172,20 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
     }
 
     /**
-     * The database dependant version of the execute method.
+     * @param list<mixed> $data
      */
     abstract public function _execute(array $data): bool;
 
     /**
      * Returns the result object for the prepared query.
      *
-     * @return null|object|resource
+     * @return false|object|resource|null
      */
     abstract public function _getResult();
 
-    /**
-     * Explicitly closes the prepared statement.
-     *
-     * @throws BadMethodCallException
-     */
     public function close(): bool
     {
-        if (!isset($this->statement)) {
+        if (! isset($this->statement)) {
             throw new BadMethodCallException('Cannot call close on a non-existing prepared statement.');
         }
 
@@ -221,12 +196,11 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
         }
     }
 
-    /**
-     * Returns the SQL that has been prepared.
-     */
+    abstract protected function _close(): bool;
+
     public function getQueryString(): string
     {
-        if (!$this->query instanceof QueryInterface) {
+        if (! $this->query instanceof QueryInterface) {
             throw new BadMethodCallException('Cannot call getQueryString on a prepared query until after the query has been prepared.');
         }
 
@@ -238,35 +212,24 @@ abstract class BasePreparedQuery implements PreparedQueryInterface
      */
     public function hasError(): bool
     {
-        return !empty($this->errorString);
+        return $this->errorString !== '';
     }
 
-    /**
-     * Returns the error code created while executing this statement.
-     */
     public function getErrorCode(): int
     {
         return $this->errorCode;
     }
 
-    /**
-     * Returns the error message created while executing this statement.
-     */
     public function getErrorMessage(): string
     {
         return $this->errorString;
     }
 
     /**
-     * The database-dependent version of the close method.
-     */
-    abstract protected function _close(): bool;
-
-    /**
      * Whether the input contain binary data.
      */
     protected function isBinary(string $input): bool
     {
-        return false === mb_detect_encoding($input, 'UTF-8', true);
+        return mb_detect_encoding($input, 'UTF-8', true) === false;
     }
 }

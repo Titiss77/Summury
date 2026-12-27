@@ -16,24 +16,18 @@ namespace CodeIgniter\Cache;
 use CodeIgniter\Cache\FactoriesCache\FileVarExportHandler;
 use CodeIgniter\Config\Factories;
 
-final class FactoriesCache
+final readonly class FactoriesCache
 {
-    /**
-     * @var CacheInterface|FileVarExportHandler
-     */
-    private $cache;
+    private CacheInterface|FileVarExportHandler $cache;
 
-    /**
-     * @param null|CacheInterface|FileVarExportHandler $cache
-     */
-    public function __construct($cache = null)
+    public function __construct(CacheInterface|FileVarExportHandler|null $cache = null)
     {
         $this->cache = $cache ?? new FileVarExportHandler();
     }
 
     public function save(string $component): void
     {
-        if (!Factories::isUpdated($component)) {
+        if (! Factories::isUpdated($component)) {
             return;
         }
 
@@ -42,11 +36,18 @@ final class FactoriesCache
         $this->cache->save($this->getCacheKey($component), $data, 3600 * 24);
     }
 
+    private function getCacheKey(string $component): string
+    {
+        return 'FactoriesCache_' . $component;
+    }
+
     public function load(string $component): bool
     {
         $key = $this->getCacheKey($component);
 
-        if (!$data = $this->cache->get($key)) {
+        $data = $this->cache->get($key);
+
+        if (! is_array($data) || $data === []) {
             return false;
         }
 
@@ -58,10 +59,5 @@ final class FactoriesCache
     public function delete(string $component): void
     {
         $this->cache->delete($this->getCacheKey($component));
-    }
-
-    private function getCacheKey(string $component): string
-    {
-        return 'FactoriesCache_'.$component;
     }
 }

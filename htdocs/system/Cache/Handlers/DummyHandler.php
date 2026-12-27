@@ -13,64 +13,63 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Cache\Handlers;
 
+use Closure;
+
 /**
- * Dummy cache handler.
- *
- * @see DummyHandlerTest
+ * Dummy cache handler
  */
 class DummyHandler extends BaseHandler
 {
-    public function initialize(): void {}
+    public function initialize(): void
+    {
+    }
 
-    public function get(string $key)
+    public function get(string $key): mixed
     {
         return null;
     }
 
-    public function remember(string $key, int $ttl, \Closure $callback)
+    public function remember(string $key, int $ttl, Closure $callback): mixed
     {
         return null;
     }
 
-    public function save(string $key, $value, int $ttl = 60)
+    public function save(string $key, mixed $value, int $ttl = 60): bool
     {
         return true;
     }
 
-    public function delete(string $key)
+    public function delete(string $key): bool
     {
         return true;
     }
 
-    /**
-     * @return int
-     */
-    public function deleteMatching(string $pattern)
+    public function deleteMatching(string $pattern): int
     {
         return 0;
     }
 
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): bool
     {
         return true;
     }
 
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): bool
     {
         return true;
     }
 
-    public function clean()
+    public function clean(): bool
     {
         return true;
     }
 
-    public function getCacheInfo()
+    public function getCacheInfo(): ?array
     {
         return null;
     }
 
-    public function getMetaData(string $key)
+    public function getMetaData(string $key): ?array
     {
         return null;
     }

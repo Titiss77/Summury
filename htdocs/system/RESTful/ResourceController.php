@@ -18,15 +18,13 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * An extendable controller to provide a RESTful API for a resource.
- *
- * @see ResourceControllerTest
  */
 class ResourceController extends BaseResource
 {
     use ResponseTrait;
 
     /**
-     * Return an array of resource objects, themselves in array format.
+     * Return an array of resource objects, themselves in array format
      *
      * @return ResponseInterface|string|void
      */
@@ -36,9 +34,9 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Return the properties of a resource object.
+     * Return the properties of a resource object
      *
-     * @param null|int|string $id
+     * @param int|string|null $id
      *
      * @return ResponseInterface|string|void
      */
@@ -48,7 +46,7 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Return a new resource object, with default properties.
+     * Return a new resource object, with default properties
      *
      * @return ResponseInterface|string|void
      */
@@ -58,7 +56,7 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Create a new resource object, from "posted" parameters.
+     * Create a new resource object, from "posted" parameters
      *
      * @return ResponseInterface|string|void
      */
@@ -68,9 +66,9 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Return the editable properties of a resource object.
+     * Return the editable properties of a resource object
      *
-     * @param null|int|string $id
+     * @param int|string|null $id
      *
      * @return ResponseInterface|string|void
      */
@@ -80,9 +78,9 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Add or update a model resource, from "posted" properties.
+     * Add or update a model resource, from "posted" properties
      *
-     * @param null|int|string $id
+     * @param int|string|null $id
      *
      * @return ResponseInterface|string|void
      */
@@ -92,9 +90,9 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Delete the designated resource object from the model.
+     * Delete the designated resource object from the model
      *
-     * @param null|int|string $id
+     * @param int|string|null $id
      *
      * @return ResponseInterface|string|void
      */
@@ -104,13 +102,13 @@ class ResourceController extends BaseResource
     }
 
     /**
-     * Set/change the expected response representation for returned objects.
+     * Set/change the expected response representation for returned objects
      *
-     * @param string $format Response format
+     * @param 'json'|'xml' $format Response format
      *
-     * @phpstan-param 'json'|'xml' $format
+     * @return void
      */
-    public function setFormat(string $format = 'json'): void
+    public function setFormat(string $format = 'json')
     {
         if (in_array($format, ['json', 'xml'], true)) {
             $this->format = $format;

@@ -40,77 +40,84 @@ class Routes extends BaseCommand
     protected $group = 'CodeIgniter';
 
     /**
-     * The Command's name.
+     * The Command's name
      *
      * @var string
      */
     protected $name = 'routes';
 
     /**
-     * the Command's short description.
+     * the Command's short description
      *
      * @var string
      */
     protected $description = 'Displays all routes.';
 
     /**
-     * the Command's usage.
+     * the Command's usage
      *
      * @var string
      */
     protected $usage = 'routes';
 
     /**
-     * the Command's Arguments.
+     * the Command's Arguments
      *
      * @var array<string, string>
      */
     protected $arguments = [];
 
     /**
-     * the Command's Options.
+     * the Command's Options
      *
      * @var array<string, string>
      */
     protected $options = [
-        '-h' => 'Sort by Handler.',
-        '--host' => 'Specify hostname in request URI.',
+        '--sort-by-handler' => 'Sort by handler.',
+        '--host'            => 'Specify hostname in request URI.',
     ];
 
     /**
      * Displays the help for the spark cli script itself.
      */
-    public function run(array $params): void
+    public function run(array $params)
     {
-        $sortByHandler = array_key_exists('h', $params);
+        $sortByHandler = array_key_exists('sort-by-handler', $params);
+
+        if (! $sortByHandler && array_key_exists('h', $params)) {
+            // @todo to remove support in v4.8.0
+            // Support -h as a shortcut but print a warning that it is not the intended use of -h.
+            CLI::write('Warning: -h will be used as shortcut for --help in v4.8.0. Please use --sort-by-handler to sort by handler.', 'yellow');
+            CLI::newLine();
+
+            $sortByHandler = true;
+        }
+
         $host = $params['host'] ?? null;
 
         // Set HTTP_HOST
-        if (null !== $host) {
-            $request = service('request');
-            $_SERVER = $request->getServer();
-            $_SERVER['HTTP_HOST'] = $host;
-            $request->setGlobal('server', $_SERVER);
+        if ($host !== null) {
+            service('superglobals')->setServer('HTTP_HOST', $host);
         }
 
         $collection = service('routes')->loadRoutes();
 
         // Reset HTTP_HOST
-        if (null !== $host) {
-            unset($_SERVER['HTTP_HOST']);
+        if ($host !== null) {
+            service('superglobals')->unsetServer('HTTP_HOST');
         }
 
         $methods = Router::HTTP_METHODS;
 
-        $tbody = [];
-        $uriGenerator = new SampleURIGenerator();
+        $tbody           = [];
+        $uriGenerator    = new SampleURIGenerator();
         $filterCollector = new FilterCollector();
 
         $definedRouteCollector = new DefinedRouteCollector($collection);
 
         foreach ($definedRouteCollector->collect() as $route) {
             $sampleUri = $uriGenerator->get($route['route']);
-            $filters = $filterCollector->get($route['method'], $sampleUri);
+            $filters   = $filterCollector->get($route['method'], $sampleUri);
 
             $routeName = ($route['route'] === $route['name']) ? '»' : $route['name'];
 
@@ -125,7 +132,7 @@ class Routes extends BaseCommand
         }
 
         if ($collection->shouldAutoRoute()) {
-            $autoRoutesImproved = config(Feature::class)->autoRoutesImproved ?? false;
+            $autoRoutesImproved = config(Feature::class)->autoRoutesImproved;
 
             if ($autoRoutesImproved) {
                 $autoRouteCollector = new AutoRouteCollectorImproved(
@@ -190,8 +197,8 @@ class Routes extends BaseCommand
             usort($tbody, static fn ($handler1, $handler2): int => strcmp($handler1[3], $handler2[3]));
         }
 
-        if (null !== $host) {
-            CLI::write('Host: '.$host);
+        if ($host !== null) {
+            CLI::write('Host: ' . $host);
         }
 
         CLI::table($tbody, $thead);
@@ -211,7 +218,7 @@ class Routes extends BaseCommand
             $filters[] = CLI::color($filter, 'yellow');
         }
 
-        CLI::write('Required Before Filters: '.implode(', ', $filters));
+        CLI::write('Required Before Filters: ' . implode(', ', $filters));
 
         $filters = [];
 
@@ -219,6 +226,6 @@ class Routes extends BaseCommand
             $filters[] = CLI::color($filter, 'yellow');
         }
 
-        CLI::write(' Required After Filters: '.implode(', ', $filters));
+        CLI::write(' Required After Filters: ' . implode(', ', $filters));
     }
 }

@@ -89,6 +89,8 @@ use Config\Session as SessionConfig;
 use Config\Toolbar as ToolbarConfig;
 use Config\Validation as ValidationConfig;
 use Config\View as ViewConfig;
+use InvalidArgumentException;
+use Locale;
 
 /**
  * Services Configuration file.
@@ -106,7 +108,6 @@ use Config\View as ViewConfig;
  *
  * @see http://blog.ircmaxell.com/2015/11/simple-easy-risk-and-change.html
  * @see http://www.infoq.com/presentations/Simple-Made-Easy
- * @see ServicesTest
  */
 class Services extends BaseService
 {
@@ -177,7 +178,7 @@ class Services extends BaseService
     }
 
     /**
-     * Content Security Policy.
+     * Content Security Policy
      *
      * @return ContentSecurityPolicy
      */
@@ -195,6 +196,8 @@ class Services extends BaseService
     /**
      * The CURL Request class acts as a simple HTTP client for interacting
      * with other servers, typically through APIs.
+     *
+     * @param array<string, mixed> $options
      *
      * @return CURLRequest
      */
@@ -218,7 +221,7 @@ class Services extends BaseService
     /**
      * The Email class allows you to send email via mail, sendmail, SMTP.
      *
-     * @param null|array|EmailConfig $config
+     * @param array<string, mixed>|EmailConfig|null $config
      *
      * @return Email
      */
@@ -228,7 +231,7 @@ class Services extends BaseService
             return static::getSharedInstance('email', $config);
         }
 
-        if (empty($config) || (!is_array($config) && !$config instanceof EmailConfig)) {
+        if (! $config instanceof EmailConfig && (! is_array($config) || $config === [])) {
             $config = config(EmailConfig::class);
         }
 
@@ -244,7 +247,7 @@ class Services extends BaseService
      */
     public static function encrypter(?EncryptionConfig $config = null, $getShared = false)
     {
-        if (true === $getShared) {
+        if ($getShared === true) {
             return static::getSharedInstance('encrypter', $config);
         }
 
@@ -330,7 +333,7 @@ class Services extends BaseService
 
     /**
      * Acts as a factory for ImageHandler classes and returns an instance
-     * of the handler. Used like service('image')->withFile($path)->rotate(90)->save();.
+     * of the handler. Used like service('image')->withFile($path)->rotate(90)->save();
      *
      * @return BaseHandler
      */
@@ -341,10 +344,9 @@ class Services extends BaseService
         }
 
         $config ??= config(Images::class);
-        assert($config instanceof Images);
 
-        $handler = null !== $handler && '' !== $handler && '0' !== $handler ? $handler : $config->defaultHandler;
-        $class = $config->handlers[$handler];
+        $handler = in_array($handler, [null, '', '0'], true) ? $config->defaultHandler : $handler;
+        $class   = $config->handlers[$handler];
 
         return new $class($config);
     }
@@ -379,11 +381,11 @@ class Services extends BaseService
         if (AppServices::get('request') instanceof IncomingRequest) {
             $requestLocale = AppServices::get('request')->getLocale();
         } else {
-            $requestLocale = \Locale::getDefault();
+            $requestLocale = Locale::getDefault();
         }
 
         // Use '?:' for empty string check
-        $locale = null !== $locale && '' !== $locale && '0' !== $locale ? $locale : $requestLocale;
+        $locale = in_array($locale, [null, '', '0'], true) ? $requestLocale : $locale;
 
         return new Language($locale);
     }
@@ -482,7 +484,7 @@ class Services extends BaseService
             return static::getSharedInstance('parser', $viewPath, $config);
         }
 
-        $viewPath = null !== $viewPath && '' !== $viewPath && '0' !== $viewPath ? $viewPath : (new Paths())->viewDirectory;
+        $viewPath = in_array($viewPath, [null, '', '0'], true) ? (new Paths())->viewDirectory : $viewPath;
         $config ??= config(ViewConfig::class);
 
         return new Parser($config, $viewPath, AppServices::get('locator'), CI_DEBUG, AppServices::get('logger'));
@@ -501,7 +503,7 @@ class Services extends BaseService
             return static::getSharedInstance('renderer', $viewPath, $config);
         }
 
-        $viewPath = null !== $viewPath && '' !== $viewPath && '0' !== $viewPath ? $viewPath : (new Paths())->viewDirectory;
+        $viewPath = in_array($viewPath, [null, '', '0'], true) ? (new Paths())->viewDirectory : $viewPath;
         $config ??= config(ViewConfig::class);
 
         return new View($config, $viewPath, AppServices::get('locator'), CI_DEBUG, AppServices::get('logger'));
@@ -514,7 +516,7 @@ class Services extends BaseService
      *
      * @return CLIRequest|IncomingRequest
      *
-     * @deprecated the parameter $config and $getShared are deprecated
+     * @deprecated The parameter $config and $getShared are deprecated.
      */
     public static function request(?App $config = null, bool $getShared = true)
     {
@@ -541,7 +543,7 @@ class Services extends BaseService
             $request = AppServices::incomingrequest($config);
 
             // guess at protocol if needed
-            $request->setProtocolVersion($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1');
+            $request->setProtocolVersion(static::superglobals()->server('SERVER_PROTOCOL', 'HTTP/1.1'));
         }
 
         // Inject the request object into Services.
@@ -672,33 +674,37 @@ class Services extends BaseService
 
         $driverName = $config->driver;
 
-        if (DatabaseHandler::class === $driverName) {
+        if ($driverName === DatabaseHandler::class) {
             $DBGroup = $config->DBGroup ?? config(Database::class)->defaultGroup;
 
             $driverPlatform = Database::connect($DBGroup)->getPlatform();
 
-            if ('MySQLi' === $driverPlatform) {
+            if ($driverPlatform === 'MySQLi') {
                 $driverName = MySQLiHandler::class;
-            } elseif ('Postgre' === $driverPlatform) {
+            } elseif ($driverPlatform === 'Postgre') {
                 $driverName = PostgreHandler::class;
+            } else {
+                throw new InvalidArgumentException(sprintf(
+                    'Invalid session database handler "%s" provided. Only "MySQLi" and "Postgre" are supported.',
+                    $driverPlatform,
+                ));
             }
         }
 
-        if (!class_exists($driverName) || !is_a($driverName, SessionBaseHandler::class, true)) {
-            throw new \InvalidArgumentException(sprintf(
+        if (! class_exists($driverName) || ! is_a($driverName, SessionBaseHandler::class, true)) {
+            throw new InvalidArgumentException(sprintf(
                 'Invalid session handler "%s" provided.',
                 $driverName,
             ));
         }
 
-        /** @var SessionBaseHandler $driver */
         $driver = new $driverName($config, AppServices::get('request')->getIPAddress());
         $driver->setLogger($logger);
 
         $session = new Session($driver, $config);
         $session->setLogger($logger);
 
-        if (PHP_SESSION_NONE === session_status()) {
+        if (session_status() === PHP_SESSION_NONE) {
             // PHP Session emits the headers according to `session.cache_limiter`.
             // See https://www.php.net/manual/en/function.session-cache-limiter.php.
             // The headers are not managed by CI's Response class.
@@ -734,18 +740,29 @@ class Services extends BaseService
     /**
      * Superglobals.
      *
+     * @param array<string, mixed>|null $server
+     * @param array<string, mixed>|null $get
+     * @param array<string, mixed>|null $post
+     * @param array<string, mixed>|null $cookie
+     * @param array<string, mixed>|null $files
+     * @param array<string, mixed>|null $request
+     *
      * @return Superglobals
      */
     public static function superglobals(
         ?array $server = null,
         ?array $get = null,
+        ?array $post = null,
+        ?array $cookie = null,
+        ?array $files = null,
+        ?array $request = null,
         bool $getShared = true,
     ) {
         if ($getShared) {
-            return static::getSharedInstance('superglobals', $server, $get);
+            return static::getSharedInstance('superglobals', $server, $get, $post, $cookie, $files, $request);
         }
 
-        return new Superglobals($server, $get);
+        return new Superglobals($server, $get, $post, $cookie, $files, $request);
     }
 
     /**
@@ -797,9 +814,9 @@ class Services extends BaseService
     /**
      * The URI class provides a way to model and manipulate URIs.
      *
-     * @param null|string $uri The URI string
+     * @param string|null $uri The URI string
      *
-     * @return URI the current URI if $uri is null
+     * @return URI The current URI if $uri is null.
      */
     public static function uri(?string $uri = null, bool $getShared = true)
     {
@@ -807,9 +824,9 @@ class Services extends BaseService
             return static::getSharedInstance('uri', $uri);
         }
 
-        if (null === $uri) {
+        if ($uri === null) {
             $appConfig = config(App::class);
-            $factory = AppServices::siteurifactory($appConfig, AppServices::get('superglobals'));
+            $factory   = AppServices::siteurifactory($appConfig, AppServices::get('superglobals'));
 
             return $factory->createFromGlobals();
         }

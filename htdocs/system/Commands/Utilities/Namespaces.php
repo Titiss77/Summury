@@ -21,8 +21,6 @@ use Config\Autoload;
  * Lists namespaces set in Config\Autoload with their
  * full server path. Helps you to verify that you have
  * the namespaces setup correctly.
- *
- * @see NamespacesTest
  */
 class Namespaces extends BaseCommand
 {
@@ -35,35 +33,35 @@ class Namespaces extends BaseCommand
     protected $group = 'CodeIgniter';
 
     /**
-     * The Command's name.
+     * The Command's name
      *
      * @var string
      */
     protected $name = 'namespaces';
 
     /**
-     * the Command's short description.
+     * the Command's short description
      *
      * @var string
      */
     protected $description = 'Verifies your namespaces are setup correctly.';
 
     /**
-     * the Command's usage.
+     * the Command's usage
      *
      * @var string
      */
     protected $usage = 'namespaces';
 
     /**
-     * the Command's Arguments.
+     * the Command's Arguments
      *
      * @var array<string, string>
      */
     protected $arguments = [];
 
     /**
-     * the Command's Options.
+     * the Command's Options
      *
      * @var array<string, string>
      */
@@ -76,7 +74,7 @@ class Namespaces extends BaseCommand
     /**
      * Displays the help for the spark cli script itself.
      */
-    public function run(array $params): void
+    public function run(array $params)
     {
         $params['m'] = (int) ($params['m'] ?? 60);
 
@@ -91,9 +89,14 @@ class Namespaces extends BaseCommand
         CLI::table($tbody, $thead);
     }
 
+    /**
+     * @param array<array-key, int|string|null> $params
+     *
+     * @return list<array{string, string, string}>
+     */
     private function outputAllNamespaces(array $params): array
     {
-        $maxLength = $params['m'];
+        $maxLength = (int) $params['m'];
 
         $autoloader = service('autoloader');
 
@@ -123,15 +126,20 @@ class Namespaces extends BaseCommand
         $length = mb_strlen($string);
 
         if ($length > $max) {
-            return mb_substr($string, 0, $max - 3).'...';
+            return mb_substr($string, 0, $max - 3) . '...';
         }
 
         return $string;
     }
 
+    /**
+     * @param array<array-key, int|string|null> $params
+     *
+     * @return list<array{string, string, string}>
+     */
     private function outputCINamespaces(array $params): array
     {
-        $maxLength = $params['m'];
+        $maxLength = (int) $params['m'];
 
         $config = new Autoload();
 
@@ -145,7 +153,8 @@ class Namespaces extends BaseCommand
                     $pathOutput = $this->truncate(clean_path($path), $maxLength);
                 }
 
-                $path = realpath($path) ?: $path;
+                $realPath = realpath($path);
+                $path     = $realPath === false ? $path : $realPath;
 
                 $tbody[] = [
                     $ns,

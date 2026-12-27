@@ -17,23 +17,21 @@ use CodeIgniter\Files\File;
 use CodeIgniter\Images\Exceptions\ImageException;
 
 /**
- * Encapsulation of an Image file.
- *
- * @see ImageTest
+ * Encapsulation of an Image file
  */
 class Image extends File
 {
     /**
      * The original image width in pixels.
      *
-     * @var float|int
+     * @var int
      */
     public $origWidth;
 
     /**
      * The original image height in pixels.
      *
-     * @var float|int
+     * @var int
      */
     public $origHeight;
 
@@ -55,7 +53,7 @@ class Image extends File
     public $sizeStr;
 
     /**
-     * The image's mime type, i.e. image/jpeg.
+     * The image's mime type, i.e. image/jpeg
      *
      * @var string
      */
@@ -66,24 +64,24 @@ class Image extends File
      * it will use the existing filename.
      *
      * @param string      $targetPath The directory to store the file in
-     * @param null|string $targetName the new name of the copied file
-     * @param int         $perms      file permissions to be applied after copy
+     * @param string|null $targetName The new name of the copied file.
+     * @param int         $perms      File permissions to be applied after copy.
      */
-    public function copy(string $targetPath, ?string $targetName = null, int $perms = 0o644): bool
+    public function copy(string $targetPath, ?string $targetName = null, int $perms = 0644): bool
     {
-        $targetPath = rtrim($targetPath, '/ ').'/';
+        $targetPath = rtrim($targetPath, '/ ') . '/';
 
         $targetName ??= $this->getFilename();
 
-        if (empty($targetName)) {
+        if ($targetName === '') {
             throw ImageException::forInvalidFile($targetName);
         }
 
-        if (!is_dir($targetPath)) {
-            mkdir($targetPath, 0o755, true);
+        if (! is_dir($targetPath)) {
+            mkdir($targetPath, 0755, true);
         }
 
-        if (!copy($this->getPathname(), "{$targetPath}{$targetName}")) {
+        if (! copy($this->getPathname(), "{$targetPath}{$targetName}")) {
             throw ImageException::forCopyError($targetPath);
         }
 
@@ -93,45 +91,45 @@ class Image extends File
     }
 
     /**
-     * Get image properties.
+     * Get image properties
      *
      * A helper function that gets info about the file
      *
-     * @return array|bool
+     * @return array{width: int, height: int, image_type: int, size_str: string, mime_type: string}|bool
      */
     public function getProperties(bool $return = false)
     {
         $path = $this->getPathname();
         $vals = getimagesize($path);
 
-        if (false === $vals) {
+        if ($vals === false) {
             throw ImageException::forFileNotSupported();
         }
 
         $types = [
-            IMAGETYPE_GIF => 'gif',
+            IMAGETYPE_GIF  => 'gif',
             IMAGETYPE_JPEG => 'jpeg',
-            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_PNG  => 'png',
             IMAGETYPE_WEBP => 'webp',
         ];
 
-        $mime = 'image/'.($types[$vals[2]] ?? 'jpg');
+        $mime = 'image/' . ($types[$vals[2]] ?? 'jpg');
 
         if ($return) {
             return [
-                'width' => $vals[0],
-                'height' => $vals[1],
+                'width'      => $vals[0],
+                'height'     => $vals[1],
                 'image_type' => $vals[2],
-                'size_str' => $vals[3],
-                'mime_type' => $mime,
+                'size_str'   => $vals[3],
+                'mime_type'  => $mime,
             ];
         }
 
-        $this->origWidth = $vals[0];
+        $this->origWidth  = $vals[0];
         $this->origHeight = $vals[1];
-        $this->imageType = $vals[2];
-        $this->sizeStr = $vals[3];
-        $this->mime = $mime;
+        $this->imageType  = $vals[2];
+        $this->sizeStr    = $vals[3];
+        $this->mime       = $mime;
 
         return true;
     }

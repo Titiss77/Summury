@@ -27,6 +27,8 @@ declare(strict_types=1);
 
 namespace Kint\Value\Context;
 
+use __PHP_Incomplete_Class;
+
 abstract class ClassDeclaredContext extends ClassOwnedContext
 {
     public const ACCESS_PUBLIC = 1;
@@ -35,6 +37,9 @@ abstract class ClassDeclaredContext extends ClassOwnedContext
 
     /** @psalm-var self::ACCESS_* */
     public int $access;
+
+    /** @psalm-var class-string */
+    public ?string $proto_class = null;
 
     /**
      * @psalm-param class-string $owner_class
@@ -51,7 +56,7 @@ abstract class ClassDeclaredContext extends ClassOwnedContext
     /** @psalm-param ?class-string $scope */
     public function isAccessible(?string $scope): bool
     {
-        if (\__PHP_Incomplete_Class::class === $this->owner_class) {
+        if (__PHP_Incomplete_Class::class === $this->owner_class) {
             return false;
         }
 
@@ -67,12 +72,20 @@ abstract class ClassDeclaredContext extends ClassOwnedContext
             return $scope === $this->owner_class;
         }
 
-        if (\is_a($scope, $this->owner_class, true)) {
-            return true;
-        }
+        if (KINT_PHP8412 && null !== $this->proto_class) {
+            if (\is_a($scope, $this->proto_class, true)) {
+                return true;
+            }
+        } else {
+            // @codeCoverageIgnoreStart
+            if (\is_a($scope, $this->owner_class, true)) {
+                return true;
+            }
 
-        if (\is_a($this->owner_class, $scope, true)) {
-            return true;
+            if (\is_a($this->owner_class, $scope, true)) {
+                return true;
+            }
+            // @codeCoverageIgnoreEnd
         }
 
         return false;
@@ -83,10 +96,8 @@ abstract class ClassDeclaredContext extends ClassOwnedContext
         switch ($this->access) {
             case self::ACCESS_PUBLIC:
                 return 'public';
-
             case self::ACCESS_PROTECTED:
                 return 'protected';
-
             case self::ACCESS_PRIVATE:
                 return 'private';
         }

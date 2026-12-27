@@ -7,7 +7,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 class {class} extends {extends}
 {
-<?php if ('controller' === $type) { ?>
+<?php if ($type === 'controller'): ?>
     /**
      * Return an array of resource objects, themselves in array format.
      *
@@ -85,7 +85,7 @@ class {class} extends {extends}
     {
         //
     }
-<?php } elseif ('presenter' === $type) { ?>
+<?php elseif ($type === 'presenter'): ?>
     /**
      * Present a view of resource objects.
      *
@@ -177,10 +177,10 @@ class {class} extends {extends}
     {
         //
     }
-<?php } else { ?>
+<?php else: ?>
     public function index()
     {
         //
     }
-<?php } ?>
+<?php endif ?>
 }

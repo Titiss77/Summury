@@ -24,15 +24,13 @@ class FileHandler extends BaseHandler
 {
     /**
      * Where to save the session files to.
-     *
-     * @var string
      */
     protected $savePath;
 
     /**
      * The file handle.
      *
-     * @var null|resource
+     * @var resource|null
      */
     protected $fileHandle;
 
@@ -68,14 +66,14 @@ class FileHandler extends BaseHandler
     {
         parent::__construct($config, $ipAddress);
 
-        if (!empty($this->savePath)) {
+        if (is_string($this->savePath) && $this->savePath !== '') {
             $this->savePath = rtrim($this->savePath, '/\\');
             ini_set('session.save_path', $this->savePath);
         } else {
             $sessionPath = rtrim(ini_get('session.save_path'), '/\\');
 
-            if ('' === $sessionPath) {
-                $sessionPath = WRITEPATH.'session';
+            if ($sessionPath === '') {
+                $sessionPath = WRITEPATH . 'session';
             }
 
             $this->savePath = $sessionPath;
@@ -87,25 +85,25 @@ class FileHandler extends BaseHandler
     /**
      * Re-initialize existing session, or creates a new one.
      *
-     * @param string $path The path where to store/retrieve the session
-     * @param string $name The session name
+     * @param string $path The path where to store/retrieve the session.
+     * @param string $name The session name.
      *
      * @throws SessionException
      */
     public function open($path, $name): bool
     {
-        if (!is_dir($path) && !mkdir($path, 0o700, true)) {
+        if (! is_dir($path) && ! mkdir($path, 0700, true)) {
             throw SessionException::forInvalidSavePath($this->savePath);
         }
 
-        if (!is_writable($path)) {
+        if (! is_writable($path)) {
             throw SessionException::forWriteProtectedSavePath($this->savePath);
         }
 
         $this->savePath = $path;
 
         // we'll use the session name as prefix to avoid collisions
-        $this->filePath = $this->savePath.'/'.$name.($this->matchIP ? md5($this->ipAddress) : '');
+        $this->filePath = $this->savePath . '/' . $name . ($this->matchIP ? md5($this->ipAddress) : '');
 
         return true;
     }
@@ -113,52 +111,43 @@ class FileHandler extends BaseHandler
     /**
      * Reads the session data from the session storage, and returns the results.
      *
-     * @param string $id The session ID
-     *
-     * @return false|string Returns an encoded string of the read data.
-     *                      If nothing was read, it must return false.
+     * @param string $id The session ID.
      */
-    #[\ReturnTypeWillChange]
-    public function read($id)
+    public function read($id): false|string
     {
         // This might seem weird, but PHP 5.6 introduced session_reset(),
         // which re-reads session data
-        if (null === $this->fileHandle) {
-            $this->fileNew = !is_file($this->filePath.$id);
+        if ($this->fileHandle === null) {
+            $this->fileNew = ! is_file($this->filePath . $id);
 
-            if (($this->fileHandle = fopen($this->filePath.$id, 'c+b')) === false) {
-                $this->logger->error("Session: Unable to open file '".$this->filePath.$id."'.");
+            if (($this->fileHandle = fopen($this->filePath . $id, 'c+b')) === false) {
+                $this->logger->error("Session: Unable to open file '" . $this->filePath . $id . "'.");
 
                 return false;
             }
 
-            if (false === flock($this->fileHandle, LOCK_EX)) {
-                $this->logger->error("Session: Unable to obtain lock for file '".$this->filePath.$id."'.");
+            if (flock($this->fileHandle, LOCK_EX) === false) {
+                $this->logger->error("Session: Unable to obtain lock for file '" . $this->filePath . $id . "'.");
                 fclose($this->fileHandle);
                 $this->fileHandle = null;
 
                 return false;
             }
 
-            if (!isset($this->sessionID)) {
-                $this->sessionID = $id;
-            }
+            $this->sessionID ??= $id;
 
             if ($this->fileNew) {
-                chmod($this->filePath.$id, 0o600);
-                $this->fingerprint = md5('');
-
-                return '';
+                chmod($this->filePath . $id, 0600);
             }
         } else {
             rewind($this->fileHandle);
         }
 
-        $data = '';
+        $data   = '';
         $buffer = 0;
         clearstatcache(); // Address https://github.com/codeigniter4/CodeIgniter4/issues/2056
 
-        for ($read = 0, $length = filesize($this->filePath.$id); $read < $length; $read += strlen($buffer)) {
+        for ($read = 0, $length = filesize($this->filePath . $id); $read < $length; $read += strlen($buffer)) {
             if (($buffer = fread($this->fileHandle, $length - $read)) === false) {
                 break;
             }
@@ -174,8 +163,8 @@ class FileHandler extends BaseHandler
     /**
      * Writes the session data to the session storage.
      *
-     * @param string $id   The session ID
-     * @param string $data The encoded session data
+     * @param string $id   The session ID.
+     * @param string $data The encoded session data.
      */
     public function write($id, $data): bool
     {
@@ -184,18 +173,16 @@ class FileHandler extends BaseHandler
             $this->sessionID = $id;
         }
 
-        if (!is_resource($this->fileHandle)) {
+        if (! is_resource($this->fileHandle)) {
             return false;
         }
 
         if ($this->fingerprint === md5($data)) {
-            return ($this->fileNew) ? true : touch($this->filePath.$id);
+            return ($this->fileNew) ? true : touch($this->filePath . $id);
         }
 
-        if (!$this->fileNew) {
-            ftruncate($this->fileHandle, 0);
-            rewind($this->fileHandle);
-        }
+        ftruncate($this->fileHandle, 0);
+        rewind($this->fileHandle);
 
         if (($length = strlen($data)) > 0) {
             $result = null;
@@ -208,7 +195,7 @@ class FileHandler extends BaseHandler
                 }
             }
 
-            if (!is_int($result)) {
+            if (! is_int($result)) {
                 $this->fingerprint = md5(substr($data, 0, $written));
                 $this->logger->error('Session: Unable to write data.');
 
@@ -221,6 +208,13 @@ class FileHandler extends BaseHandler
         return true;
     }
 
+    public function validateId(string $id): bool
+    {
+        return $this->filePath !== null
+            && preg_match('#\A' . $this->sessionIDRegex . '\z#', $id) === 1
+            && is_file($this->filePath . $id);
+    }
+
     /**
      * Closes the current session.
      */
@@ -231,7 +225,7 @@ class FileHandler extends BaseHandler
             fclose($this->fileHandle);
 
             $this->fileHandle = null;
-            $this->fileNew = false;
+            $this->fileNew    = false;
         }
 
         return true;
@@ -240,21 +234,21 @@ class FileHandler extends BaseHandler
     /**
      * Destroys a session.
      *
-     * @param string $id The session ID being destroyed
+     * @param string $id The session ID being destroyed.
      */
     public function destroy($id): bool
     {
         if ($this->close()) {
-            return is_file($this->filePath.$id)
-                ? (unlink($this->filePath.$id) && $this->destroyCookie())
+            return is_file($this->filePath . $id)
+                ? (unlink($this->filePath . $id) && $this->destroyCookie())
                 : true;
         }
 
-        if (null !== $this->filePath) {
+        if ($this->filePath !== null) {
             clearstatcache();
 
-            return is_file($this->filePath.$id)
-                ? (unlink($this->filePath.$id) && $this->destroyCookie())
+            return is_file($this->filePath . $id)
+                ? (unlink($this->filePath . $id) && $this->destroyCookie())
                 : true;
         }
 
@@ -264,26 +258,23 @@ class FileHandler extends BaseHandler
     /**
      * Cleans up expired sessions.
      *
-     * @param int $max_lifetime sessions that have not updated
-     *                          for the last max_lifetime seconds will be removed
-     *
-     * @return false|int returns the number of deleted sessions on success, or false on failure
+     * @param int $max_lifetime Sessions that have not updated
+     *                          for the last max_lifetime seconds will be removed.
      */
-    #[\ReturnTypeWillChange]
-    public function gc($max_lifetime)
+    public function gc($max_lifetime): false|int
     {
-        if (!is_dir($this->savePath) || ($directory = opendir($this->savePath)) === false) {
-            $this->logger->debug("Session: Garbage collector couldn't list files under directory '".$this->savePath."'.");
+        if (! is_dir($this->savePath) || ($directory = opendir($this->savePath)) === false) {
+            $this->logger->debug("Session: Garbage collector couldn't list files under directory '" . $this->savePath . "'.");
 
             return false;
         }
 
         $ts = Time::now()->getTimestamp() - $max_lifetime;
 
-        $pattern = true === $this->matchIP ? '[0-9a-f]{32}' : '';
+        $pattern = $this->matchIP === true ? '[0-9a-f]{32}' : '';
 
         $pattern = sprintf(
-            '#\A%s'.$pattern.$this->sessionIDRegex.'\z#',
+            '#\A%s' . $pattern . $this->sessionIDRegex . '\z#',
             preg_quote($this->cookieName, '#'),
         );
 
@@ -291,16 +282,16 @@ class FileHandler extends BaseHandler
 
         while (($file = readdir($directory)) !== false) {
             // If the filename doesn't match this pattern, it's either not a session file or is not ours
-            if (1 !== preg_match($pattern, $file)
-                || !is_file($this->savePath.DIRECTORY_SEPARATOR.$file)
-                || ($mtime = filemtime($this->savePath.DIRECTORY_SEPARATOR.$file)) === false
+            if (preg_match($pattern, $file) !== 1
+                || ! is_file($this->savePath . DIRECTORY_SEPARATOR . $file)
+                || ($mtime = filemtime($this->savePath . DIRECTORY_SEPARATOR . $file)) === false
                 || $mtime > $ts
             ) {
                 continue;
             }
 
-            unlink($this->savePath.DIRECTORY_SEPARATOR.$file);
-            ++$collected;
+            unlink($this->savePath . DIRECTORY_SEPARATOR . $file);
+            $collected++;
         }
 
         closedir($directory);
@@ -309,25 +300,20 @@ class FileHandler extends BaseHandler
     }
 
     /**
-     * Configure Session ID regular expression.
-     *
-     * To make life easier, we force the PHP defaults. Because PHP9 forces them.
+     * Configure Session ID regular expression. To make life easier, we force the PHP defaults because PHP 9 forces them.
      *
      * @see https://wiki.php.net/rfc/deprecations_php_8_4#sessionsid_length_and_sessionsid_bits_per_character
+     *
+     * @return void
      */
-    protected function configureSessionIDRegex(): void
+    protected function configureSessionIDRegex()
     {
-        $bitsPerCharacter = (int) ini_get('session.sid_bits_per_character');
-        $sidLength = (int) ini_get('session.sid_length');
+        if ((int) ini_get('session.sid_bits_per_character') !== 4) {
+            ini_set('session.sid_bits_per_character', '4');
+        }
 
-        // We force the PHP defaults.
-        if (PHP_VERSION_ID < 90000) {
-            if (4 !== $bitsPerCharacter) {
-                ini_set('session.sid_bits_per_character', '4');
-            }
-            if (32 !== $sidLength) {
-                ini_set('session.sid_length', '32');
-            }
+        if ((int) ini_get('session.sid_length') !== 32) {
+            ini_set('session.sid_length', '32');
         }
 
         $this->sessionIDRegex = '[0-9a-f]{32}';

@@ -17,18 +17,21 @@ use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use CodeIgniter\Exceptions\LogicException;
 use Config\App;
+use ErrorException;
+use FilesystemIterator;
+use Locale;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
-/**
- * @see LocalizationSyncTest
- */
 class LocalizationSync extends BaseCommand
 {
-    protected $group = 'Translation';
-    protected $name = 'lang:sync';
+    protected $group       = 'Translation';
+    protected $name        = 'lang:sync';
     protected $description = 'Synchronize translation files from one language to another.';
-    protected $usage = 'lang:sync [options]';
-    protected $arguments = [];
-    protected $options = [
+    protected $usage       = 'lang:sync [options]';
+    protected $arguments   = [];
+    protected $options     = [
         '--locale' => 'The original locale (en, ru, etc.).',
         '--target' => 'Target locale (en, ru, etc.).',
     ];
@@ -37,35 +40,35 @@ class LocalizationSync extends BaseCommand
     public function run(array $params)
     {
         $optionTargetLocale = '';
-        $optionLocale = $params['locale'] ?? \Locale::getDefault();
-        $this->languagePath = APPPATH.'Language';
+        $optionLocale       = $params['locale'] ?? Locale::getDefault();
+        $this->languagePath = APPPATH . 'Language';
 
-        if (isset($params['target']) && '' !== $params['target']) {
+        if (isset($params['target']) && $params['target'] !== '') {
             $optionTargetLocale = $params['target'];
         }
 
-        if (!in_array($optionLocale, config(App::class)->supportedLocales, true)) {
+        if (! in_array($optionLocale, config(App::class)->supportedLocales, true)) {
             CLI::error(
-                'Error: "'.$optionLocale.'" is not supported. Supported locales: '
-                .implode(', ', config(App::class)->supportedLocales),
+                'Error: "' . $optionLocale . '" is not supported. Supported locales: '
+                . implode(', ', config(App::class)->supportedLocales),
             );
 
             return EXIT_USER_INPUT;
         }
 
-        if ('' === $optionTargetLocale) {
+        if ($optionTargetLocale === '') {
             CLI::error(
                 'Error: "--target" is not configured. Supported locales: '
-                .implode(', ', config(App::class)->supportedLocales),
+                . implode(', ', config(App::class)->supportedLocales),
             );
 
             return EXIT_USER_INPUT;
         }
 
-        if (!in_array($optionTargetLocale, config(App::class)->supportedLocales, true)) {
+        if (! in_array($optionTargetLocale, config(App::class)->supportedLocales, true)) {
             CLI::error(
-                'Error: "'.$optionTargetLocale.'" is not supported. Supported locales: '
-                .implode(', ', config(App::class)->supportedLocales),
+                'Error: "' . $optionTargetLocale . '" is not supported. Supported locales: '
+                . implode(', ', config(App::class)->supportedLocales),
             );
 
             return EXIT_USER_INPUT;
@@ -80,10 +83,10 @@ class LocalizationSync extends BaseCommand
         }
 
         if (ENVIRONMENT === 'testing') {
-            $this->languagePath = SUPPORTPATH.'Language';
+            $this->languagePath = SUPPORTPATH . 'Language';
         }
 
-        if (EXIT_ERROR === $this->process($optionLocale, $optionTargetLocale)) {
+        if ($this->process($optionLocale, $optionTargetLocale) === EXIT_ERROR) {
             return EXIT_ERROR;
         }
 
@@ -94,12 +97,12 @@ class LocalizationSync extends BaseCommand
 
     private function process(string $originalLocale, string $targetLocale): int
     {
-        $originalLocaleDir = $this->languagePath.DIRECTORY_SEPARATOR.$originalLocale;
-        $targetLocaleDir = $this->languagePath.DIRECTORY_SEPARATOR.$targetLocale;
+        $originalLocaleDir = $this->languagePath . DIRECTORY_SEPARATOR . $originalLocale;
+        $targetLocaleDir   = $this->languagePath . DIRECTORY_SEPARATOR . $targetLocale;
 
-        if (!is_dir($originalLocaleDir)) {
+        if (! is_dir($originalLocaleDir)) {
             CLI::error(
-                'Error: The "'.clean_path($originalLocaleDir).'" directory was not found.',
+                'Error: The "' . clean_path($originalLocaleDir) . '" directory was not found.',
             );
 
             return EXIT_ERROR;
@@ -107,38 +110,36 @@ class LocalizationSync extends BaseCommand
 
         // Unifying the error - mkdir() may cause an exception.
         try {
-            if (!is_dir($targetLocaleDir) && !mkdir($targetLocaleDir, 0o775)) {
-                throw new \ErrorException();
+            if (! is_dir($targetLocaleDir) && ! mkdir($targetLocaleDir, 0775)) {
+                throw new ErrorException();
             }
-        } catch (\ErrorException $e) {
+        } catch (ErrorException $e) {
             CLI::error(
-                'Error: The target directory "'.clean_path($targetLocaleDir).'" cannot be accessed.',
+                'Error: The target directory "' . clean_path($targetLocaleDir) . '" cannot be accessed.',
             );
 
             return EXIT_ERROR;
         }
 
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(
                 $originalLocaleDir,
-                \FilesystemIterator::KEY_AS_PATHNAME | \FilesystemIterator::CURRENT_AS_FILEINFO | \FilesystemIterator::SKIP_DOTS,
+                FilesystemIterator::KEY_AS_PATHNAME | FilesystemIterator::CURRENT_AS_FILEINFO | FilesystemIterator::SKIP_DOTS,
             ),
         );
 
-        /**
-         * @var array<non-empty-string, \SplFileInfo> $files
-         */
+        /** @var array<non-empty-string, SplFileInfo> $files */
         $files = iterator_to_array($iterator, true);
         ksort($files);
 
         foreach ($files as $originalLanguageFile) {
-            if ('php' !== $originalLanguageFile->getExtension()) {
+            if ($originalLanguageFile->getExtension() !== 'php') {
                 continue;
             }
 
-            $targetLanguageFile = $targetLocaleDir.DIRECTORY_SEPARATOR.$originalLanguageFile->getFilename();
+            $targetLanguageFile = $targetLocaleDir . DIRECTORY_SEPARATOR . $originalLanguageFile->getFilename();
 
-            $targetLanguageKeys = [];
+            $targetLanguageKeys   = [];
             $originalLanguageKeys = include $originalLanguageFile;
 
             if (is_file($targetLanguageFile)) {
@@ -147,7 +148,7 @@ class LocalizationSync extends BaseCommand
 
             $targetLanguageKeys = $this->mergeLanguageKeys($originalLanguageKeys, $targetLanguageKeys, $originalLanguageFile->getBasename('.php'));
 
-            $content = "<?php\n\nreturn ".var_export($targetLanguageKeys, true).";\n";
+            $content = "<?php\n\nreturn " . var_export($targetLanguageKeys, true) . ";\n";
             file_put_contents($targetLanguageFile, $content);
         }
 
@@ -155,17 +156,17 @@ class LocalizationSync extends BaseCommand
     }
 
     /**
-     * @param array<string, null|array<string,mixed>|string> $originalLanguageKeys
-     * @param array<string, null|array<string,mixed>|string> $targetLanguageKeys
+     * @param array<string, array<string,mixed>|string|null> $originalLanguageKeys
+     * @param array<string, array<string,mixed>|string|null> $targetLanguageKeys
      *
-     * @return array<string, null|array<string,mixed>|string>
+     * @return array<string, array<string,mixed>|string|null>
      */
     private function mergeLanguageKeys(array $originalLanguageKeys, array $targetLanguageKeys, string $prefix = ''): array
     {
         $mergedLanguageKeys = [];
 
         foreach ($originalLanguageKeys as $key => $value) {
-            $placeholderValue = '' !== $prefix ? $prefix.'.'.$key : $key;
+            $placeholderValue = $prefix !== '' ? $prefix . '.' . $key : $key;
 
             if (is_string($value)) {
                 // Keep the old value
@@ -179,7 +180,7 @@ class LocalizationSync extends BaseCommand
                 // Set new key with placeholder
                 $mergedLanguageKeys[$key] = $placeholderValue;
             } elseif (is_array($value)) {
-                if (!array_key_exists($key, $targetLanguageKeys)) {
+                if (! array_key_exists($key, $targetLanguageKeys)) {
                     $mergedLanguageKeys[$key] = $this->mergeLanguageKeys($value, [], $placeholderValue);
 
                     continue;
@@ -187,7 +188,7 @@ class LocalizationSync extends BaseCommand
 
                 $mergedLanguageKeys[$key] = $this->mergeLanguageKeys($value, $targetLanguageKeys[$key], $placeholderValue);
             } else {
-                throw new LogicException('Value for the key "'.$placeholderValue.'" is of the wrong type. Only "array" or "string" is allowed.');
+                throw new LogicException('Value for the key "' . $placeholderValue . '" is of the wrong type. Only "array" or "string" is allowed.');
             }
         }
 

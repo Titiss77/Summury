@@ -13,74 +13,65 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Database\SQLite3;
 
+use Closure;
 use CodeIgniter\Database\BaseResult;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Entity\Entity;
 use SQLite3;
+use SQLite3Result;
+use stdClass;
 
 /**
- * Result for SQLite3.
+ * Result for SQLite3
  *
- * @extends BaseResult<\SQLite3, \SQLite3Result>
+ * @extends BaseResult<SQLite3, SQLite3Result>
  */
 class Result extends BaseResult
 {
-    /**
-     * Gets the number of fields in the result set.
-     */
     public function getFieldCount(): int
     {
         return $this->resultID->numColumns();
     }
 
-    /**
-     * Generates an array of column names in the result set.
-     */
     public function getFieldNames(): array
     {
         $fieldNames = [];
 
-        for ($i = 0, $c = $this->getFieldCount(); $i < $c; ++$i) {
+        for ($i = 0, $c = $this->getFieldCount(); $i < $c; $i++) {
             $fieldNames[] = $this->resultID->columnName($i);
         }
 
         return $fieldNames;
     }
 
-    /**
-     * Generates an array of objects representing field meta-data.
-     */
     public function getFieldData(): array
     {
         static $dataTypes = [
             SQLITE3_INTEGER => 'integer',
-            SQLITE3_FLOAT => 'float',
-            SQLITE3_TEXT => 'text',
-            SQLITE3_BLOB => 'blob',
-            SQLITE3_NULL => 'null',
+            SQLITE3_FLOAT   => 'float',
+            SQLITE3_TEXT    => 'text',
+            SQLITE3_BLOB    => 'blob',
+            SQLITE3_NULL    => 'null',
         ];
 
         $retVal = [];
         $this->resultID->fetchArray(SQLITE3_NUM);
 
-        for ($i = 0, $c = $this->getFieldCount(); $i < $c; ++$i) {
-            $retVal[$i] = new \stdClass();
-            $retVal[$i]->name = $this->resultID->columnName($i);
-            $type = $this->resultID->columnType($i);
-            $retVal[$i]->type = $type;
-            $retVal[$i]->type_name = $dataTypes[$type] ?? null;
+        for ($i = 0, $c = $this->getFieldCount(); $i < $c; $i++) {
+            $retVal[$i]             = new stdClass();
+            $retVal[$i]->name       = $this->resultID->columnName($i);
+            $type                   = $this->resultID->columnType($i);
+            $retVal[$i]->type       = $type;
+            $retVal[$i]->type_name  = $dataTypes[$type] ?? null;
             $retVal[$i]->max_length = null;
-            $retVal[$i]->length = null;
+            $retVal[$i]->length     = null;
         }
         $this->resultID->reset();
 
         return $retVal;
     }
 
-    /**
-     * Frees the current result.
-     */
-    public function freeResult(): void
+    public function freeResult()
     {
         if (is_object($this->resultID)) {
             $this->resultID->finalize();
@@ -89,17 +80,11 @@ class Result extends BaseResult
     }
 
     /**
-     * Moves the internal pointer to the desired offset. This is called
-     * internally before fetching results to make sure the result set
-     * starts at zero.
-     *
-     * @return bool
-     *
      * @throws DatabaseException
      */
     public function dataSeek(int $n = 0)
     {
-        if (0 !== $n) {
+        if ($n !== 0) {
             throw new DatabaseException('SQLite3 doesn\'t support seeking to other offset.');
         }
 
@@ -107,32 +92,21 @@ class Result extends BaseResult
     }
 
     /**
-     * Returns the result set as an array.
-     *
-     * Overridden by driver classes.
-     *
-     * @return array|false
+     * @return array<string, mixed>|false
      */
     protected function fetchAssoc()
     {
         return $this->resultID->fetchArray(SQLITE3_ASSOC);
     }
 
-    /**
-     * Returns the result set as an object.
-     *
-     * Overridden by child classes.
-     *
-     * @return Entity|false|object|\stdClass
-     */
-    protected function fetchObject(string $className = 'stdClass')
+    protected function fetchObject(string $className = stdClass::class)
     {
         // No native support for fetching rows as objects
         if (($row = $this->fetchAssoc()) === false) {
             return false;
         }
 
-        if ('stdClass' === $className) {
+        if ($className === 'stdClass') {
             return (object) $row;
         }
 
@@ -142,7 +116,7 @@ class Result extends BaseResult
             return $classObj->injectRawData($row);
         }
 
-        $classSet = \Closure::bind(function ($key, $value): void {
+        $classSet = Closure::bind(function ($key, $value): void {
             $this->{$key} = $value;
         }, $classObj, $className);
 

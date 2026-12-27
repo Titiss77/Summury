@@ -17,24 +17,23 @@ use CodeIgniter\Files\Exceptions\FileException;
 use CodeIgniter\Files\Exceptions\FileNotFoundException;
 use CodeIgniter\I18n\Time;
 use Config\Mimes;
+use RuntimeException;
 use SplFileInfo;
 
 /**
  * Wrapper for PHP's built-in SplFileInfo, with goodies.
- *
- * @see FileTest
  */
-class File extends \SplFileInfo
+class File extends SplFileInfo
 {
     /**
-     * The files size in bytes.
+     * The files size in bytes
      *
-     * @var int
+     * @var false|int|null
      */
     protected $size;
 
     /**
-     * @var null|string
+     * @var string|null
      */
     protected $originalMimeType;
 
@@ -46,7 +45,7 @@ class File extends \SplFileInfo
      */
     public function __construct(string $path, bool $checkFile = false)
     {
-        if ($checkFile && !is_file($path)) {
+        if ($checkFile && ! is_file($path)) {
             throw FileNotFoundException::forFileNotFound($path);
         }
 
@@ -58,21 +57,19 @@ class File extends \SplFileInfo
      *
      * Implementations SHOULD return the value stored in the "size" key of
      * the file in the $_FILES array if available, as PHP calculates this based
-     * on the actual size transmitted. A RuntimeException will be thrown if the file
-     * does not exist or an error occurs.
+     * on the actual size transmitted.
      *
-     * @return false|int The file size in bytes, or false on failure
+     * @throws RuntimeException if the file does not exist or an error occurs
      */
-    #[\ReturnTypeWillChange]
-    public function getSize()
+    public function getSize(): false|int
     {
-        return $this->size ?? ($this->size = parent::getSize());
+        return $this->size ??= parent::getSize();
     }
 
     /**
      * Retrieve the file size by unit, calculated in IEC standards with 1024 as base value.
      *
-     * @phpstan-param positive-int $precision
+     * @param positive-int $precision
      */
     public function getSizeByBinaryUnit(FileSizeUnit $unit = FileSizeUnit::B, int $precision = 3): int|string
     {
@@ -82,7 +79,7 @@ class File extends \SplFileInfo
     /**
      * Retrieve the file size by unit, calculated in metric standards with 1000 as base value.
      *
-     * @phpstan-param positive-int $precision
+     * @param positive-int $precision
      */
     public function getSizeByMetricUnit(FileSizeUnit $unit = FileSizeUnit::B, int $precision = 3): int|string
     {
@@ -99,8 +96,8 @@ class File extends \SplFileInfo
     public function getSizeByUnit(string $unit = 'b')
     {
         return match (strtolower($unit)) {
-            'kb' => $this->getSizeByBinaryUnit(FileSizeUnit::KB),
-            'mb' => $this->getSizeByBinaryUnit(FileSizeUnit::MB),
+            'kb'    => $this->getSizeByBinaryUnit(FileSizeUnit::KB),
+            'mb'    => $this->getSizeByBinaryUnit(FileSizeUnit::MB),
             default => $this->getSize(),
         };
     }
@@ -112,7 +109,8 @@ class File extends \SplFileInfo
     public function guessExtension(): ?string
     {
         // naively get the path extension using pathinfo
-        $pathinfo = pathinfo($this->getRealPath() ?: $this->__toString()) + ['extension' => ''];
+        $realPath = $this->getRealPath();
+        $pathinfo = pathinfo($realPath === false ? $this->__toString() : $realPath) + ['extension' => ''];
 
         $proposedExtension = $pathinfo['extension'];
 
@@ -124,18 +122,18 @@ class File extends \SplFileInfo
      * the $_FILES array, but should use other methods to more accurately
      * determine the type of file, like finfo, or mime_content_type().
      *
-     * @return string the media type we determined it to be
+     * @return string The media type we determined it to be.
      */
     public function getMimeType(): string
     {
-        if (!function_exists('finfo_open')) {
+        if (! function_exists('finfo_open')) {
             return $this->originalMimeType ?? 'application/octet-stream'; // @codeCoverageIgnore
         }
 
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mimeType = finfo_file($finfo, $this->getRealPath() ?: $this->__toString());
+        $finfo    = finfo_open(FILEINFO_MIME_TYPE);
+        $realPath = $this->getRealPath();
 
-        return $mimeType;
+        return finfo_file($finfo, $realPath === false ? $this->__toString() : $realPath);
     }
 
     /**
@@ -145,9 +143,9 @@ class File extends \SplFileInfo
     public function getRandomName(): string
     {
         $extension = $this->getExtension();
-        $extension = empty($extension) ? '' : '.'.$extension;
+        $extension = $extension === '' ? '' : '.' . $extension;
 
-        return Time::now()->getTimestamp().'_'.bin2hex(random_bytes(10)).$extension;
+        return Time::now()->getTimestamp() . '_' . bin2hex(random_bytes(10)) . $extension;
     }
 
     /**
@@ -157,19 +155,20 @@ class File extends \SplFileInfo
      */
     public function move(string $targetPath, ?string $name = null, bool $overwrite = false)
     {
-        $targetPath = rtrim($targetPath, '/').'/';
+        $targetPath = rtrim($targetPath, '/') . '/';
         $name ??= $this->getBasename();
-        $destination = $overwrite ? $targetPath.$name : $this->getDestination($targetPath.$name);
+        $destination = $overwrite ? $targetPath . $name : $this->getDestination($targetPath . $name);
 
-        $oldName = $this->getRealPath() ?: $this->__toString();
+        $realPath = $this->getRealPath();
+        $oldName  = $realPath === false ? $this->__toString() : $realPath;
 
-        if (!@rename($oldName, $destination)) {
+        if (! @rename($oldName, $destination)) {
             $error = error_get_last();
 
             throw FileException::forUnableToMove($this->getBasename(), $targetPath, strip_tags($error['message']));
         }
 
-        @chmod($destination, 0o777 & ~umask());
+        @chmod($destination, 0666 & ~umask());
 
         return new self($destination);
     }
@@ -183,13 +182,13 @@ class File extends \SplFileInfo
      */
     public function getDestination(string $destination, string $delimiter = '_', int $i = 0): string
     {
-        if ('' === $delimiter) {
+        if ($delimiter === '') {
             $delimiter = '_';
         }
 
         while (is_file($destination)) {
-            $info = pathinfo($destination);
-            $extension = isset($info['extension']) ? '.'.$info['extension'] : '';
+            $info      = pathinfo($destination);
+            $extension = isset($info['extension']) ? '.' . $info['extension'] : '';
 
             if (str_contains($info['filename'], $delimiter)) {
                 $parts = explode($delimiter, $info['filename']);
@@ -197,13 +196,13 @@ class File extends \SplFileInfo
                 if (is_numeric(end($parts))) {
                     $i = end($parts);
                     array_pop($parts);
-                    $parts[] = ++$i;
-                    $destination = $info['dirname'].DIRECTORY_SEPARATOR.implode($delimiter, $parts).$extension;
+                    $parts[]     = ++$i;
+                    $destination = $info['dirname'] . DIRECTORY_SEPARATOR . implode($delimiter, $parts) . $extension;
                 } else {
-                    $destination = $info['dirname'].DIRECTORY_SEPARATOR.$info['filename'].$delimiter.++$i.$extension;
+                    $destination = $info['dirname'] . DIRECTORY_SEPARATOR . $info['filename'] . $delimiter . ++$i . $extension;
                 }
             } else {
-                $destination = $info['dirname'].DIRECTORY_SEPARATOR.$info['filename'].$delimiter.++$i.$extension;
+                $destination = $info['dirname'] . DIRECTORY_SEPARATOR . $info['filename'] . $delimiter . ++$i . $extension;
             }
         }
 
@@ -213,11 +212,11 @@ class File extends \SplFileInfo
     private function getSizeByUnitInternal(int $fileSizeBase, FileSizeUnit $unit, int $precision): int|string
     {
         $exponent = $unit->value;
-        $divider = $fileSizeBase ** $exponent;
-        $size = $this->getSize() / $divider;
+        $divider  = $fileSizeBase ** $exponent;
+        $size     = $this->getSize() / $divider;
 
-        if (FileSizeUnit::B !== $unit) {
-            $size = number_format($size, $precision);
+        if ($unit !== FileSizeUnit::B) {
+            return number_format($size, $precision);
         }
 
         return $size;

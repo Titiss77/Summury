@@ -4,16 +4,16 @@ namespace {namespace};
 
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
-<?php if ('generator' === $type) { ?>
+<?php if ($type === 'generator'): ?>
 use CodeIgniter\CLI\GeneratorTrait;
-<?php } ?>
+<?php endif ?>
 
 class {class} extends BaseCommand
 {
-<?php if ('generator' === $type) { ?>
+<?php if ($type === 'generator'): ?>
     use GeneratorTrait;
 
-<?php } ?>
+<?php endif ?>
     /**
      * The Command's Group
      *
@@ -63,14 +63,14 @@ class {class} extends BaseCommand
      */
     public function run(array $params)
     {
-<?php if ('generator' === $type) { ?>
+<?php if ($type === 'generator'): ?>
         $this->component = 'Command';
         $this->directory = 'Commands';
         $this->template  = 'command.tpl.php';
 
         $this->execute($params);
-<?php } else { ?>
+<?php else: ?>
         //
-<?php } ?>
+<?php endif ?>
     }
 }

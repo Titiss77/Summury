@@ -18,7 +18,7 @@ use CodeIgniter\Validation\FormatRules;
 use Config\App;
 
 /**
- * Request Trait.
+ * Request Trait
  *
  * Additional methods to make a PSR-7 Request class
  * compliant with the framework's own RequestInterface.
@@ -46,7 +46,9 @@ trait RequestTrait
     /**
      * Stores values we've retrieved from PHP globals.
      *
-     * @var array{get?: array, post?: array, request?: array, cookie?: array, server?: array}
+     * @var array{get?: array<string, mixed>, post?: array<string, mixed>, request?: array<string, mixed>, cookie?: array<string, mixed>, server?: array<string, mixed>}
+     *
+     * @deprecated 4.7.0 Use the Superglobals service instead
      */
     protected $globals = [];
 
@@ -59,7 +61,7 @@ trait RequestTrait
      */
     public function getIPAddress(): string
     {
-        if ('' !== $this->ipAddress) {
+        if ($this->ipAddress !== '') {
             return $this->ipAddress;
         }
 
@@ -70,7 +72,7 @@ trait RequestTrait
 
         $proxyIPs = $this->config->proxyIPs;
 
-        if (!empty($proxyIPs) && (!is_array($proxyIPs) || is_int(array_key_first($proxyIPs)))) {
+        if ($proxyIPs !== [] && (! is_array($proxyIPs) || is_int(array_key_first($proxyIPs)))) {
             throw new ConfigException(
                 'You must set an array with Proxy IP address key and HTTP header name value in Config\App::$proxyIPs.',
             );
@@ -79,85 +81,23 @@ trait RequestTrait
         $this->ipAddress = $this->getServer('REMOTE_ADDR');
 
         // If this is a CLI request, $this->ipAddress is null.
-        if (null === $this->ipAddress) {
+        if ($this->ipAddress === null) {
             return $this->ipAddress = '0.0.0.0';
         }
 
         // @TODO Extract all this IP address logic to another class.
         foreach ($proxyIPs as $proxyIP => $header) {
-            // Check if we have an IP address or a subnet
-            if (!str_contains($proxyIP, '/')) {
-                // An IP address (and not a subnet) is specified.
-                // We can compare right away.
-                if ($proxyIP === $this->ipAddress) {
-                    $spoof = $this->getClientIP($header);
-
-                    if (null !== $spoof) {
-                        $this->ipAddress = $spoof;
-
-                        break;
-                    }
-                }
-
-                continue;
-            }
-
-            // We have a subnet ... now the heavy lifting begins
-            if (!isset($separator)) {
-                $separator = $ipValidator($this->ipAddress, 'ipv6') ? ':' : '.';
-            }
-
-            // If the proxy entry doesn't match the IP protocol - skip it
-            if (!str_contains($proxyIP, $separator)) {
-                continue;
-            }
-
-            // Convert the REMOTE_ADDR IP address to binary, if needed
-            if (!isset($ip, $sprintf)) {
-                if (':' === $separator) {
-                    // Make sure we're having the "full" IPv6 format
-                    $ip = explode(':', str_replace('::', str_repeat(':', 9 - substr_count($this->ipAddress, ':')), $this->ipAddress));
-
-                    for ($j = 0; $j < 8; ++$j) {
-                        $ip[$j] = intval($ip[$j], 16);
-                    }
-
-                    $sprintf = '%016b%016b%016b%016b%016b%016b%016b%016b';
-                } else {
-                    $ip = explode('.', $this->ipAddress);
-                    $sprintf = '%08b%08b%08b%08b';
-                }
-
-                $ip = vsprintf($sprintf, $ip);
-            }
-
-            // Split the netmask length off the network address
-            sscanf($proxyIP, '%[^/]/%d', $netaddr, $masklen);
-
-            // Again, an IPv6 address is most likely in a compressed form
-            if (':' === $separator) {
-                $netaddr = explode(':', str_replace('::', str_repeat(':', 9 - substr_count($netaddr, ':')), $netaddr));
-
-                for ($i = 0; $i < 8; ++$i) {
-                    $netaddr[$i] = intval($netaddr[$i], 16);
-                }
-            } else {
-                $netaddr = explode('.', $netaddr);
-            }
-
-            // Convert to binary and finally compare
-            if (0 === strncmp($ip, vsprintf($sprintf, $netaddr), $masklen)) {
+            if ($this->checkIPAgainstProxy($this->ipAddress, (string) $proxyIP)) {
                 $spoof = $this->getClientIP($header);
 
-                if (null !== $spoof) {
+                if ($spoof !== null) {
                     $this->ipAddress = $spoof;
-
                     break;
                 }
             }
         }
 
-        if (!$ipValidator($this->ipAddress)) {
+        if (! $ipValidator($this->ipAddress)) {
             return $this->ipAddress = '0.0.0.0';
         }
 
@@ -165,11 +105,139 @@ trait RequestTrait
     }
 
     /**
+     * Gets the client IP address from the HTTP header.
+     */
+    private function getClientIP(string $header): ?string
+    {
+        $ipValidator = [
+            new FormatRules(),
+            'valid_ip',
+        ];
+        $headerObj = $this->header($header);
+
+        if (! $headerObj instanceof Header) {
+            return null;
+        }
+
+        $clientIP = null;
+
+        // Only the rightmost entries can be vouched for by the trusted proxy.
+        foreach (array_reverse(explode(',', $headerObj->getValueLine())) as $ip) {
+            $clientIP = trim($ip, " \t");
+
+            if (! $ipValidator($clientIP)) {
+                // Skipping an invalid entry could expose an attacker-supplied prefix.
+                return null;
+            }
+
+            foreach ($this->config->proxyIPs as $proxyIP => $proxyHeader) {
+                if (
+                    strcasecmp($proxyHeader, $header) === 0
+                    && $this->checkIPAgainstProxy($clientIP, (string) $proxyIP)
+                ) {
+                    continue 2;
+                }
+            }
+
+            return $clientIP;
+        }
+
+        // Preserve the earliest address when the whole chain consists of trusted proxies.
+        return $clientIP;
+    }
+
+    /**
+     * Checks if the request comes from one of the trusted proxies
+     * configured in Config\App::$proxyIPs.
+     */
+    protected function isFromTrustedProxy(): bool
+    {
+        $proxyIPs = $this->config->proxyIPs;
+
+        if (! is_array($proxyIPs) || $proxyIPs === []) {
+            return false;
+        }
+
+        $remoteAddr = $this->getServer('REMOTE_ADDR');
+
+        if (! is_string($remoteAddr) || $remoteAddr === '') {
+            return false;
+        }
+
+        foreach (array_keys($proxyIPs) as $proxyIP) {
+            if ($this->checkIPAgainstProxy($remoteAddr, (string) $proxyIP)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks if the given IP address matches the trusted proxy entry,
+     * which may be a single IP address or a subnet in CIDR notation.
+     * Supports both IPv4 and IPv6.
+     */
+    private function checkIPAgainstProxy(string $ip, string $proxyIP): bool
+    {
+        $maskLength = null;
+
+        if (str_contains($proxyIP, '/')) {
+            [$proxyIP, $mask] = explode('/', $proxyIP, 2);
+
+            if ($mask === '' || ! ctype_digit($mask)) {
+                return false;
+            }
+
+            $maskLength = (int) $mask;
+        }
+
+        $binaryIP    = inet_pton($ip);
+        $binaryProxy = inet_pton($proxyIP);
+
+        if ($binaryIP === false || $binaryProxy === false) {
+            return false;
+        }
+
+        // If the proxy entry doesn't match the IP protocol - no match
+        if (strlen($binaryIP) !== strlen($binaryProxy)) {
+            return false;
+        }
+
+        if ($maskLength === null) {
+            return $binaryIP === $binaryProxy;
+        }
+
+        if ($maskLength > strlen($binaryIP) * 8) {
+            return false;
+        }
+
+        if ($maskLength === 0) {
+            return true;
+        }
+
+        $fullBytes     = intdiv($maskLength, 8);
+        $remainingBits = $maskLength % 8;
+
+        if ($fullBytes > 0 && strncmp($binaryIP, $binaryProxy, $fullBytes) !== 0) {
+            return false;
+        }
+
+        if ($remainingBits > 0) {
+            $bitmask = 0xFF & (0xFF << (8 - $remainingBits));
+
+            return (ord($binaryIP[$fullBytes]) & $bitmask) === (ord($binaryProxy[$fullBytes]) & $bitmask);
+        }
+
+        return true;
+    }
+
+    /**
      * Fetch an item from the $_SERVER array.
      *
-     * @param null|array|string $index  Index for item to be fetched from $_SERVER
-     * @param null|int          $filter A filter name to be applied
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to be fetched from $_SERVER
+     * @param int|null                      $filter A filter name to be applied
+     * @param array<string, mixed>|int|null $flags
      *
      * @return mixed
      */
@@ -181,9 +249,9 @@ trait RequestTrait
     /**
      * Fetch an item from the $_ENV array.
      *
-     * @param null|array|string $index  Index for item to be fetched from $_ENV
-     * @param null|int          $filter A filter name to be applied
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to be fetched from $_ENV
+     * @param int|null                      $filter A filter name to be applied
+     * @param array<string, mixed>|int|null $flags
      *
      * @return mixed
      *
@@ -198,16 +266,18 @@ trait RequestTrait
     /**
      * Allows manually setting the value of PHP global, like $_GET, $_POST, etc.
      *
-     * @param string $name  Supergrlobal name (lowercase)
-     * @param mixed  $value
-     *
-     * @phpstan-param 'get'|'post'|'request'|'cookie'|'server' $name
+     * @param 'cookie'|'get'|'post'|'request'|'server' $name  Superglobal name (lowercase)
+     * @param mixed                                    $value
      *
      * @return $this
      */
     public function setGlobal(string $name, $value)
     {
+        // Keep BC with $globals array
         $this->globals[$name] = $value;
+
+        // Also update Superglobals via service
+        service('superglobals')->setGlobalArray($name, $value);
 
         return $this;
     }
@@ -222,27 +292,25 @@ trait RequestTrait
      *
      * http://php.net/manual/en/filter.filters.sanitize.php
      *
-     * @param string                $name   Supergrlobal name (lowercase)
-     * @param null|array|int|string $index
-     * @param null|int              $filter Filter constant
-     * @param null|array|int        $flags  Options
+     * @param 'cookie'|'get'|'post'|'request'|'server' $name   Superglobal name (lowercase)
+     * @param int|list<string>|string|null             $index
+     * @param int|null                                 $filter Filter constant
+     * @param array<string, mixed>|int|null            $flags  Options
      *
-     * @phpstan-param 'get'|'post'|'request'|'cookie'|'server' $name
-     *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function fetchGlobal(string $name, $index = null, ?int $filter = null, $flags = null)
     {
-        if (!isset($this->globals[$name])) {
+        if (! isset($this->globals[$name])) {
             $this->populateGlobals($name);
         }
 
         // Null filters cause null values to return.
-        $filter ??= FILTER_DEFAULT;
+        $filter ??= FILTER_UNSAFE_RAW;
         $flags = is_array($flags) ? $flags : (is_numeric($flags) ? (int) $flags : 0);
 
         // Return all values when $index is null
-        if (null === $index) {
+        if ($index === null) {
             $values = [];
 
             foreach ($this->globals[$name] as $key => $value) {
@@ -269,10 +337,10 @@ trait RequestTrait
         if (is_string($index) && ($count = preg_match_all('/(?:^[^\[]+)|\[[^]]*\]/', $index, $matches)) > 1) {
             $value = $this->globals[$name];
 
-            for ($i = 0; $i < $count; ++$i) {
+            for ($i = 0; $i < $count; $i++) {
                 $key = trim($matches[0][$i], '[]');
 
-                if ('' === $key) { // Empty notation will return the value as array
+                if ($key === '') { // Empty notation will return the value as array
                     break;
                 }
 
@@ -284,16 +352,14 @@ trait RequestTrait
             }
         }
 
-        if (!isset($value)) {
-            $value = $this->globals[$name][$index] ?? null;
-        }
+        $value ??= $this->globals[$name][$index] ?? null;
 
         if (is_array($value)
             && (
-                FILTER_DEFAULT !== $filter
+                $filter !== FILTER_UNSAFE_RAW
                 || (
-                    (is_numeric($flags) && 0 !== $flags)
-                    || is_array($flags) && [] !== $flags
+                    (is_numeric($flags) && $flags !== 0)
+                    || is_array($flags) && $flags !== []
                 )
             )
         ) {
@@ -306,7 +372,7 @@ trait RequestTrait
         }
 
         // Cannot filter these types of data automatically...
-        if (is_array($value) || is_object($value) || null === $value) {
+        if (is_array($value) || is_object($value) || $value === null) {
             return $value;
         }
 
@@ -317,71 +383,17 @@ trait RequestTrait
      * Saves a copy of the current state of one of several PHP globals,
      * so we can retrieve them later.
      *
-     * @param string $name Superglobal name (lowercase)
+     * @param 'cookie'|'get'|'post'|'request'|'server' $name Superglobal name (lowercase)
      *
-     * @phpstan-param 'get'|'post'|'request'|'cookie'|'server' $name
+     * @return void
+     *
+     * @deprecated 4.7.0 No longer needs to be called explicitly. Used internally to maintain BC with $globals.
      */
-    protected function populateGlobals(string $name): void
+    protected function populateGlobals(string $name)
     {
-        if (!isset($this->globals[$name])) {
-            $this->globals[$name] = [];
-        }
+        $this->globals[$name] ??= [];
 
-        // Don't populate ENV as it might contain
-        // sensitive data that we don't want to get logged.
-        switch ($name) {
-            case 'get':
-                $this->globals['get'] = $_GET;
-
-                break;
-
-            case 'post':
-                $this->globals['post'] = $_POST;
-
-                break;
-
-            case 'request':
-                $this->globals['request'] = $_REQUEST;
-
-                break;
-
-            case 'cookie':
-                $this->globals['cookie'] = $_COOKIE;
-
-                break;
-
-            case 'server':
-                $this->globals['server'] = $_SERVER;
-
-                break;
-        }
-    }
-
-    /**
-     * Gets the client IP address from the HTTP header.
-     */
-    private function getClientIP(string $header): ?string
-    {
-        $ipValidator = [
-            new FormatRules(),
-            'valid_ip',
-        ];
-        $spoof = null;
-        $headerObj = $this->header($header);
-
-        if (null !== $headerObj) {
-            $spoof = $headerObj->getValue();
-
-            // Some proxies typically list the whole chain of IP
-            // addresses through which the client has reached us.
-            // e.g. client_ip, proxy_ip1, proxy_ip2, etc.
-            sscanf($spoof, '%[^,]', $spoof);
-
-            if (!$ipValidator($spoof)) {
-                $spoof = null;
-            }
-        }
-
-        return $spoof;
+        // Get data from Superglobals service instead of direct access
+        $this->globals[$name] = service('superglobals')->getGlobalArray($name);
     }
 }

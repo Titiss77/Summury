@@ -20,25 +20,34 @@ use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
+use Config\Cache;
 
 /**
- * Page Cache filter.
+ * Page Cache filter
  */
 class PageCache implements FilterInterface
 {
     private readonly ResponseCache $pageCache;
 
-    public function __construct()
+    /**
+     * @var list<int>
+     */
+    private readonly array $cacheStatusCodes;
+
+    public function __construct(?Cache $config = null)
     {
-        $this->pageCache = service('responsecache');
+        $config ??= config('Cache');
+
+        $this->pageCache        = service('responsecache');
+        $this->cacheStatusCodes = $config->cacheStatusCodes ?? []; // @phpstan-ignore nullCoalesce.property
     }
 
     /**
      * Checks page cache and return if found.
      *
-     * @param null|array $arguments
+     * @param list<string>|null $arguments
      *
-     * @return null|ResponseInterface
+     * @return ResponseInterface|null
      */
     public function before(RequestInterface $request, $arguments = null)
     {
@@ -46,27 +55,22 @@ class PageCache implements FilterInterface
 
         $response = service('response');
 
-        $cachedResponse = $this->pageCache->get($request, $response);
-
-        if ($cachedResponse instanceof ResponseInterface) {
-            return $cachedResponse;
-        }
-
-        return null;
+        return $this->pageCache->get($request, $response);
     }
 
     /**
      * Cache the page.
      *
-     * @param null|array $arguments
+     * @param list<string>|null $arguments
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
         assert($request instanceof CLIRequest || $request instanceof IncomingRequest);
 
         if (
-            !$response instanceof DownloadResponse
-            && !$response instanceof RedirectResponse
+            ! $response instanceof DownloadResponse
+            && ! $response instanceof RedirectResponse
+            && ($this->cacheStatusCodes === [] || in_array($response->getStatusCode(), $this->cacheStatusCodes, true))
         ) {
             // Cache it without the performance metrics replaced
             // so that we can have live speed updates along the way.

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Debug\Toolbar\Collectors;
 
 /**
- * Loags collector.
+ * Loags collector
  */
 class Logs extends BaseCollector
 {
@@ -45,12 +45,14 @@ class Logs extends BaseCollector
     /**
      * Our collected data.
      *
-     * @var array
+     * @var list<array{level: string, msg: string}>
      */
-    protected $data;
+    protected $data = [];
 
     /**
      * Returns the data of this collector to be formatted in the toolbar.
+     *
+     * @return array{logs: list<array{level: string, msg: string}>}
      */
     public function display(): array
     {
@@ -66,7 +68,7 @@ class Logs extends BaseCollector
     {
         $this->collectLogs();
 
-        return empty($this->data);
+        return $this->data === [];
     }
 
     /**
@@ -82,14 +84,22 @@ class Logs extends BaseCollector
     /**
      * Ensures the data has been collected.
      *
-     * @return array
+     * @return list<array{level: string, msg: string}>
      */
     protected function collectLogs()
     {
-        if (!empty($this->data)) {
+        if ($this->data !== []) {
             return $this->data;
         }
 
-        return $this->data = service('logger', true)->logCache ?? [];
+        $logger = service('logger');
+
+        if (! property_exists($logger, 'logCache')) {
+            return $this->data;
+        }
+
+        $this->data = $logger->logCache;
+
+        return $this->data;
     }
 }

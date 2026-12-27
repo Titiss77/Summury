@@ -16,14 +16,14 @@ namespace CodeIgniter\Pager;
 use CodeIgniter\HTTP\URI;
 
 /**
- * Expected behavior for a Pager.
+ * Expected behavior for a Pager
  */
 interface PagerInterface
 {
     /**
-     * Handles creating and displaying the.
+     * Handles creating and displaying the
      *
-     * @param string $template the output template alias to render
+     * @param string $template The output template alias to render.
      */
     public function links(string $group = 'default', string $template = 'default'): string;
 
@@ -36,7 +36,7 @@ interface PagerInterface
      * Allows for a simple, manual, form of pagination where all of the data
      * is provided by the user. The URL is the current URI.
      *
-     * @param string $template the output template alias to render
+     * @param string $template The output template alias to render.
      */
     public function makeLinks(int $page, int $perPage, int $total, string $template = 'default'): string;
 
@@ -87,21 +87,21 @@ interface PagerInterface
     /**
      * Returns the last page, if we have a total that we can calculate with.
      *
-     * @return null|int
+     * @return int|null
      */
     public function getLastPage(string $group = 'default');
 
     /**
      * Returns the full URI to the next page of results, or null.
      *
-     * @return null|string
+     * @return string|null
      */
     public function getNextPageURI(string $group = 'default');
 
     /**
      * Returns the full URL to the previous page of results, or null.
      *
-     * @return null|string
+     * @return string|null
      */
     public function getPreviousPageURI(string $group = 'default');
 
@@ -115,6 +115,20 @@ interface PagerInterface
      * total, per_page, current_page, last_page, next_url, prev_url, from, to.
      * Does not include the actual data. This data is suitable for adding
      * a 'data' object to with the result set and converting to JSON.
+     *
+     * @return array{
+     *   currentUri: URI,
+     *   uri: URI,
+     *   hasMore: bool,
+     *   total: int|null,
+     *   perPage: int,
+     *   pageCount: int,
+     *   pageSelector: string,
+     *   currentPage: int,
+     *   next: string|null,
+     *   previous: string|null,
+     *   segment: int
+     * }
      */
     public function getDetails(string $group = 'default'): array;
 }

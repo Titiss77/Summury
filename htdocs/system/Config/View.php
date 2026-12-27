@@ -13,19 +13,17 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Config;
 
+use CodeIgniter\View\Filters;
+use CodeIgniter\View\Plugins;
 use CodeIgniter\View\ViewDecoratorInterface;
 
 /**
  * View configuration.
- *
- * @phpstan-type parser_callable (callable(mixed): mixed)
- * @phpstan-type parser_callable_string (callable(mixed): mixed)&string
  */
 class View extends BaseConfig
 {
     /**
-     * When false, the view method will clear the data between each
-     * call.
+     * When false, the view method will clear the data between each call.
      *
      * @var bool
      */
@@ -41,9 +39,7 @@ class View extends BaseConfig
      *
      * @psalm-suppress UndefinedDocblockClass
      *
-     * @var array<string, string>
-     *
-     * @phpstan-var array<string, parser_callable_string>
+     * @var array<string, callable(mixed): mixed>
      */
     public $filters = [];
 
@@ -54,11 +50,64 @@ class View extends BaseConfig
      *
      * @psalm-suppress UndefinedDocblockClass
      *
-     * @var array<string, callable|list<string>|string>
-     *
-     * @phpstan-var array<string, list<parser_callable_string>|parser_callable_string|parser_callable>
+     * @var array<string, (callable(mixed...): mixed)|((callable(mixed...): mixed)&string)|list<(callable(mixed...): mixed)&string>>
      */
     public $plugins = [];
+
+    /**
+     * When true, Parser conditionals may only contain variables, literals,
+     * arithmetic, comparison and logical operators, and parentheses. Enable
+     * this when less-trusted users can edit Parser templates. Can be overridden per
+     * call with the `restrictConditionals` render option.
+     */
+    public bool $restrictParserConditionals = false;
+
+    /**
+     * Built-in View filters.
+     *
+     * @var array<string, (callable(mixed): mixed)&string>
+     */
+    protected $coreFilters = [
+        'abs'            => '\abs',
+        'capitalize'     => Filters::class . '::capitalize',
+        'date'           => Filters::class . '::date',
+        'date_modify'    => Filters::class . '::date_modify',
+        'default'        => Filters::class . '::default',
+        'esc'            => Filters::class . '::esc',
+        'excerpt'        => Filters::class . '::excerpt',
+        'highlight'      => Filters::class . '::highlight',
+        'highlight_code' => Filters::class . '::highlight_code',
+        'limit_words'    => Filters::class . '::limit_words',
+        'limit_chars'    => Filters::class . '::limit_chars',
+        'local_currency' => Filters::class . '::local_currency',
+        'local_number'   => Filters::class . '::local_number',
+        'lower'          => '\strtolower',
+        'nl2br'          => Filters::class . '::nl2br',
+        'number_format'  => '\number_format',
+        'prose'          => Filters::class . '::prose',
+        'round'          => Filters::class . '::round',
+        'strip_tags'     => '\strip_tags',
+        'title'          => Filters::class . '::title',
+        'upper'          => '\strtoupper',
+    ];
+
+    /**
+     * Built-in View plugins.
+     *
+     * @var array<string, (callable(mixed...): mixed)|((callable(mixed...): mixed)&string)|list<(callable(mixed...): mixed)&string>>
+     */
+    protected $corePlugins = [
+        'csp_script_nonce'  => Plugins::class . '::cspScriptNonce',
+        'csp_style_nonce'   => Plugins::class . '::cspStyleNonce',
+        'current_url'       => Plugins::class . '::currentURL',
+        'previous_url'      => Plugins::class . '::previousURL',
+        'mailto'            => Plugins::class . '::mailto',
+        'safe_mailto'       => Plugins::class . '::safeMailto',
+        'lang'              => Plugins::class . '::lang',
+        'validation_errors' => Plugins::class . '::validationErrors',
+        'route'             => Plugins::class . '::route',
+        'siteURL'           => Plugins::class . '::siteURL',
+    ];
 
     /**
      * View Decorators are class methods that will be run in sequence to
@@ -70,61 +119,6 @@ class View extends BaseConfig
      * @var list<class-string<ViewDecoratorInterface>>
      */
     public array $decorators = [];
-
-    /**
-     * Built-in View filters.
-     *
-     * @psalm-suppress UndefinedDocblockClass
-     *
-     * @var array<string, string>
-     *
-     * @phpstan-var array<string, parser_callable_string>
-     */
-    protected $coreFilters = [
-        'abs' => '\abs',
-        'capitalize' => '\CodeIgniter\View\Filters::capitalize',
-        'date' => '\CodeIgniter\View\Filters::date',
-        'date_modify' => '\CodeIgniter\View\Filters::date_modify',
-        'default' => '\CodeIgniter\View\Filters::default',
-        'esc' => '\CodeIgniter\View\Filters::esc',
-        'excerpt' => '\CodeIgniter\View\Filters::excerpt',
-        'highlight' => '\CodeIgniter\View\Filters::highlight',
-        'highlight_code' => '\CodeIgniter\View\Filters::highlight_code',
-        'limit_words' => '\CodeIgniter\View\Filters::limit_words',
-        'limit_chars' => '\CodeIgniter\View\Filters::limit_chars',
-        'local_currency' => '\CodeIgniter\View\Filters::local_currency',
-        'local_number' => '\CodeIgniter\View\Filters::local_number',
-        'lower' => '\strtolower',
-        'nl2br' => '\CodeIgniter\View\Filters::nl2br',
-        'number_format' => '\number_format',
-        'prose' => '\CodeIgniter\View\Filters::prose',
-        'round' => '\CodeIgniter\View\Filters::round',
-        'strip_tags' => '\strip_tags',
-        'title' => '\CodeIgniter\View\Filters::title',
-        'upper' => '\strtoupper',
-    ];
-
-    /**
-     * Built-in View plugins.
-     *
-     * @psalm-suppress UndefinedDocblockClass
-     *
-     * @var array<string, callable|list<string>|string>
-     *
-     * @phpstan-var array<string, array<parser_callable_string>|parser_callable_string|parser_callable>
-     */
-    protected $corePlugins = [
-        'csp_script_nonce' => '\CodeIgniter\View\Plugins::cspScriptNonce',
-        'csp_style_nonce' => '\CodeIgniter\View\Plugins::cspStyleNonce',
-        'current_url' => '\CodeIgniter\View\Plugins::currentURL',
-        'previous_url' => '\CodeIgniter\View\Plugins::previousURL',
-        'mailto' => '\CodeIgniter\View\Plugins::mailto',
-        'safe_mailto' => '\CodeIgniter\View\Plugins::safeMailto',
-        'lang' => '\CodeIgniter\View\Plugins::lang',
-        'validation_errors' => '\CodeIgniter\View\Plugins::validationErrors',
-        'route' => '\CodeIgniter\View\Plugins::route',
-        'siteURL' => '\CodeIgniter\View\Plugins::siteURL',
-    ];
 
     /**
      * Merge the built-in and developer-configured filters and plugins,

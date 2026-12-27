@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Throttle;
 
 /**
- * Expected behavior of a Throttler.
+ * Expected behavior of a Throttler
  */
 interface ThrottlerInterface
 {
@@ -29,10 +29,10 @@ interface ThrottlerInterface
      *      die('You submitted over 60 requests within a minute.');
      * }
      *
-     * @param string $key      the name to use as the "bucket" name
+     * @param string $key      The name to use as the "bucket" name.
      * @param int    $capacity The number of requests the "bucket" can hold
      * @param int    $seconds  The time it takes the "bucket" to completely refill
-     * @param int    $cost     the number of tokens this action uses
+     * @param int    $cost     The number of tokens this action uses.
      *
      * @return bool
      */

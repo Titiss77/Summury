@@ -14,48 +14,53 @@ declare(strict_types=1);
 namespace CodeIgniter\Log\Handlers;
 
 use DateTime;
+use Exception;
 
 /**
- * Log error messages to file system.
+ * Log error messages to file system
  *
  * @see FileHandlerTest
  */
 class FileHandler extends BaseHandler
 {
     /**
-     * Folder to hold logs.
+     * Folder to hold logs
      *
      * @var string
      */
     protected $path;
 
     /**
-     * Extension to use for log files.
+     * Extension to use for log files
      *
      * @var string
      */
     protected $fileExtension;
 
     /**
-     * Permissions for new log files.
+     * Permissions for new log files
      *
      * @var int
      */
     protected $filePermissions;
 
     /**
-     * Constructor.
+     * @param array{handles?: list<string>, path?: string, fileExtension?: string, filePermissions?: int} $config
      */
     public function __construct(array $config = [])
     {
         parent::__construct($config);
 
-        $this->path = empty($config['path']) ? WRITEPATH.'logs/' : $config['path'];
+        $defaults = ['path' => WRITEPATH . 'logs/', 'fileExtension' => 'log', 'filePermissions' => 0644];
+        $config   = [...$defaults, ...$config];
 
-        $this->fileExtension = empty($config['fileExtension']) ? 'log' : $config['fileExtension'];
-        $this->fileExtension = ltrim($this->fileExtension, '.');
+        $this->path = $config['path'] === '' ? $defaults['path'] : $config['path'];
 
-        $this->filePermissions = $config['filePermissions'] ?? 0o644;
+        $this->fileExtension = $config['fileExtension'] === ''
+            ? $defaults['fileExtension']
+            : ltrim($config['fileExtension'], '.');
+
+        $this->filePermissions = $config['filePermissions'];
     }
 
     /**
@@ -67,39 +72,39 @@ class FileHandler extends BaseHandler
      * @param string $level
      * @param string $message
      *
-     * @throws \Exception
+     * @throws Exception
      */
     public function handle($level, $message): bool
     {
-        $filepath = $this->path.'log-'.date('Y-m-d').'.'.$this->fileExtension;
+        $filepath = $this->path . 'log-' . date('Y-m-d') . '.' . $this->fileExtension;
 
         $msg = '';
 
         $newfile = false;
-        if (!is_file($filepath)) {
+        if (! is_file($filepath)) {
             $newfile = true;
 
             // Only add protection to php files
-            if ('php' === $this->fileExtension) {
+            if ($this->fileExtension === 'php') {
                 $msg .= "<?php defined('SYSTEMPATH') || exit('No direct script access allowed'); ?>\n\n";
             }
         }
 
-        if (!$fp = @fopen($filepath, 'ab')) {
+        if (! $fp = @fopen($filepath, 'ab')) {
             return false;
         }
 
         // Instantiating DateTime with microseconds appended to initial date is needed for proper support of this format
         if (str_contains($this->dateFormat, 'u')) {
-            $microtimeFull = microtime(true);
+            $microtimeFull  = microtime(true);
             $microtimeShort = sprintf('%06d', ($microtimeFull - floor($microtimeFull)) * 1_000_000);
-            $date = new \DateTime(date('Y-m-d H:i:s.'.$microtimeShort, (int) $microtimeFull));
-            $date = $date->format($this->dateFormat);
+            $date           = new DateTime(date('Y-m-d H:i:s.' . $microtimeShort, (int) $microtimeFull));
+            $date           = $date->format($this->dateFormat);
         } else {
             $date = date($this->dateFormat);
         }
 
-        $msg .= strtoupper($level).' - '.$date.' --> '.$message."\n";
+        $msg .= strtoupper($level) . ' - ' . $date . ' --> ' . $message . "\n";
 
         flock($fp, LOCK_EX);
 
@@ -107,10 +112,8 @@ class FileHandler extends BaseHandler
 
         for ($written = 0, $length = strlen($msg); $written < $length; $written += $result) {
             if (($result = fwrite($fp, substr($msg, $written))) === false) {
-                // if we get this far, we'll never see this during travis-ci
-                // @codeCoverageIgnoreStart
-                break;
-                // @codeCoverageIgnoreEnd
+                // if we get this far, we'll never see this during unit testing
+                break; // @codeCoverageIgnore
             }
         }
 
@@ -118,7 +121,8 @@ class FileHandler extends BaseHandler
         fclose($fp);
 
         if ($newfile) {
-            chmod($filepath, $this->filePermissions);
+            // The log entry is already persisted - permission changes are best-effort.
+            @chmod($filepath, $this->filePermissions);
         }
 
         return is_int($result);

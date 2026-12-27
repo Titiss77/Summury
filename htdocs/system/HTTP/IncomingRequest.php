@@ -20,9 +20,10 @@ use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\App;
 use Config\Services;
 use Locale;
+use stdClass;
 
 /**
- * Class IncomingRequest.
+ * Class IncomingRequest
  *
  * Represents an incoming, server-side HTTP request.
  *
@@ -43,8 +44,6 @@ use Locale;
  * - Query string arguments (generally via $_GET, or as parsed via parse_str())
  * - Upload files, if any (as represented by $_FILES)
  * - Deserialized body binds (generally from $_POST)
- *
- * @see IncomingRequestTest
  */
 class IncomingRequest extends Request
 {
@@ -67,21 +66,21 @@ class IncomingRequest extends Request
      * so this becomes the source for the "current URL"
      * when working with the share request instance.
      *
-     * @var null|string
+     * @var string|null
      */
     protected $path;
 
     /**
-     * File collection.
+     * File collection
      *
-     * @var null|FileCollection
+     * @var FileCollection|null
      */
     protected $files;
 
     /**
-     * Negotiator.
+     * Negotiator
      *
-     * @var null|Negotiate
+     * @var Negotiate|null
      */
     protected $negotiator;
 
@@ -95,7 +94,7 @@ class IncomingRequest extends Request
 
     /**
      * The current locale of the application.
-     * Default value is set in app/Config/App.php.
+     * Default value is set in app/Config/App.php
      *
      * @var string
      */
@@ -104,14 +103,14 @@ class IncomingRequest extends Request
     /**
      * Stores the valid locale codes.
      *
-     * @var array
+     * @var list<string>
      */
     protected $validLocales = [];
 
     /**
      * Holds the old data from a redirect.
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected $oldInput = [];
 
@@ -123,38 +122,38 @@ class IncomingRequest extends Request
     protected $userAgent;
 
     /**
-     * Constructor.
+     * Constructor
      *
      * @param App         $config
-     * @param null|string $body
+     * @param string|null $body
      */
     public function __construct($config, ?URI $uri = null, $body = 'php://input', ?UserAgent $userAgent = null)
     {
-        if (!$uri instanceof URI || !$userAgent instanceof UserAgent) {
+        if (! $uri instanceof URI || ! $userAgent instanceof UserAgent) {
             throw new InvalidArgumentException('You must supply the parameters: uri, userAgent.');
         }
 
         $this->populateHeaders();
 
         if (
-            'php://input' === $body
+            $body === 'php://input'
             // php://input is not available with enctype="multipart/form-data".
             // See https://www.php.net/manual/en/wrappers.php.php#wrappers.php.input
-            && !str_contains($this->getHeaderLine('Content-Type'), 'multipart/form-data')
-            && (int) $this->getHeaderLine('Content-Length') <= $this->getPostMaxSize()
+            && ! str_contains($this->getHeaderLine('Content-Type'), 'multipart/form-data')
+            && (int) $this->getHeaderLine('Content-Length') <= $this->getPostMaxSize((string) ini_get('post_max_size'))
         ) {
             // Get our body from php://input
             $body = file_get_contents('php://input');
         }
 
         // If file_get_contents() returns false or empty string, set null.
-        if (false === $body || '' === $body) {
+        if ($body === false || $body === '') {
             $body = null;
         }
 
-        $this->uri = $uri;
-        $this->body = $body;
-        $this->userAgent = $userAgent;
+        $this->uri          = $uri;
+        $this->body         = $body;
+        $this->userAgent    = $userAgent;
         $this->validLocales = $config->supportedLocales;
 
         parent::__construct($config);
@@ -169,16 +168,30 @@ class IncomingRequest extends Request
     }
 
     /**
+     * Converts the `post_max_size` ini value to bytes.
+     *
+     * A value of 0 or less means unlimited.
+     */
+    private function getPostMaxSize(string $postMaxSize): int
+    {
+        $bytes = ini_parse_quantity($postMaxSize);
+
+        return $bytes <= 0 ? PHP_INT_MAX : $bytes;
+    }
+
+    /**
      * Handles setting up the locale, perhaps auto-detecting through
      * content negotiation.
      *
      * @param App $config
+     *
+     * @return void
      */
-    public function detectLocale($config): void
+    public function detectLocale($config)
     {
         $this->locale = $this->defaultLocale = $config->defaultLocale;
 
-        if (!$config->negotiateLocale) {
+        if (! $config->negotiateLocale) {
             return;
         }
 
@@ -186,51 +199,26 @@ class IncomingRequest extends Request
     }
 
     /**
-     * Detects the relative path based on
-     * the URIProtocol Config setting.
-     *
-     * @deprecated 4.4.0 Moved to SiteURIFactory.
-     */
-    public function detectPath(string $protocol = ''): string
-    {
-        if ('' === $protocol) {
-            $protocol = 'REQUEST_URI';
-        }
-
-        $this->path = match ($protocol) {
-            'REQUEST_URI' => $this->parseRequestURI(),
-            'QUERY_STRING' => $this->parseQueryString(),
-            default => $this->fetchGlobal('server', $protocol) ?? $this->parseRequestURI(),
-        };
-
-        return $this->path;
-    }
-
-    /**
      * Provides a convenient way to work with the Negotiate class
      * for content negotiation.
+     *
+     * @param list<string> $supported
      */
     public function negotiate(string $type, array $supported, bool $strictMatch = false): string
     {
-        if (null === $this->negotiator) {
-            $this->negotiator = Services::negotiator($this, true);
-        }
+        $this->negotiator ??= Services::negotiator($this, true);
 
         return match (strtolower($type)) {
-            'media' => $this->negotiator->media($supported, $strictMatch),
-            'charset' => $this->negotiator->charset($supported),
+            'media'    => $this->negotiator->media($supported, $strictMatch),
+            'charset'  => $this->negotiator->charset($supported),
             'encoding' => $this->negotiator->encoding($supported),
             'language' => $this->negotiator->language($supported),
-            default => throw HTTPException::forInvalidNegotiationType($type),
+            default    => throw HTTPException::forInvalidNegotiationType($type),
         };
     }
 
     /**
      * Checks this request type.
-     *
-     * @param string $type HTTP verb or 'json' or 'ajax'
-     *
-     * @phpstan-param string|'get'|'post'|'put'|'delete'|'head'|'patch'|'options'|'json'|'ajax' $type
      */
     public function is(string $type): bool
     {
@@ -239,18 +227,18 @@ class IncomingRequest extends Request
         $httpMethods = Method::all();
 
         if (in_array($valueUpper, $httpMethods, true)) {
-            return $this->getMethod() === $valueUpper;
+            return strtoupper($this->getMethod()) === $valueUpper;
         }
 
-        if ('JSON' === $valueUpper) {
+        if ($valueUpper === 'JSON') {
             return str_contains($this->getHeaderLine('Content-Type'), 'application/json');
         }
 
-        if ('AJAX' === $valueUpper) {
+        if ($valueUpper === 'AJAX') {
             return $this->isAJAX();
         }
 
-        throw new InvalidArgumentException('Unknown type: '.$type);
+        throw new InvalidArgumentException('Unknown type: ' . $type);
     }
 
     /**
@@ -267,7 +255,7 @@ class IncomingRequest extends Request
     public function isAJAX(): bool
     {
         return $this->hasHeader('X-Requested-With')
-            && 'xmlhttprequest' === strtolower($this->header('X-Requested-With')->getValue());
+            && strtolower($this->header('X-Requested-With')->getValue()) === 'xmlhttprequest';
     }
 
     /**
@@ -276,15 +264,38 @@ class IncomingRequest extends Request
      */
     public function isSecure(): bool
     {
-        if (!empty($_SERVER['HTTPS']) && 'off' !== strtolower($_SERVER['HTTPS'])) {
+        $https = service('superglobals')->server('HTTPS');
+
+        if ($https !== null && strtolower($https) !== 'off') {
             return true;
         }
 
-        if ($this->hasHeader('X-Forwarded-Proto') && 'https' === $this->header('X-Forwarded-Proto')->getValue()) {
-            return true;
+        if (! $this->isFromTrustedProxy()) {
+            return false;
         }
 
-        return $this->hasHeader('Front-End-Https') && !empty($this->header('Front-End-Https')->getValue()) && 'off' !== strtolower($this->header('Front-End-Https')->getValue());
+        if ($this->hasHeader('X-Forwarded-Proto')) {
+            $proto = $this->header('X-Forwarded-Proto')->getValue();
+
+            // A single value may be a string or a one-element array. Multiple
+            // values are ambiguous and cannot be trusted, so they are ignored.
+            if (is_array($proto)) {
+                $proto = count($proto) === 1 ? reset($proto) : null;
+            }
+
+            if (is_string($proto) && strtolower(trim($proto)) === 'https') {
+                return true;
+            }
+        }
+
+        if (! $this->hasHeader('Front-End-Https')) {
+            return false;
+        }
+
+        $frontEndHttps = $this->header('Front-End-Https')->getValue();
+
+        return is_string($frontEndHttps) && ! in_array($frontEndHttps, ['', '0'], true)
+            && strtolower($frontEndHttps) !== 'off';
     }
 
     /**
@@ -294,14 +305,11 @@ class IncomingRequest extends Request
      * instance, this can be used to change the "current URL"
      * for testing.
      *
-     * @param string   $path   URI path relative to baseURL
-     * @param null|App $config Optional alternate config to use
+     * @param string $path URI path relative to baseURL
      *
      * @return $this
-     *
-     * @deprecated 4.4.0 This method will be private. The parameter $config is deprecated. No longer used.
      */
-    public function setPath(string $path, ?App $config = null)
+    private function setPath(string $path)
     {
         $this->path = $path;
 
@@ -326,18 +334,20 @@ class IncomingRequest extends Request
     {
         // If it's not a valid locale, set it
         // to the default locale for the site.
-        if (!in_array($locale, $this->validLocales, true)) {
+        if (! in_array($locale, $this->validLocales, true)) {
             $locale = $this->defaultLocale;
         }
 
         $this->locale = $locale;
-        \Locale::setDefault($locale);
+        Locale::setDefault($locale);
 
         return $this;
     }
 
     /**
      * Set the valid locales.
+     *
+     * @param list<string> $locales
      *
      * @return $this
      */
@@ -358,7 +368,7 @@ class IncomingRequest extends Request
     }
 
     /**
-     * Returns the default locale as set in app/Config/App.php.
+     * Returns the default locale as set in app/Config/App.php
      */
     public function getDefaultLocale(): string
     {
@@ -370,17 +380,17 @@ class IncomingRequest extends Request
      * to grab data from the request object and can be used in lieu of the
      * other get* methods in most cases.
      *
-     * @param null|array|string $index
-     * @param null|int          $filter Filter constant
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index
+     * @param int|null                      $filter Filter constant
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|\stdClass|string
+     * @return array<array-key, mixed>|bool|float|int|stdClass|string|null
      */
     public function getVar($index = null, $filter = null, $flags = null)
     {
         if (
             str_contains($this->getHeaderLine('Content-Type'), 'application/json')
-            && null !== $this->body
+            && $this->body !== null
         ) {
             return $this->getJsonVar($index, false, $filter, $flags);
         }
@@ -401,19 +411,19 @@ class IncomingRequest extends Request
      *
      * @see http://php.net/manual/en/function.json-decode.php
      *
-     * @return null|array|bool|float|int|\stdClass
+     * @return ($assoc is true ? array<array-key, mixed>|bool|float|int|string|null : array<array-key, mixed>|bool|float|int|stdClass|string|null)
      *
-     * @throws HTTPException when the body is invalid as JSON
+     * @throws HTTPException When the body is invalid as JSON.
      */
     public function getJSON(bool $assoc = false, int $depth = 512, int $options = 0)
     {
-        if (null === $this->body) {
+        if ($this->body === null) {
             return null;
         }
 
         $result = json_decode($this->body, $assoc, $depth, $options);
 
-        if (JSON_ERROR_NONE !== json_last_error()) {
+        if (json_last_error() !== JSON_ERROR_NONE) {
             throw HTTPException::forInvalidJSON(json_last_error_msg());
         }
 
@@ -421,21 +431,21 @@ class IncomingRequest extends Request
     }
 
     /**
-     * Get a specific variable from a JSON input stream.
+     * Get a specific variable from a JSON input stream
      *
-     * @param null|array|string $index  the variable that you want which can use dot syntax for getting specific values
-     * @param bool              $assoc  if true, return the result as an associative array
-     * @param null|int          $filter Filter Constant
-     * @param null|array|int    $flags  Option
+     * @param list<string>|string|null      $index  The variable that you want which can use dot syntax for getting specific values.
+     * @param bool                          $assoc  If true, return the result as an associative array.
+     * @param int|null                      $filter Filter Constant
+     * @param array<string, mixed>|int|null $flags  Option
      *
-     * @return null|array|bool|float|int|\stdClass|string
+     * @return ($assoc is true ? array<array-key, mixed>|bool|float|int|string|null : array<array-key, mixed>|bool|float|int|stdClass|string|null)
      */
     public function getJsonVar($index = null, bool $assoc = false, ?int $filter = null, $flags = null)
     {
         helper('array');
 
         $data = $this->getJSON(true);
-        if (!is_array($data)) {
+        if (! is_array($data)) {
             return null;
         }
 
@@ -451,40 +461,40 @@ class IncomingRequest extends Request
             [$data, $result] = [$result, null];
         }
 
-        if (null === $data) {
+        if ($data === null) {
             return null;
         }
 
-        $filter ??= FILTER_DEFAULT;
+        $filter ??= FILTER_UNSAFE_RAW;
         $flags = is_array($flags) ? $flags : (is_numeric($flags) ? (int) $flags : 0);
 
-        if (FILTER_DEFAULT !== $filter
+        if ($filter !== FILTER_UNSAFE_RAW
             || (
-                (is_numeric($flags) && 0 !== $flags)
-                || is_array($flags) && [] !== $flags
+                (is_numeric($flags) && $flags !== 0)
+                || is_array($flags) && $flags !== []
             )
         ) {
             if (is_array($data)) {
                 // Iterate over array and append filter and flags
                 array_walk_recursive($data, static function (&$val) use ($filter, $flags): void {
                     $valType = gettype($val);
-                    $val = filter_var($val, $filter, $flags);
+                    $val     = filter_var($val, $filter, $flags);
 
-                    if (in_array($valType, ['int', 'integer', 'float', 'double', 'bool', 'boolean'], true) && false !== $val) {
+                    if (in_array($valType, ['int', 'integer', 'float', 'double', 'bool', 'boolean'], true) && $val !== false) {
                         settype($val, $valType);
                     }
                 });
             } else {
                 $dataType = gettype($data);
-                $data = filter_var($data, $filter, $flags);
+                $data     = filter_var($data, $filter, $flags);
 
-                if (in_array($dataType, ['int', 'integer', 'float', 'double', 'bool', 'boolean'], true) && false !== $data) {
+                if (in_array($dataType, ['int', 'integer', 'float', 'double', 'bool', 'boolean'], true) && $data !== false) {
                     settype($data, $dataType);
                 }
             }
         }
 
-        if (!$assoc) {
+        if (! $assoc) {
             if (is_array($index)) {
                 foreach ($data as &$val) {
                     $val = is_array($val) ? json_decode(json_encode($val)) : $val;
@@ -503,7 +513,7 @@ class IncomingRequest extends Request
      * A convenience method that grabs the raw input stream(send method in PUT, PATCH, DELETE) and decodes
      * the String into an array.
      *
-     * @return array
+     * @return array<string, mixed>
      */
     public function getRawInput()
     {
@@ -515,11 +525,11 @@ class IncomingRequest extends Request
     /**
      * Gets a specific variable from raw input stream (send method in PUT, PATCH, DELETE).
      *
-     * @param null|array|string $index  the variable that you want which can use dot syntax for getting specific values
-     * @param null|int          $filter Filter Constant
-     * @param null|array|int    $flags  Option
+     * @param list<string>|string|null      $index  The variable that you want which can use dot syntax for getting specific values.
+     * @param int|null                      $filter Filter Constant
+     * @param array<string, mixed>|int|null $flags  Option
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getRawInputVar($index = null, ?int $filter = null, $flags = null)
     {
@@ -539,15 +549,15 @@ class IncomingRequest extends Request
             [$output, $data] = [$data, null];
         }
 
-        $filter ??= FILTER_DEFAULT;
+        $filter ??= FILTER_UNSAFE_RAW;
         $flags = is_array($flags) ? $flags : (is_numeric($flags) ? (int) $flags : 0);
 
         if (is_array($output)
             && (
-                FILTER_DEFAULT !== $filter
+                $filter !== FILTER_UNSAFE_RAW
                 || (
-                    (is_numeric($flags) && 0 !== $flags)
-                    || is_array($flags) && [] !== $flags
+                    (is_numeric($flags) && $flags !== 0)
+                    || is_array($flags) && $flags !== []
                 )
             )
         ) {
@@ -569,11 +579,11 @@ class IncomingRequest extends Request
     /**
      * Fetch an item from GET data.
      *
-     * @param null|array|string $index  index for item to fetch from $_GET
-     * @param null|int          $filter a filter name to apply
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to fetch from $_GET.
+     * @param int|null                      $filter A filter name to apply.
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getGet($index = null, $filter = null, $flags = null)
     {
@@ -583,11 +593,11 @@ class IncomingRequest extends Request
     /**
      * Fetch an item from POST.
      *
-     * @param null|array|string $index  index for item to fetch from $_POST
-     * @param null|int          $filter A filter name to apply
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to fetch from $_POST.
+     * @param int|null                      $filter A filter name to apply
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getPost($index = null, $filter = null, $flags = null)
     {
@@ -597,57 +607,77 @@ class IncomingRequest extends Request
     /**
      * Fetch an item from POST data with fallback to GET.
      *
-     * @param null|array|string $index  Index for item to fetch from $_POST or $_GET
-     * @param null|int          $filter A filter name to apply
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to fetch from $_POST or $_GET
+     * @param int|null                      $filter A filter name to apply
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getPostGet($index = null, $filter = null, $flags = null)
     {
-        if (null === $index) {
+        if ($index === null) {
             return array_merge($this->getGet($index, $filter, $flags), $this->getPost($index, $filter, $flags));
+        }
+
+        if (is_array($index)) {
+            $output = [];
+
+            foreach ($index as $key) {
+                $output[$key] = $this->getPostGet($key, $filter, $flags);
+            }
+
+            return $output;
         }
 
         // Use $_POST directly here, since filter_has_var only
         // checks the initial POST data, not anything that might
         // have been added since.
-        return isset($_POST[$index])
+        return service('superglobals')->post($index) !== null
             ? $this->getPost($index, $filter, $flags)
-            : (isset($_GET[$index]) ? $this->getGet($index, $filter, $flags) : $this->getPost($index, $filter, $flags));
+            : (service('superglobals')->get($index) !== null ? $this->getGet($index, $filter, $flags) : $this->getPost($index, $filter, $flags));
     }
 
     /**
      * Fetch an item from GET data with fallback to POST.
      *
-     * @param null|array|string $index  Index for item to be fetched from $_GET or $_POST
-     * @param null|int          $filter A filter name to apply
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to be fetched from $_GET or $_POST
+     * @param int|null                      $filter A filter name to apply
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getGetPost($index = null, $filter = null, $flags = null)
     {
-        if (null === $index) {
+        if ($index === null) {
             return array_merge($this->getPost($index, $filter, $flags), $this->getGet($index, $filter, $flags));
+        }
+
+        if (is_array($index)) {
+            $output = [];
+
+            foreach ($index as $key) {
+                $output[$key] = $this->getGetPost($key, $filter, $flags);
+            }
+
+            return $output;
         }
 
         // Use $_GET directly here, since filter_has_var only
         // checks the initial GET data, not anything that might
         // have been added since.
-        return isset($_GET[$index])
+        return service('superglobals')->get($index) !== null
             ? $this->getGet($index, $filter, $flags)
-            : (isset($_POST[$index]) ? $this->getPost($index, $filter, $flags) : $this->getGet($index, $filter, $flags));
+            : (service('superglobals')->post($index) !== null ? $this->getPost($index, $filter, $flags) : $this->getGet($index, $filter, $flags));
     }
 
     /**
      * Fetch an item from the COOKIE array.
      *
-     * @param null|array|string $index  Index for item to be fetched from $_COOKIE
-     * @param null|int          $filter A filter name to be applied
-     * @param null|array|int    $flags
+     * @param list<string>|string|null      $index  Index for item to be fetched from $_COOKIE
+     * @param int|null                      $filter A filter name to be applied
+     * @param array<string, mixed>|int|null $flags
      *
-     * @return null|array|bool|float|int|object|string
+     * @return mixed
      */
     public function getCookie($index = null, $filter = null, $flags = null)
     {
@@ -655,7 +685,7 @@ class IncomingRequest extends Request
     }
 
     /**
-     * Fetch the user agent string.
+     * Fetch the user agent string
      *
      * @return UserAgent
      */
@@ -667,14 +697,14 @@ class IncomingRequest extends Request
     /**
      * Attempts to get old Input data that has been flashed to the session
      * with redirect_with_input(). It first checks for the data in the old
-     * POST data, then the old GET data and finally check for dot arrays.
+     * POST data, then the old GET data and finally check for dot arrays
      *
-     * @return null|array|string
+     * @return array<array-key, mixed>|string|null
      */
     public function getOldInput(string $key)
     {
         // If the session hasn't been started, we're done.
-        if (!isset($_SESSION)) {
+        if (! isset($_SESSION)) {
             return null;
         }
 
@@ -682,7 +712,7 @@ class IncomingRequest extends Request
         $old = session('_ci_old_input');
 
         // If no data was previously saved, we're done.
-        if (null === $old) {
+        if ($old === null) {
             return null;
         }
 
@@ -701,7 +731,7 @@ class IncomingRequest extends Request
         // Check for an array value in POST.
         if (isset($old['post'])) {
             $value = dot_array_search($key, $old['post']);
-            if (null !== $value) {
+            if ($value !== null) {
                 return $value;
             }
         }
@@ -709,7 +739,7 @@ class IncomingRequest extends Request
         // Check for an array value in GET.
         if (isset($old['get'])) {
             $value = dot_array_search($key, $old['get']);
-            if (null !== $value) {
+            if ($value !== null) {
                 return $value;
             }
         }
@@ -721,12 +751,12 @@ class IncomingRequest extends Request
     /**
      * Returns an array of all files that have been uploaded with this
      * request. Each file is represented by an UploadedFile instance.
+     *
+     * @return array<string, array<array-key, UploadedFile>|UploadedFile>
      */
     public function getFiles(): array
     {
-        if (null === $this->files) {
-            $this->files = new FileCollection();
-        }
+        $this->files ??= new FileCollection();
 
         return $this->files->all(); // return all files
     }
@@ -735,13 +765,11 @@ class IncomingRequest extends Request
      * Verify if a file exist, by the name of the input field used to upload it, in the collection
      * of uploaded files and if is have been uploaded with multiple option.
      *
-     * @return null|array
+     * @return list<UploadedFile>|null
      */
     public function getFileMultiple(string $fileID)
     {
-        if (null === $this->files) {
-            $this->files = new FileCollection();
-        }
+        $this->files ??= new FileCollection();
 
         return $this->files->getFileMultiple($fileID);
     }
@@ -750,130 +778,12 @@ class IncomingRequest extends Request
      * Retrieves a single file by the name of the input field used
      * to upload it.
      *
-     * @return null|UploadedFile
+     * @return UploadedFile|null
      */
     public function getFile(string $fileID)
     {
-        if (null === $this->files) {
-            $this->files = new FileCollection();
-        }
+        $this->files ??= new FileCollection();
 
         return $this->files->getFile($fileID);
-    }
-
-    /**
-     * Sets up our URI object based on the information we have. This is
-     * either provided by the user in the baseURL Config setting, or
-     * determined from the environment as needed.
-     *
-     * @deprecated 4.4.0 No longer used.
-     */
-    protected function detectURI(string $protocol, string $baseURL): void
-    {
-        $this->setPath($this->detectPath($this->config->uriProtocol), $this->config);
-    }
-
-    /**
-     * Will parse the REQUEST_URI and automatically detect the URI from it,
-     * fixing the query string if necessary.
-     *
-     * @return string the URI it found
-     *
-     * @deprecated 4.4.0 Moved to SiteURIFactory.
-     */
-    protected function parseRequestURI(): string
-    {
-        if (!isset($_SERVER['REQUEST_URI'], $_SERVER['SCRIPT_NAME'])) {
-            return '';
-        }
-
-        // parse_url() returns false if no host is present, but the path or query string
-        // contains a colon followed by a number. So we attach a dummy host since
-        // REQUEST_URI does not include the host. This allows us to parse out the query string and path.
-        $parts = parse_url('http://dummy'.$_SERVER['REQUEST_URI']);
-        $query = $parts['query'] ?? '';
-        $uri = $parts['path'] ?? '';
-
-        // Strip the SCRIPT_NAME path from the URI
-        if (
-            '' !== $uri && isset($_SERVER['SCRIPT_NAME'][0])
-            && 'php' === pathinfo($_SERVER['SCRIPT_NAME'], PATHINFO_EXTENSION)
-        ) {
-            // Compare each segment, dropping them until there is no match
-            $segments = $keep = explode('/', $uri);
-
-            foreach (explode('/', $_SERVER['SCRIPT_NAME']) as $i => $segment) {
-                // If these segments are not the same then we're done
-                if (!isset($segments[$i]) || $segment !== $segments[$i]) {
-                    break;
-                }
-
-                array_shift($keep);
-            }
-
-            $uri = implode('/', $keep);
-        }
-
-        // This section ensures that even on servers that require the URI to contain the query string (Nginx) a correct
-        // URI is found, and also fixes the QUERY_STRING Server var and $_GET array.
-        if ('' === trim($uri, '/') && str_starts_with($query, '/')) {
-            $query = explode('?', $query, 2);
-            $uri = $query[0];
-            $_SERVER['QUERY_STRING'] = $query[1] ?? '';
-        } else {
-            $_SERVER['QUERY_STRING'] = $query;
-        }
-
-        // Update our globals for values likely to been have changed
-        parse_str($_SERVER['QUERY_STRING'], $_GET);
-        $this->populateGlobals('server');
-        $this->populateGlobals('get');
-
-        $uri = URI::removeDotSegments($uri);
-
-        return ('/' === $uri || '' === $uri) ? '/' : ltrim($uri, '/');
-    }
-
-    /**
-     * Parse QUERY_STRING.
-     *
-     * Will parse QUERY_STRING and automatically detect the URI from it.
-     *
-     * @deprecated 4.4.0 Moved to SiteURIFactory.
-     */
-    protected function parseQueryString(): string
-    {
-        $uri = $_SERVER['QUERY_STRING'] ?? @getenv('QUERY_STRING');
-
-        if ('' === trim($uri, '/')) {
-            return '/';
-        }
-
-        if (str_starts_with($uri, '/')) {
-            $uri = explode('?', $uri, 2);
-            $_SERVER['QUERY_STRING'] = $uri[1] ?? '';
-            $uri = $uri[0];
-        }
-
-        // Update our globals for values likely to been have changed
-        parse_str($_SERVER['QUERY_STRING'], $_GET);
-        $this->populateGlobals('server');
-        $this->populateGlobals('get');
-
-        $uri = URI::removeDotSegments($uri);
-
-        return ('/' === $uri || '' === $uri) ? '/' : ltrim($uri, '/');
-    }
-
-    private function getPostMaxSize(): int
-    {
-        $postMaxSize = ini_get('post_max_size');
-
-        return match (strtoupper(substr($postMaxSize, -1))) {
-            'G' => (int) str_replace('G', '', $postMaxSize) * 1024 ** 3,
-            'M' => (int) str_replace('M', '', $postMaxSize) * 1024 ** 2,
-            'K' => (int) str_replace('K', '', $postMaxSize) * 1024,
-            default => (int) $postMaxSize,
-        };
     }
 }

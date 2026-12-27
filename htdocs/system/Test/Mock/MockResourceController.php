@@ -18,7 +18,7 @@ use CodeIgniter\RESTful\ResourceController;
 class MockResourceController extends ResourceController
 {
     /**
-     * @return null|object
+     * @return object|null
      */
     public function getModel()
     {
@@ -26,7 +26,7 @@ class MockResourceController extends ResourceController
     }
 
     /**
-     * @return null|class-string
+     * @return class-string|null
      */
     public function getModelName()
     {
@@ -34,7 +34,7 @@ class MockResourceController extends ResourceController
     }
 
     /**
-     * @return null|'json'|'xml'
+     * @return 'json'|'xml'|null
      */
     public function getFormat()
     {

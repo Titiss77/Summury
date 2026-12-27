@@ -16,99 +16,73 @@ namespace CodeIgniter\Database\OCI8;
 use CodeIgniter\Database\Forge as BaseForge;
 
 /**
- * Forge for OCI8.
+ * Forge for OCI8
+ *
+ * @extends BaseForge<Connection>
  */
 class Forge extends BaseForge
 {
     /**
-     * DROP INDEX statement.
+     * DROP INDEX statement
      *
      * @var string
      */
     protected $dropIndexStr = 'DROP INDEX %s';
 
     /**
-     * CREATE DATABASE statement.
-     *
-     * @var false
+     * CREATE DATABASE statement
      */
     protected $createDatabaseStr = false;
 
     /**
-     * CREATE TABLE IF statement.
+     * CREATE TABLE IF statement
      *
-     * @var false
-     *
-     * @deprecated this is no longer used
+     * @deprecated This is no longer used.
      */
     protected $createTableIfStr = false;
 
     /**
-     * DROP TABLE IF EXISTS statement.
-     *
-     * @var false
+     * DROP TABLE IF EXISTS statement
      */
     protected $dropTableIfStr = false;
 
     /**
-     * DROP DATABASE statement.
-     *
-     * @var false
+     * DROP DATABASE statement
      */
     protected $dropDatabaseStr = false;
 
     /**
-     * UNSIGNED support.
-     *
-     * @var array|bool
+     * UNSIGNED support
      */
     protected $unsigned = false;
 
     /**
-     * NULL value representation in CREATE/ALTER TABLE statements.
+     * NULL value representation in CREATE/ALTER TABLE statements
      *
      * @var string
      */
     protected $null = 'NULL';
 
     /**
-     * RENAME TABLE statement.
-     *
-     * @var string
+     * RENAME TABLE statement
      */
     protected $renameTableStr = 'ALTER TABLE %s RENAME TO %s';
 
     /**
-     * DROP CONSTRAINT statement.
-     *
-     * @var string
+     * DROP CONSTRAINT statement
      */
     protected $dropConstraintStr = 'ALTER TABLE %s DROP CONSTRAINT %s';
 
     /**
-     * Foreign Key Allowed Actions.
-     *
-     * @var array
+     * Foreign Key Allowed Actions
      */
     protected $fkAllowActions = ['CASCADE', 'SET NULL', 'NO ACTION'];
 
-    /**
-     * ALTER TABLE.
-     *
-     * @param string       $alterType       ALTER type
-     * @param string       $table           Table name
-     * @param array|string $processedFields Processed column definitions
-     *                                      or column names to DROP
-     *
-     * @return list<string>|string SQL string
-     *
-     * @phpstan-return ($alterType is 'DROP' ? string : list<string>)
-     */
     protected function _alterTable(string $alterType, string $table, $processedFields)
     {
-        $sql = 'ALTER TABLE '.$this->db->escapeIdentifiers($table);
+        $sql = 'ALTER TABLE ' . $this->db->escapeIdentifiers($table);
 
-        if ('DROP' === $alterType) {
+        if ($alterType === 'DROP') {
             $columnNamesToDrop = $processedFields;
 
             $fields = array_map(
@@ -116,60 +90,60 @@ class Forge extends BaseForge
                 is_string($columnNamesToDrop) ? explode(',', $columnNamesToDrop) : $columnNamesToDrop,
             );
 
-            return $sql.' DROP ('.implode(',', $fields).') CASCADE CONSTRAINT INVALIDATE';
+            return $sql . ' DROP (' . implode(',', $fields) . ') CASCADE CONSTRAINT INVALIDATE';
         }
 
-        if ('CHANGE' === $alterType) {
+        if ($alterType === 'CHANGE') {
             $alterType = 'MODIFY';
         }
 
         $nullableMap = array_column($this->db->getFieldData($table), 'nullable', 'name');
-        $sqls = [];
+        $sqls        = [];
 
-        for ($i = 0, $c = count($processedFields); $i < $c; ++$i) {
-            if ('MODIFY' === $alterType) {
+        for ($i = 0, $c = count($processedFields); $i < $c; $i++) {
+            if ($alterType === 'MODIFY') {
                 // If a null constraint is added to a column with a null constraint,
                 // ORA-01451 will occur,
                 // so add null constraint is used only when it is different from the current null constraint.
                 // If a not null constraint is added to a column with a not null constraint,
                 // ORA-01442 will occur.
-                $wantToAddNull = !str_contains($processedFields[$i]['null'], ' NOT');
+                $wantToAddNull   = ! str_contains($processedFields[$i]['null'], ' NOT');
                 $currentNullable = $nullableMap[$processedFields[$i]['name']];
 
-                if ($wantToAddNull && true === $currentNullable) {
+                if ($wantToAddNull && $currentNullable === true) {
                     $processedFields[$i]['null'] = '';
-                } elseif ('' === $processedFields[$i]['null'] && false === $currentNullable) {
+                } elseif ($processedFields[$i]['null'] === '' && $currentNullable === false) {
                     // Nullable by default
                     $processedFields[$i]['null'] = ' NULL';
-                } elseif (false === $wantToAddNull && false === $currentNullable) {
+                } elseif ($wantToAddNull === false && $currentNullable === false) {
                     $processedFields[$i]['null'] = '';
                 }
             }
 
-            if (false !== $processedFields[$i]['_literal']) {
-                $processedFields[$i] = "\n\t".$processedFields[$i]['_literal'];
+            if ($processedFields[$i]['_literal'] !== false) {
+                $processedFields[$i] = "\n\t" . $processedFields[$i]['_literal'];
             } else {
-                $processedFields[$i]['_literal'] = "\n\t".$this->_processColumn($processedFields[$i]);
+                $processedFields[$i]['_literal'] = "\n\t" . $this->_processColumn($processedFields[$i]);
 
-                if (!empty($processedFields[$i]['comment'])) {
+                if (($processedFields[$i]['comment'] ?? '') !== '') {
                     $sqls[] = 'COMMENT ON COLUMN '
-                        .$this->db->escapeIdentifiers($table).'.'.$this->db->escapeIdentifiers($processedFields[$i]['name'])
-                        .' IS '.$processedFields[$i]['comment'];
+                        . $this->db->escapeIdentifiers($table) . '.' . $this->db->escapeIdentifiers($processedFields[$i]['name'])
+                        . ' IS ' . $processedFields[$i]['comment'];
                 }
 
-                if ('MODIFY' === $alterType && !empty($processedFields[$i]['new_name'])) {
-                    $sqls[] = $sql.' RENAME COLUMN '.$this->db->escapeIdentifiers($processedFields[$i]['name'])
-                        .' TO '.$this->db->escapeIdentifiers($processedFields[$i]['new_name']);
+                if ($alterType === 'MODIFY' && ($processedFields[$i]['new_name'] ?? '') !== '') {
+                    $sqls[] = $sql . ' RENAME COLUMN ' . $this->db->escapeIdentifiers($processedFields[$i]['name'])
+                        . ' TO ' . $this->db->escapeIdentifiers($processedFields[$i]['new_name']);
                 }
 
-                $processedFields[$i] = "\n\t".$processedFields[$i]['_literal'];
+                $processedFields[$i] = "\n\t" . $processedFields[$i]['_literal'];
             }
         }
 
-        $sql .= ' '.$alterType.' ';
-        $sql .= 1 === count($processedFields)
+        $sql .= ' ' . $alterType . ' ';
+        $sql .= count($processedFields) === 1
                 ? $processedFields[0]
-                : '('.implode(',', $processedFields).')';
+                : '(' . implode(',', $processedFields) . ')';
 
         // RENAME COLUMN must be executed after MODIFY
         array_unshift($sqls, $sql);
@@ -178,11 +152,13 @@ class Forge extends BaseForge
     }
 
     /**
-     * Field attribute AUTO_INCREMENT.
+     * Field attribute AUTO_INCREMENT
+     *
+     * @return void
      */
-    protected function _attributeAutoIncrement(array &$attributes, array &$field): void
+    protected function _attributeAutoIncrement(array &$attributes, array &$field)
     {
-        if (!empty($attributes['AUTO_INCREMENT']) && true === $attributes['AUTO_INCREMENT']
+        if (($attributes['AUTO_INCREMENT'] ?? false) === true
             && str_contains(strtolower($field['type']), 'number')
             && version_compare($this->db->getVersion(), '12.1', '>=')
         ) {
@@ -191,34 +167,36 @@ class Forge extends BaseForge
     }
 
     /**
-     * Process column.
+     * Process column
      */
     protected function _processColumn(array $processedField): string
     {
         $constraint = '';
         // @todo: can't cover multi pattern when set type.
-        if ('VARCHAR2' === $processedField['type'] && str_starts_with($processedField['length'], "('")) {
-            $constraint = ' CHECK('.$this->db->escapeIdentifiers($processedField['name'])
-                .' IN '.$processedField['length'].')';
+        if ($processedField['type'] === 'VARCHAR2' && str_starts_with($processedField['length'], "('")) {
+            $constraint = ' CHECK(' . $this->db->escapeIdentifiers($processedField['name'])
+                . ' IN ' . $processedField['length'] . ')';
 
-            $processedField['length'] = '('.max(array_map(mb_strlen(...), explode("','", mb_substr($processedField['length'], 2, -2)))).')'.$constraint;
-        } elseif (isset($this->primaryKeys['fields']) && 1 === count($this->primaryKeys['fields']) && $processedField['name'] === $this->primaryKeys['fields'][0]) {
+            $processedField['length'] = '(' . max(array_map(mb_strlen(...), explode("','", mb_substr($processedField['length'], 2, -2)))) . ')' . $constraint;
+        } elseif (isset($this->primaryKeys['fields']) && count($this->primaryKeys['fields']) === 1 && $processedField['name'] === $this->primaryKeys['fields'][0]) {
             $processedField['unique'] = '';
         }
 
         return $this->db->escapeIdentifiers($processedField['name'])
-           .' '.$processedField['type'].$processedField['length']
-           .$processedField['unsigned']
-           .$processedField['default']
-           .$processedField['auto_increment']
-           .$processedField['null']
-           .$processedField['unique'];
+           . ' ' . $processedField['type'] . $processedField['length']
+           . $processedField['unsigned']
+           . $processedField['default']
+           . $processedField['auto_increment']
+           . $processedField['null']
+           . $processedField['unique'];
     }
 
     /**
      * Performs a data type mapping between different databases.
+     *
+     * @return void
      */
-    protected function _attributeType(array &$attributes): void
+    protected function _attributeType(array &$attributes)
     {
         // Reset field lengths for data types that don't support it
         // Usually overridden by drivers
@@ -250,9 +228,9 @@ class Forge extends BaseForge
                 return;
 
             case 'BOOLEAN':
-                $attributes['TYPE'] = 'NUMBER';
+                $attributes['TYPE']       = 'NUMBER';
                 $attributes['CONSTRAINT'] = 1;
-                $attributes['UNSIGNED'] = true;
+                $attributes['UNSIGNED']   = true;
 
                 return;
 
@@ -282,7 +260,7 @@ class Forge extends BaseForge
     }
 
     /**
-     * Generates a platform-specific DROP TABLE string.
+     * Generates a platform-specific DROP TABLE string
      *
      * @return bool|string
      */
@@ -290,9 +268,9 @@ class Forge extends BaseForge
     {
         $sql = parent::_dropTable($table, $ifExists, $cascade);
 
-        if (true !== $sql && $cascade) {
+        if ($sql !== true && $cascade) {
             $sql .= ' CASCADE CONSTRAINTS PURGE';
-        } elseif (true !== $sql) {
+        } elseif ($sql !== true) {
             $sql .= ' PURGE';
         }
 
@@ -304,8 +282,15 @@ class Forge extends BaseForge
      */
     protected function _dropKeyAsConstraint(string $table, string $constraintName): string
     {
-        return "SELECT constraint_name FROM all_constraints WHERE table_name = '"
-            .trim($table, '"')."' AND index_name = '"
-            .trim($constraintName, '"')."'";
+        return sprintf(
+            <<<'SQL'
+                SELECT constraint_name
+                FROM all_constraints
+                WHERE table_name = %s
+                    AND index_name = %s
+                SQL,
+            $this->db->escape(trim($table, '"')),
+            $this->db->escape(trim($constraintName, '"')),
+        );
     }
 }

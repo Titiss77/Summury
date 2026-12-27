@@ -13,17 +13,26 @@ declare(strict_types=1);
 
 namespace CodeIgniter\API;
 
+use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Database\Exceptions\DatabaseException;
+use CodeIgniter\Format\Format;
 use CodeIgniter\Format\FormatterInterface;
+use CodeIgniter\HTTP\CLIRequest;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\ResponseInterface;
+use CodeIgniter\HTTP\URI;
+use CodeIgniter\Model;
+use Throwable;
 
 /**
  * Provides common, more readable, methods to provide
  * consistent HTTP responses under a variety of common
  * situations when working as an API.
  *
- * @property bool $stringAsHtml Whether to treat string data as HTML in JSON response.
- *                              Setting `true` is only for backward compatibility.
+ * @property CLIRequest|IncomingRequest $request
+ * @property ResponseInterface          $response
+ * @property bool                       $stringAsHtml Whether to treat string data as HTML in JSON response.
+ *                                                    Setting `true` is only for backward compatibility.
  */
 trait ResponseTrait
 {
@@ -34,34 +43,34 @@ trait ResponseTrait
      * @var array<string, int>
      */
     protected $codes = [
-        'created' => 201,
-        'deleted' => 200,
-        'updated' => 200,
-        'no_content' => 204,
-        'invalid_request' => 400,
+        'created'                   => 201,
+        'deleted'                   => 200,
+        'updated'                   => 200,
+        'no_content'                => 204,
+        'invalid_request'           => 400,
         'unsupported_response_type' => 400,
-        'invalid_scope' => 400,
-        'temporarily_unavailable' => 400,
-        'invalid_grant' => 400,
-        'invalid_credentials' => 400,
-        'invalid_refresh' => 400,
-        'no_data' => 400,
-        'invalid_data' => 400,
-        'access_denied' => 401,
-        'unauthorized' => 401,
-        'invalid_client' => 401,
-        'forbidden' => 403,
-        'resource_not_found' => 404,
-        'not_acceptable' => 406,
-        'resource_exists' => 409,
-        'conflict' => 409,
-        'resource_gone' => 410,
-        'payload_too_large' => 413,
-        'unsupported_media_type' => 415,
-        'too_many_requests' => 429,
-        'server_error' => 500,
-        'unsupported_grant_type' => 501,
-        'not_implemented' => 501,
+        'invalid_scope'             => 400,
+        'temporarily_unavailable'   => 400,
+        'invalid_grant'             => 400,
+        'invalid_credentials'       => 400,
+        'invalid_refresh'           => 400,
+        'no_data'                   => 400,
+        'invalid_data'              => 400,
+        'access_denied'             => 401,
+        'unauthorized'              => 401,
+        'invalid_client'            => 401,
+        'forbidden'                 => 403,
+        'resource_not_found'        => 404,
+        'not_acceptable'            => 406,
+        'resource_exists'           => 409,
+        'conflict'                  => 409,
+        'resource_gone'             => 410,
+        'payload_too_large'         => 413,
+        'unsupported_media_type'    => 415,
+        'too_many_requests'         => 429,
+        'server_error'              => 500,
+        'unsupported_grant_type'    => 501,
+        'not_implemented'           => 501,
     ];
 
     /**
@@ -69,16 +78,14 @@ trait ResponseTrait
      * Either 'json' or 'xml'. If null is set, it will be determined through
      * content negotiation.
      *
-     * @var null|string
-     *
-     * @phpstan-var 'html'|'json'|'xml'|null
+     * @var 'html'|'json'|'xml'|null
      */
     protected $format = 'json';
 
     /**
-     * Current Formatter instance. This is usually set by ResponseTrait::format.
+     * Current Formatter instance. This is usually set by ResponseTrait::format
      *
-     * @var null|FormatterInterface
+     * @var FormatterInterface|null
      */
     protected $formatter;
 
@@ -86,17 +93,17 @@ trait ResponseTrait
      * Provides a single, simple method to return an API response, formatted
      * to match the requested format, with proper content-type and status code.
      *
-     * @param null|array|string $data
+     * @param array<string, mixed>|string|null $data
      *
      * @return ResponseInterface
      */
     protected function respond($data = null, ?int $status = null, string $message = '')
     {
-        if (null === $data && null === $status) {
+        if ($data === null && $status === null) {
             $status = 404;
             $output = null;
             $this->format($data);
-        } elseif (null === $data && is_numeric($status)) {
+        } elseif ($data === null && is_numeric($status)) {
             $output = null;
             $this->format($data);
         } else {
@@ -104,12 +111,12 @@ trait ResponseTrait
             $output = $this->format($data);
         }
 
-        if (null !== $output) {
-            if ('json' === $this->format) {
+        if ($output !== null) {
+            if ($this->format === 'json') {
                 return $this->response->setJSON($output)->setStatusCode($status, $message);
             }
 
-            if ('xml' === $this->format) {
+            if ($this->format === 'xml') {
                 return $this->response->setXML($output)->setStatusCode($status, $message);
             }
         }
@@ -120,21 +127,21 @@ trait ResponseTrait
     /**
      * Used for generic failures that no custom methods exist for.
      *
-     * @param array|string $messages
-     * @param int          $status   HTTP status code
-     * @param null|string  $code     Custom, API-specific, error code
+     * @param array<array-key, string>|string $messages
+     * @param int                             $status   HTTP status code
+     * @param string|null                     $code     Custom, API-specific, error code
      *
      * @return ResponseInterface
      */
     protected function fail($messages, int $status = 400, ?string $code = null, string $customMessage = '')
     {
-        if (!is_array($messages)) {
+        if (! is_array($messages)) {
             $messages = ['error' => $messages];
         }
 
         $response = [
-            'status' => $status,
-            'error' => $code ?? $status,
+            'status'   => $status,
+            'error'    => $code ?? $status,
             'messages' => $messages,
         ];
 
@@ -148,7 +155,7 @@ trait ResponseTrait
     /**
      * Used after successfully creating a new resource.
      *
-     * @param null|array|string $data
+     * @param array<string, mixed>|string|null $data
      *
      * @return ResponseInterface
      */
@@ -160,7 +167,7 @@ trait ResponseTrait
     /**
      * Used after a resource has been successfully deleted.
      *
-     * @param null|array|string $data
+     * @param array<string, mixed>|string|null $data
      *
      * @return ResponseInterface
      */
@@ -172,7 +179,7 @@ trait ResponseTrait
     /**
      * Used after a resource has been successfully updated.
      *
-     * @param null|array|string $data
+     * @param array<string, mixed>|string|null $data
      *
      * @return ResponseInterface
      */
@@ -228,7 +235,7 @@ trait ResponseTrait
     /**
      * Used when the data provided by the client cannot be validated on one or more fields.
      *
-     * @param list<string>|string $errors
+     * @param array<array-key, string>|string $errors
      *
      * @return ResponseInterface
      */
@@ -272,9 +279,9 @@ trait ResponseTrait
     /**
      * Used when there is a server error.
      *
-     * @param string      $description the error message to show the user
-     * @param null|string $code        a custom, API-specific, error code
-     * @param string      $message     a custom "reason" message to return
+     * @param string      $description The error message to show the user.
+     * @param string|null $code        A custom, API-specific, error code.
+     * @param string      $message     A custom "reason" message to return.
      */
     protected function failServerError(string $description = 'Internal Server Error', ?string $code = null, string $message = ''): ResponseInterface
     {
@@ -287,22 +294,24 @@ trait ResponseTrait
 
     /**
      * Handles formatting a response. Currently, makes some heavy assumptions
-     * and needs updating! :).
+     * and needs updating! :)
      *
-     * @param null|array|string $data
+     * @param array<string, mixed>|string|null $data
      *
-     * @return null|string
+     * @return string|null
      */
     protected function format($data = null)
     {
+        /** @var Format $format */
         $format = service('format');
 
-        $mime = (null === $this->format) ? $format->getConfig()->supportedResponseFormats[0]
+        $mime = $this->format === null
+            ? $format->getConfig()->supportedResponseFormats[0]
             : "application/{$this->format}";
 
         // Determine correct response type through content negotiation if not explicitly declared
         if (
-            !in_array($this->format, ['json', 'xml'], true)
+            ! in_array($this->format, ['json', 'xml'], true)
             && $this->request instanceof IncomingRequest
         ) {
             $mime = $this->request->negotiate(
@@ -315,17 +324,13 @@ trait ResponseTrait
         $this->response->setContentType($mime);
 
         // if we don't have a formatter, make one
-        if (!isset($this->formatter)) {
-            // if no formatter, use the default
-            $this->formatter = $format->getFormatter($mime);
-        }
+        $this->formatter ??= $format->getFormatter($mime);
 
-        $asHtml = $this->stringAsHtml ?? false;
+        $asHtml = property_exists($this, 'stringAsHtml') ? $this->stringAsHtml : false;
 
-        // Returns as HTML.
         if (
-            ('application/json' === $mime && $asHtml && is_string($data))
-            || ('application/json' !== $mime && is_string($data))
+            ($mime === 'application/json' && $asHtml && is_string($data))
+            || ($mime !== 'application/json' && is_string($data))
         ) {
             // The content type should be text/... and not application/...
             $contentType = $this->response->getHeaderLine('Content-Type');
@@ -337,9 +342,10 @@ trait ResponseTrait
             return $data;
         }
 
-        if ('application/json' !== $mime) {
+        if ($mime !== 'application/json') {
             // Recursively convert objects into associative arrays
             // Conversion not required for JSONFormatter
+            /** @var array<string, mixed>|string|null $data */
             $data = json_decode(json_encode($data), true);
         }
 
@@ -349,16 +355,187 @@ trait ResponseTrait
     /**
      * Sets the format the response should be in.
      *
-     * @param null|string $format Response format
-     *
-     * @phpstan-param 'json'|'xml' $format
+     * @param 'json'|'xml' $format Response format
      *
      * @return $this
      */
     protected function setResponseFormat(?string $format = null)
     {
-        $this->format = (null === $format) ? null : strtolower($format);
+        $this->format = $format === null ? null : strtolower($format);
 
         return $this;
+    }
+
+    // --------------------------------------------------------------------
+    // Pagination Methods
+    // --------------------------------------------------------------------
+
+    /**
+     * Paginates the given model or query builder and returns
+     * an array containing the paginated results along with
+     * metadata such as total items, total pages, current page,
+     * and items per page.
+     *
+     * The result would be in the following format:
+     * [
+     *   'data' => [...],
+     *   'meta' => [
+     *       'page' => 1,
+     *       'perPage' => 20,
+     *       'total' => 100,
+     *       'totalPages' => 5,
+     *   ],
+     *   'links' => [
+     *       'self' => '/api/items?page=1&perPage=20',
+     *       'first' => '/api/items?page=1&perPage=20',
+     *       'last' => '/api/items?page=5&perPage=20',
+     *       'prev' => null,
+     *       'next' => '/api/items?page=2&perPage=20',
+     *   ]
+     * ]
+     *
+     * @param class-string<TransformerInterface>|null $transformWith
+     */
+    protected function paginate(BaseBuilder|Model $resource, int $perPage = 20, ?string $transformWith = null): ResponseInterface
+    {
+        try {
+            assert($this->request instanceof IncomingRequest);
+
+            $page = max(1, (int) ($this->request->getGet('page') ?? 1));
+
+            // If using a Model we can use its built-in paginate method
+            if ($resource instanceof Model) {
+                $data  = $resource->paginate($perPage, 'default', $page);
+                $pager = $resource->pager;
+
+                $meta = [
+                    'page'       => $pager->getCurrentPage(),
+                    'perPage'    => $pager->getPerPage(),
+                    'total'      => $pager->getTotal(),
+                    'totalPages' => $pager->getPageCount(),
+                ];
+            } else {
+                // Query Builder, we need to handle pagination manually
+                $total = (int) (clone $resource)->countAllResults();
+
+                if ($perPage > 0) {
+                    $totalPages = (int) ceil($total / $perPage);
+
+                    $offset = $page > $totalPages ? $total : ($page - 1) * $perPage;
+                } else {
+                    $totalPages = 0;
+                    $offset     = 0;
+                }
+
+                $data = $resource->limit($perPage, $offset)->get()->getResultArray();
+
+                $meta = [
+                    'page'       => $page,
+                    'perPage'    => $perPage,
+                    'total'      => $total,
+                    'totalPages' => $totalPages,
+                ];
+            }
+
+            // Transform data if a transformer is provided
+            if ($transformWith !== null) {
+                if (! class_exists($transformWith)) {
+                    throw ApiException::forTransformerNotFound($transformWith);
+                }
+
+                $transformer = new $transformWith($this->request);
+
+                if (! $transformer instanceof TransformerInterface) {
+                    throw ApiException::forInvalidTransformer($transformWith);
+                }
+
+                $data = $transformer->transformMany($data);
+            }
+
+            $links = $this->buildLinks($meta);
+
+            $this->response->setHeader('Link', $this->linkHeader($links));
+            $this->response->setHeader('X-Total-Count', (string) $meta['total']);
+
+            return $this->respond([
+                'data'  => $data,
+                'meta'  => $meta,
+                'links' => $links,
+            ]);
+        } catch (ApiException $e) {
+            // Re-throw ApiExceptions so they can be handled by the caller
+            throw $e;
+        } catch (DatabaseException $e) {
+            log_message('error', lang('RESTful.cannotPaginate') . ' ' . $e->getMessage());
+
+            return $this->failServerError(lang('RESTful.cannotPaginate'));
+        } catch (Throwable $e) {
+            log_message('error', lang('RESTful.paginateError') . ' ' . $e->getMessage());
+
+            return $this->failServerError(lang('RESTful.paginateError'));
+        }
+    }
+
+    /**
+     * Builds pagination links based on the current request URI and pagination metadata.
+     *
+     * @param array<string, int> $meta Pagination metadata (page, perPage, total, totalPages)
+     *
+     * @return array<string, string|null> Array of pagination links with relations as keys
+     */
+    private function buildLinks(array $meta): array
+    {
+        assert($this->request instanceof IncomingRequest);
+
+        /** @var URI $uri */
+        $uri   = current_url(true);
+        $query = $this->request->getGet();
+
+        $set = static function ($page) use ($uri, $query, $meta): string {
+            $params         = $query;
+            $params['page'] = $page;
+
+            // Ensure perPage is in the links if it's not default
+            if (! isset($params['perPage']) && $meta['perPage'] !== 20) {
+                $params['perPage'] = $meta['perPage'];
+            }
+
+            return (string) (new URI((string) $uri))->setQuery(http_build_query($params));
+        };
+
+        $totalPages = max(1, (int) $meta['totalPages']);
+        $page       = (int) $meta['page'];
+
+        return [
+            'self'  => $set($page),
+            'first' => $set(1),
+            'last'  => $set($totalPages),
+            'prev'  => $page > 1 ? $set($page - 1) : null,
+            'next'  => $page < $totalPages ? $set($page + 1) : null,
+        ];
+    }
+
+    /**
+     * Formats the pagination links into a single Link header string
+     * for middleware/machine use.
+     *
+     * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Link
+     * @see https://datatracker.ietf.org/doc/html/rfc8288
+     *
+     * @param array<string, string|null> $links Pagination links with relations as keys
+     *
+     * @return string Formatted Link header value
+     */
+    private function linkHeader(array $links): string
+    {
+        $parts = [];
+
+        foreach (['self', 'first', 'prev', 'next', 'last'] as $rel) {
+            if ($links[$rel] !== null && $links[$rel] !== '') {
+                $parts[] = "<{$links[$rel]}>; rel=\"{$rel}\"";
+            }
+        }
+
+        return implode(', ', $parts);
     }
 }

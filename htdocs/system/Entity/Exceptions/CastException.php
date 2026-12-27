@@ -44,12 +44,12 @@ class CastException extends FrameworkException implements HasExitCodeInterface
     public static function forInvalidJsonFormat(int $error)
     {
         return match ($error) {
-            JSON_ERROR_DEPTH => new static(lang('Cast.jsonErrorDepth')),
+            JSON_ERROR_DEPTH          => new static(lang('Cast.jsonErrorDepth')),
             JSON_ERROR_STATE_MISMATCH => new static(lang('Cast.jsonErrorStateMismatch')),
-            JSON_ERROR_CTRL_CHAR => new static(lang('Cast.jsonErrorCtrlChar')),
-            JSON_ERROR_SYNTAX => new static(lang('Cast.jsonErrorSyntax')),
-            JSON_ERROR_UTF8 => new static(lang('Cast.jsonErrorUtf8')),
-            default => new static(lang('Cast.jsonErrorUnknown')),
+            JSON_ERROR_CTRL_CHAR      => new static(lang('Cast.jsonErrorCtrlChar')),
+            JSON_ERROR_SYNTAX         => new static(lang('Cast.jsonErrorSyntax')),
+            JSON_ERROR_UTF8           => new static(lang('Cast.jsonErrorUtf8')),
+            default                   => new static(lang('Cast.jsonErrorUnknown')),
         };
     }
 
@@ -71,5 +71,55 @@ class CastException extends FrameworkException implements HasExitCodeInterface
     public static function forInvalidTimestamp()
     {
         return new static(lang('Cast.invalidTimestamp'));
+    }
+
+    /**
+     * Thrown when the enum class is not specified in cast parameters.
+     *
+     * @return static
+     */
+    public static function forMissingEnumClass()
+    {
+        return new static(lang('Cast.enumMissingClass'));
+    }
+
+    /**
+     * Thrown when the specified class is not an enum.
+     *
+     * @return static
+     */
+    public static function forNotEnum(string $class)
+    {
+        return new static(lang('Cast.enumNotEnum', [$class]));
+    }
+
+    /**
+     * Thrown when an invalid value is provided for an enum.
+     *
+     * @return static
+     */
+    public static function forInvalidEnumValue(string $enumClass, mixed $value)
+    {
+        return new static(lang('Cast.enumInvalidValue', [$enumClass, $value]));
+    }
+
+    /**
+     * Thrown when an invalid case name is provided for a unit enum.
+     *
+     * @return static
+     */
+    public static function forInvalidEnumCaseName(string $enumClass, string $caseName)
+    {
+        return new static(lang('Cast.enumInvalidCaseName', [$caseName, $enumClass]));
+    }
+
+    /**
+     * Thrown when an enum instance of wrong type is provided.
+     *
+     * @return static
+     */
+    public static function forInvalidEnumType(string $expectedClass, string $actualClass)
+    {
+        return new static(lang('Cast.enumInvalidType', [$actualClass, $expectedClass]));
     }
 }

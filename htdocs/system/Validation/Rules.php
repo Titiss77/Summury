@@ -20,16 +20,14 @@ use Config\Database;
 
 /**
  * Validation Rules.
- *
- * @see RulesTest
  */
 class Rules
 {
     /**
      * The value does not match another field in $data.
      *
-     * @param null|string $str
-     * @param array       $data Other field/value pairs
+     * @param string|null             $str
+     * @param array<array-key, mixed> $data Other field/value pairs
      */
     public function differs($str, string $field, array $data): bool
     {
@@ -43,11 +41,11 @@ class Rules
     /**
      * Equals the static value provided.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function equals($str, string $val): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -56,13 +54,13 @@ class Rules
 
     /**
      * Returns true if $str is $val characters long.
-     * $val = "5" (one) | "5,8,12" (multiple values).
+     * $val = "5" (one) | "5,8,12" (multiple values)
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function exact_length($str, string $val): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -78,13 +76,13 @@ class Rules
     }
 
     /**
-     * Greater than.
+     * Greater than
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function greater_than($str, string $min): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -92,13 +90,13 @@ class Rules
     }
 
     /**
-     * Equal to or Greater than.
+     * Equal to or Greater than
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function greater_than_equal_to($str, string $min): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -110,36 +108,38 @@ class Rules
      * Can ignore records by field/value to filter (currently
      * accept only one filter).
      *
-     * Example:
+     * ```
      *    is_not_unique[dbGroup.table.field,where_field,where_value]
      *    is_not_unique[table.field,where_field,where_value]
      *    is_not_unique[menu.id,active,1]
+     * ```
      *
-     * @param null|string $str
+     * @param string|null             $str
+     * @param array<array-key, mixed> $data
      */
     public function is_not_unique($str, string $field, array $data): bool
     {
         [$builder, $whereField, $whereValue] = $this->prepareUniqueQuery($str, $field, $data);
 
         if (
-            null !== $whereField && '' !== $whereField
-            && null !== $whereValue && '' !== $whereValue
-            && 1 !== preg_match('/^\{(\w+)\}$/', $whereValue)
+            $whereField !== null && $whereField !== ''
+            && $whereValue !== null && $whereValue !== ''
+            && preg_match('/^\{(\w+)\}$/', $whereValue) !== 1
         ) {
             $builder = $builder->where($whereField, $whereValue);
         }
 
-        return null !== $builder->get()->getRow();
+        return $builder->get()->getRow() !== null;
     }
 
     /**
-     * Value should be within an array of values.
+     * Value should be within an array of values
      *
-     * @param null|string $value
+     * @param string|null $value
      */
     public function in_list($value, string $list): bool
     {
-        if (!is_string($value) && null !== $value) {
+        if (! is_string($value) && $value !== null) {
             $value = (string) $value;
         }
 
@@ -158,31 +158,73 @@ class Rules
      *    is_unique[table.field,ignore_field,ignore_value]
      *    is_unique[users.email,id,5]
      *
-     * @param null|string $str
+     * @param string|null             $str
+     * @param array<array-key, mixed> $data
      */
     public function is_unique($str, string $field, array $data): bool
     {
         [$builder, $ignoreField, $ignoreValue] = $this->prepareUniqueQuery($str, $field, $data);
 
         if (
-            null !== $ignoreField && '' !== $ignoreField
-            && null !== $ignoreValue && '' !== $ignoreValue
-            && 1 !== preg_match('/^\{(\w+)\}$/', $ignoreValue)
+            $ignoreField !== null && $ignoreField !== ''
+            && $ignoreValue !== null && $ignoreValue !== ''
+            && preg_match('/^\{(\w+)\}$/', $ignoreValue) !== 1
         ) {
             $builder = $builder->where("{$ignoreField} !=", $ignoreValue);
         }
 
-        return null === $builder->get()->getRow();
+        return $builder->get()->getRow() === null;
     }
 
     /**
-     * Less than.
+     * Prepares the database query for uniqueness checks.
      *
-     * @param null|string $str
+     * @param mixed                   $value The value to check.
+     * @param string                  $field The field parameters.
+     * @param array<array-key, mixed> $data  Additional data.
+     *
+     * @return array{0: BaseBuilder, 1: string|null, 2: string|null}
+     */
+    private function prepareUniqueQuery($value, string $field, array $data): array
+    {
+        if (! is_string($value) && $value !== null) {
+            $value = (string) $value;
+        }
+
+        // Split the field parameters and pad the array to ensure three elements.
+        [$field, $extraField, $extraValue] = array_pad(explode(',', $field), 3, null);
+
+        // Parse the field string to extract dbGroup, table, and field.
+        $parts    = explode('.', $field, 3);
+        $numParts = count($parts);
+
+        if ($numParts === 3) {
+            [$dbGroup, $table, $field] = $parts;
+        } elseif ($numParts === 2) {
+            [$table, $field] = $parts;
+        } else {
+            throw new InvalidArgumentException('The field must be in the format "table.field" or "dbGroup.table.field".');
+        }
+
+        // Connect to the database.
+        $dbGroup ??= $data['DBGroup'] ?? null;
+        $builder = Database::connect($dbGroup)
+            ->table($table)
+            ->select('1')
+            ->where($field, $value)
+            ->limit(1);
+
+        return [$builder, $extraField, $extraValue];
+    }
+
+    /**
+     * Less than
+     *
+     * @param string|null $str
      */
     public function less_than($str, string $max): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -190,13 +232,13 @@ class Rules
     }
 
     /**
-     * Equal to or Less than.
+     * Equal to or Less than
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function less_than_equal_to($str, string $max): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -206,8 +248,8 @@ class Rules
     /**
      * Matches the value of another field in $data.
      *
-     * @param null|string $str
-     * @param array       $data Other field/value pairs
+     * @param string|null             $str
+     * @param array<array-key, mixed> $data Other field/value pairs
      */
     public function matches($str, string $field, array $data): bool
     {
@@ -221,11 +263,11 @@ class Rules
     /**
      * Returns true if $str is $val or fewer characters in length.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function max_length($str, string $val): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -235,11 +277,11 @@ class Rules
     /**
      * Returns true if $str is at least $val length.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function min_length($str, string $val): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -249,11 +291,11 @@ class Rules
     /**
      * Does not equal the static value provided.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function not_equals($str, string $val): bool
     {
-        if (!is_string($str) && null !== $str) {
+        if (! is_string($str) && $str !== null) {
             $str = (string) $str;
         }
 
@@ -263,23 +305,23 @@ class Rules
     /**
      * Value should not be within an array of values.
      *
-     * @param null|string $value
+     * @param string|null $value
      */
     public function not_in_list($value, string $list): bool
     {
-        if (!is_string($value) && null !== $value) {
+        if (! is_string($value) && $value !== null) {
             $value = (string) $value;
         }
 
-        return !$this->in_list($value, $list);
+        return ! $this->in_list($value, $list);
     }
 
     /**
-     * @param null|array|bool|float|int|object|string $str
+     * @param mixed $str
      */
     public function required($str = null): bool
     {
-        if (null === $str) {
+        if ($str === null) {
             return false;
         }
 
@@ -288,10 +330,10 @@ class Rules
         }
 
         if (is_array($str)) {
-            return [] !== $str;
+            return $str !== [];
         }
 
-        return '' !== trim((string) $str);
+        return trim((string) $str) !== '';
     }
 
     /**
@@ -302,13 +344,13 @@ class Rules
      *
      *     required_with[password]
      *
-     * @param null|string $str
-     * @param null|string $fields List of fields that we should check if present
-     * @param array       $data   Complete list of fields from the form
+     * @param string|null             $str
+     * @param string|null             $fields List of fields that we should check if present
+     * @param array<array-key, mixed> $data   Complete list of fields from the form
      */
     public function required_with($str = null, ?string $fields = null, array $data = []): bool
     {
-        if (null === $fields || [] === $data) {
+        if ($fields === null || $data === []) {
             throw new InvalidArgumentException('You must supply the parameters: fields, data.');
         }
 
@@ -328,14 +370,14 @@ class Rules
 
         foreach (explode(',', $fields) as $field) {
             if (
-                (array_key_exists($field, $data) && !empty($data[$field]))
-                || (str_contains($field, '.') && !empty(dot_array_search($field, $data)))
+                (array_key_exists($field, $data) && ! $this->isBlank($data[$field]))
+                || (str_contains($field, '.') && ! $this->isBlank(dot_array_search($field, $data)))
             ) {
                 $requiredFields[] = $field;
             }
         }
 
-        return [] === $requiredFields;
+        return $requiredFields === [];
     }
 
     /**
@@ -346,9 +388,10 @@ class Rules
      *
      *     required_without[id,email]
      *
-     * @param null|string $str
-     * @param null|string $otherFields the param fields of required_without[]
-     * @param null|string $field       this rule param fields aren't present, this field is required
+     * @param string|null             $str
+     * @param string|null             $otherFields The param fields of required_without[].
+     * @param string|null             $field       This rule param fields aren't present, this field is required.
+     * @param array<array-key, mixed> $data
      */
     public function required_without(
         $str = null,
@@ -357,7 +400,7 @@ class Rules
         ?string $error = null,
         ?string $field = null,
     ): bool {
-        if (null === $otherFields || [] === $data) {
+        if ($otherFields === null || $data === []) {
             throw new InvalidArgumentException('You must supply the parameters: otherFields, data.');
         }
 
@@ -374,29 +417,36 @@ class Rules
         // any of the fields are not present in $data
         foreach (explode(',', $otherFields) as $otherField) {
             if (
-                (!str_contains($otherField, '.'))
-                && (!array_key_exists($otherField, $data)
-                    || empty($data[$otherField]))
+                (! str_contains($otherField, '.'))
+                && (! array_key_exists($otherField, $data)
+                    || $this->isBlank($data[$otherField]))
             ) {
                 return false;
             }
 
             if (str_contains($otherField, '.')) {
-                if (null === $field) {
+                if ($field === null) {
                     throw new InvalidArgumentException('You must supply the parameters: field.');
                 }
 
-                $fieldData = dot_array_search($otherField, $data);
+                $fieldData       = dot_array_search($otherField, $data);
                 $fieldSplitArray = explode('.', $field);
-                $fieldKey = $fieldSplitArray[1];
+                $fieldKey        = $fieldSplitArray[1] ?? null;
 
                 if (is_array($fieldData)) {
-                    return !empty(dot_array_search($otherField, $data)[$fieldKey]);
+                    if ($this->isBlank($fieldData[$fieldKey] ?? null)) {
+                        return false;
+                    }
+
+                    continue;
                 }
-                $nowField = str_replace('*', $fieldKey, $otherField);
+
+                $nowField      = str_replace('*', (string) $fieldKey, $otherField);
                 $nowFieldVaule = dot_array_search($nowField, $data);
 
-                return null !== $nowFieldVaule;
+                if ($nowFieldVaule === null) {
+                    return false;
+                }
             }
         }
 
@@ -406,10 +456,10 @@ class Rules
     /**
      * The field exists in $data.
      *
-     * @param null|array|bool|float|int|object|string $value the field value
-     * @param null|string                             $param the rule's parameter
-     * @param array                                   $data  the data to be validated
-     * @param null|string                             $field the field name
+     * @param mixed                   $value The field value.
+     * @param string|null             $param The rule's parameter.
+     * @param array<array-key, mixed> $data  The data to be validated.
+     * @param string|null             $field The field name.
      */
     public function field_exists(
         $value = null,
@@ -426,44 +476,13 @@ class Rules
     }
 
     /**
-     * Prepares the database query for uniqueness checks.
+     * Whether the value counts as blank for the `required_with` and
+     * `required_without` rules.
      *
-     * @param mixed                $value the value to check
-     * @param string               $field the field parameters
-     * @param array<string, mixed> $data  additional data
-     *
-     * @return array{0: BaseBuilder, 1: null|string, 2: null|string}
+     * @param mixed $value
      */
-    private function prepareUniqueQuery($value, string $field, array $data): array
+    private function isBlank($value): bool
     {
-        if (!is_string($value) && null !== $value) {
-            $value = (string) $value;
-        }
-
-        // Split the field parameters and pad the array to ensure three elements.
-        [$field, $extraField, $extraValue] = array_pad(explode(',', $field), 3, null);
-
-        // Parse the field string to extract dbGroup, table, and field.
-        $parts = explode('.', $field, 3);
-        $numParts = count($parts);
-
-        if (3 === $numParts) {
-            [$dbGroup, $table, $field] = $parts;
-        } elseif (2 === $numParts) {
-            [$table, $field] = $parts;
-        } else {
-            throw new InvalidArgumentException('The field must be in the format "table.field" or "dbGroup.table.field".');
-        }
-
-        // Connect to the database.
-        $dbGroup ??= $data['DBGroup'] ?? null;
-        $builder = Database::connect($dbGroup)
-            ->table($table)
-            ->select('1')
-            ->where($field, $value)
-            ->limit(1)
-        ;
-
-        return [$builder, $extraField, $extraValue];
+        return in_array($value, [null, false, 0, 0.0, '', '0', []], true);
     }
 }

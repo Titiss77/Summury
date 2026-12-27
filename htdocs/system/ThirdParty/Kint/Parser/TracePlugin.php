@@ -36,6 +36,7 @@ use Kint\Value\Representation\SourceRepresentation;
 use Kint\Value\Representation\ValueRepresentation;
 use Kint\Value\TraceFrameValue;
 use Kint\Value\TraceValue;
+use RuntimeException;
 
 /**
  * @psalm-import-type TraceFrame from TraceFrameValue
@@ -90,13 +91,13 @@ class TracePlugin extends AbstractPlugin implements PluginCompleteInterface
 
             $index = $frame->getContext()->getName();
 
-            if (!isset($trace[$index]) || Utils::traceFrameIsListed($trace[$index], self::$blacklist)) {
+            if (!isset($trace[$index]['file']) || Utils::traceFrameIsListed($trace[$index], self::$blacklist)) {
                 continue;
             }
 
-            if (isset($trace[$index]['file']) && false !== ($realfile = \realpath($trace[$index]['file']))) {
+            if (false !== ($realfile = \realpath($trace[$index]['file']))) {
                 foreach ($path_blacklist as $path) {
-                    if (\str_starts_with($realfile, $path)) {
+                    if (0 === \strpos($realfile, $path)) {
                         continue 2;
                     }
                 }
@@ -107,7 +108,7 @@ class TracePlugin extends AbstractPlugin implements PluginCompleteInterface
             if (null !== ($file = $frame->getFile()) && null !== ($line = $frame->getLine())) {
                 try {
                     $frame->addRepresentation(new SourceRepresentation($file, $line));
-                } catch (\RuntimeException $e) {
+                } catch (RuntimeException $e) {
                 }
             }
 
@@ -143,7 +144,7 @@ class TracePlugin extends AbstractPlugin implements PluginCompleteInterface
 
         foreach ($paths as $path) {
             $realpath = \realpath($path);
-            if (\is_dir($realpath)) {
+            if (false !== $realpath && \is_dir($realpath)) {
                 $realpath .= DIRECTORY_SEPARATOR;
             }
 

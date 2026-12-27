@@ -80,6 +80,7 @@ use Config\Session as ConfigSession;
 use Config\Toolbar as ConfigToolbar;
 use Config\Validation as ConfigValidation;
 use Config\View as ConfigView;
+use Config\WorkerMode;
 
 /**
  * Services Configuration file.
@@ -133,7 +134,7 @@ use Config\View as ConfigView;
  * @method static Security                   security(App $config = null, $getShared = true)
  * @method static Session                    session(ConfigSession $config = null, $getShared = true)
  * @method static SiteURIFactory             siteurifactory(App $config = null, Superglobals $superglobals = null, $getShared = true)
- * @method static Superglobals               superglobals(array $server = null, array $get = null, bool $getShared = true)
+ * @method static Superglobals               superglobals(array<string, mixed> $server = null, array<string, mixed> $get = null, bool $getShared = true)
  * @method static Throttler                  throttler($getShared = true)
  * @method static Timer                      timer($getShared = true)
  * @method static Toolbar                    toolbar(ConfigToolbar $config = null, $getShared = true)
@@ -177,7 +178,7 @@ class BaseService
     /**
      * A cache of other service classes we've found.
      *
-     * @var array
+     * @var array{}
      *
      * @deprecated 4.5.0 No longer used.
      */
@@ -191,32 +192,11 @@ class BaseService
     private static array $serviceNames = [];
 
     /**
-     * Provides the ability to perform case-insensitive calling of service
-     * names.
-     *
-     * @return null|object
-     */
-    public static function __callStatic(string $name, array $arguments)
-    {
-        if (isset(static::$factories[$name])) {
-            return static::$factories[$name](...$arguments);
-        }
-
-        $service = static::serviceExists($name);
-
-        if (null === $service) {
-            return null;
-        }
-
-        return $service::$name(...$arguments);
-    }
-
-    /**
      * Simple method to get an entry fast.
      *
-     * @param string $key identifier of the entry to look for
+     * @param string $key Identifier of the entry to look for.
      *
-     * @return null|object entry
+     * @return object|null Entry.
      */
     public static function get(string $key): ?object
     {
@@ -224,14 +204,26 @@ class BaseService
     }
 
     /**
+     * Checks if a service instance has been created.
+     *
+     * @param string $key Identifier of the entry to check.
+     *
+     * @return bool True if the service instance exists, false otherwise.
+     */
+    public static function has(string $key): bool
+    {
+        return isset(static::$instances[$key]);
+    }
+
+    /**
      * Sets an entry.
      *
-     * @param string $key identifier of the entry
+     * @param string $key Identifier of the entry.
      */
     public static function set(string $key, object $value): void
     {
         if (isset(static::$instances[$key])) {
-            throw new InvalidArgumentException('The entry for "'.$key.'" is already set.');
+            throw new InvalidArgumentException('The entry for "' . $key . '" is already set.');
         }
 
         static::$instances[$key] = $value;
@@ -240,11 +232,39 @@ class BaseService
     /**
      * Overrides an existing entry.
      *
-     * @param string $key identifier of the entry
+     * @param string $key Identifier of the entry.
      */
     public static function override(string $key, object $value): void
     {
         static::$instances[$key] = $value;
+    }
+
+    /**
+     * Returns a shared instance of any of the class' services.
+     *
+     * $key must be a name matching a service.
+     *
+     * @param mixed ...$params
+     *
+     * @return object
+     */
+    protected static function getSharedInstance(string $key, ...$params)
+    {
+        $key = strtolower($key);
+
+        // Returns mock if exists
+        if (isset(static::$mocks[$key])) {
+            return static::$mocks[$key];
+        }
+
+        if (! isset(static::$instances[$key])) {
+            // Make sure $getShared is false
+            $params[] = false;
+
+            static::$instances[$key] = AppServices::$key(...$params);
+        }
+
+        return static::$instances[$key];
     }
 
     /**
@@ -256,9 +276,7 @@ class BaseService
     public static function autoloader(bool $getShared = true)
     {
         if ($getShared) {
-            if (empty(static::$instances['autoloader'])) {
-                static::$instances['autoloader'] = new Autoloader();
-            }
+            static::$instances['autoloader'] ??= new Autoloader();
 
             return static::$instances['autoloader'];
         }
@@ -276,7 +294,7 @@ class BaseService
     public static function locator(bool $getShared = true)
     {
         if ($getShared) {
-            if (empty(static::$instances['locator'])) {
+            if (! isset(static::$instances['locator'])) {
                 $cacheEnabled = class_exists(Optimize::class)
                     && (new Optimize())->locatorCacheEnabled;
 
@@ -294,6 +312,29 @@ class BaseService
     }
 
     /**
+     * Provides the ability to perform case-insensitive calling of service
+     * names.
+     *
+     * @param array<array-key, mixed> $arguments
+     *
+     * @return object|null
+     */
+    public static function __callStatic(string $name, array $arguments)
+    {
+        if (isset(static::$factories[$name])) {
+            return static::$factories[$name](...$arguments);
+        }
+
+        $service = static::serviceExists($name);
+
+        if ($service === null) {
+            return null;
+        }
+
+        return $service::$name(...$arguments);
+    }
+
+    /**
      * Check if the requested service is defined and return the declaring
      * class. Return null if not found.
      */
@@ -302,7 +343,7 @@ class BaseService
         static::buildServicesCache();
 
         $services = array_merge(self::$serviceNames, [Services::class]);
-        $name = strtolower($name);
+        $name     = strtolower($name);
 
         foreach ($services as $service) {
             if (method_exists($service, $name)) {
@@ -318,11 +359,13 @@ class BaseService
     /**
      * Reset shared instances and mocks for testing.
      *
+     * @return void
+     *
      * @testTag only available to test code
      */
-    public static function reset(bool $initAutoloader = true): void
+    public static function reset(bool $initAutoloader = true)
     {
-        static::$mocks = [];
+        static::$mocks     = [];
         static::$instances = [];
         static::$factories = [];
 
@@ -332,11 +375,60 @@ class BaseService
     }
 
     /**
+     * Reconnect cache connection for worker mode at the start of a request.
+     * Checks if cache connection is alive and reconnects if needed.
+     *
+     * This should be called at the beginning of each request in worker mode,
+     * before the application runs.
+     */
+    public static function reconnectCacheForWorkerMode(): void
+    {
+        if (! isset(static::$instances['cache'])) {
+            return;
+        }
+
+        $cache = static::$instances['cache'];
+
+        if (! $cache->ping()) {
+            $cache->reconnect();
+        }
+    }
+
+    /**
+     * Resets all services except those in the persistent list.
+     * Used for worker mode to preserve expensive-to-initialize services.
+     *
+     * Called at the END of each request to clean up state.
+     */
+    public static function resetForWorkerMode(WorkerMode $config): void
+    {
+        // Reset mocks (testing only, safe to clear)
+        static::$mocks = [];
+
+        // Reset factories
+        static::$factories = [];
+
+        // Process each service instance
+        $persistentInstances = [];
+
+        foreach (static::$instances as $serviceName => $service) {
+            // Persist services in the persistent list
+            if (in_array($serviceName, $config->persistentServices, true)) {
+                $persistentInstances[$serviceName] = $service;
+            }
+        }
+
+        static::$instances = $persistentInstances;
+    }
+
+    /**
      * Resets any mock and shared instances for a single service.
+     *
+     * @return void
      *
      * @testTag only available to test code
      */
-    public static function resetSingle(string $name): void
+    public static function resetSingle(string $name)
     {
         $name = strtolower($name);
         unset(static::$mocks[$name], static::$instances[$name]);
@@ -347,12 +439,15 @@ class BaseService
      *
      * @param object $mock
      *
+     * @return void
+     *
      * @testTag only available to test code
      */
-    public static function injectMock(string $name, $mock): void
+    public static function injectMock(string $name, $mock)
     {
+        $name                     = strtolower($name);
         static::$instances[$name] = $mock;
-        static::$mocks[strtolower($name)] = $mock;
+        static::$mocks[$name]     = $mock;
     }
 
     /**
@@ -364,40 +459,12 @@ class BaseService
         static::$discovered = false;
     }
 
-    /**
-     * Returns a shared instance of any of the class' services.
-     *
-     * $key must be a name matching a service.
-     *
-     * @param null|array|bool|float|int|object|string ...$params
-     *
-     * @return object
-     */
-    protected static function getSharedInstance(string $key, ...$params)
-    {
-        $key = strtolower($key);
-
-        // Returns mock if exists
-        if (isset(static::$mocks[$key])) {
-            return static::$mocks[$key];
-        }
-
-        if (!isset(static::$instances[$key])) {
-            // Make sure $getShared is false
-            $params[] = false;
-
-            static::$instances[$key] = AppServices::$key(...$params);
-        }
-
-        return static::$instances[$key];
-    }
-
     protected static function buildServicesCache(): void
     {
-        if (!static::$discovered) {
+        if (! static::$discovered) {
             if ((new Modules())->shouldDiscover('services')) {
                 $locator = static::locator();
-                $files = $locator->search('Config/Services');
+                $files   = $locator->search('Config/Services');
 
                 $systemPath = static::autoloader()->getNamespace('CodeIgniter')[0];
 
@@ -410,11 +477,11 @@ class BaseService
 
                     $classname = $locator->findQualifiedNameFromPath($file);
 
-                    if (false === $classname) {
+                    if ($classname === false) {
                         continue;
                     }
 
-                    if (Services::class !== $classname) {
+                    if ($classname !== Services::class) {
                         self::$serviceNames[] = $classname;
                     }
                 }

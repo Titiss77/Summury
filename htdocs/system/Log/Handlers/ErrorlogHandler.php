@@ -16,9 +16,7 @@ namespace CodeIgniter\Log\Handlers;
 use CodeIgniter\Log\Exceptions\LogException;
 
 /**
- * Log handler that writes to PHP's `error_log()`.
- *
- * @see ErrorlogHandlerTest
+ * Log handler that writes to PHP's `error_log()`
  */
 class ErrorlogHandler extends BaseHandler
 {
@@ -38,14 +36,14 @@ class ErrorlogHandler extends BaseHandler
      * Says where the error should go. Currently supported are
      * 0 (`TYPE_OS`) and 4 (`TYPE_SAPI`).
      *
-     * @var int
+     * @var 0|4
      */
     protected $messageType = 0;
 
     /**
      * Constructor.
      *
-     * @param list<mixed> $config
+     * @param array{handles?: list<string>, messageType?: int} $config
      */
     public function __construct(array $config = [])
     {
@@ -53,7 +51,7 @@ class ErrorlogHandler extends BaseHandler
 
         $messageType = $config['messageType'] ?? self::TYPE_OS;
 
-        if (!is_int($messageType) || !in_array($messageType, [self::TYPE_OS, self::TYPE_SAPI], true)) {
+        if (! is_int($messageType) || ! in_array($messageType, [self::TYPE_OS, self::TYPE_SAPI], true)) {
             throw LogException::forInvalidMessageType(print_r($messageType, true));
         }
 
@@ -71,13 +69,15 @@ class ErrorlogHandler extends BaseHandler
      */
     public function handle($level, $message): bool
     {
-        $message = strtoupper($level).' --> '.$message."\n";
+        $message = strtoupper($level) . ' --> ' . $message . "\n";
 
         return $this->errorLog($message, $this->messageType);
     }
 
     /**
      * Extracted call to `error_log()` in order to be tested.
+     *
+     * @param 0|4 $messageType
      *
      * @codeCoverageIgnore
      */

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 /**
- * Class StringCast.
+ * @extends BaseCast<string, mixed>
  */
 class StringCast extends BaseCast
 {

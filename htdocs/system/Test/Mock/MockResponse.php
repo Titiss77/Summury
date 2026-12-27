@@ -35,9 +35,11 @@ class MockResponse extends Response
     }
 
     /**
-     * Artificial error for testing.
+     * Artificial error for testing
+     *
+     * @return void
      */
-    public function misbehave(): void
+    public function misbehave()
     {
         $this->statusCode = 0;
     }

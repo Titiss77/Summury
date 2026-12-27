@@ -22,18 +22,26 @@ use Config\Feature;
 
 /**
  * Finds filters.
- *
- * @see FilterFinderTest
  */
-final class FilterFinder
+final readonly class FilterFinder
 {
-    private readonly Router $router;
-    private readonly Filters $filters;
+    private Router $router;
+    private Filters $filters;
 
     public function __construct(?Router $router = null, ?Filters $filters = null)
     {
-        $this->router = $router ?? service('router');
+        $this->router  = $router ?? service('router');
         $this->filters = $filters ?? service('filters');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getRouteFilters(string $uri): array
+    {
+        $this->router->handle($uri);
+
+        return $this->router->getFilters();
     }
 
     /**
@@ -49,8 +57,8 @@ final class FilterFinder
             // Add route filters
             $routeFilters = $this->getRouteFilters($uri);
             $this->filters->enableFilters($routeFilters, 'before');
-            $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false;
-            if (!$oldFilterOrder) {
+            $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false; // @phpstan-ignore nullCoalesce.property
+            if (! $oldFilterOrder) {
                 $routeFilters = array_reverse($routeFilters);
             }
             $this->filters->enableFilters($routeFilters, 'after');
@@ -61,12 +69,12 @@ final class FilterFinder
         } catch (RedirectException) {
             return [
                 'before' => [],
-                'after' => [],
+                'after'  => [],
             ];
         } catch (BadRequestException|PageNotFoundException) {
             return [
                 'before' => ['<unknown>'],
-                'after' => ['<unknown>'],
+                'after'  => ['<unknown>'],
             ];
         }
     }
@@ -84,8 +92,8 @@ final class FilterFinder
             // Add route filters
             $routeFilters = $this->getRouteFilters($uri);
             $this->filters->enableFilters($routeFilters, 'before');
-            $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false;
-            if (!$oldFilterOrder) {
+            $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false; // @phpstan-ignore nullCoalesce.property
+            if (! $oldFilterOrder) {
                 $routeFilters = array_reverse($routeFilters);
             }
             $this->filters->enableFilters($routeFilters, 'after');
@@ -96,19 +104,19 @@ final class FilterFinder
 
             $filterClasses = [
                 'before' => [],
-                'after' => [],
+                'after'  => [],
             ];
 
             foreach ($filterClassList['before'] as $classInfo) {
-                $classWithArguments = ([] === $classInfo[1]) ? $classInfo[0]
-                    : $classInfo[0].':'.implode(',', $classInfo[1]);
+                $classWithArguments = ($classInfo[1] === []) ? $classInfo[0]
+                    : $classInfo[0] . ':' . implode(',', $classInfo[1]);
 
                 $filterClasses['before'][] = $classWithArguments;
             }
 
             foreach ($filterClassList['after'] as $classInfo) {
-                $classWithArguments = ([] === $classInfo[1]) ? $classInfo[0]
-                    : $classInfo[0].':'.implode(',', $classInfo[1]);
+                $classWithArguments = ($classInfo[1] === []) ? $classInfo[0]
+                    : $classInfo[0] . ':' . implode(',', $classInfo[1]);
 
                 $filterClasses['after'][] = $classWithArguments;
             }
@@ -117,44 +125,44 @@ final class FilterFinder
         } catch (RedirectException) {
             return [
                 'before' => [],
-                'after' => [],
+                'after'  => [],
             ];
         } catch (BadRequestException|PageNotFoundException) {
             return [
                 'before' => ['<unknown>'],
-                'after' => ['<unknown>'],
+                'after'  => ['<unknown>'],
             ];
         }
     }
 
     /**
-     * Returns Required Filters.
+     * Returns Required Filters
      *
      * @return array{before: list<string>, after:list<string>} array of aliases
      */
     public function getRequiredFilters(): array
     {
         [$requiredBefore] = $this->filters->getRequiredFilters('before');
-        [$requiredAfter] = $this->filters->getRequiredFilters('after');
+        [$requiredAfter]  = $this->filters->getRequiredFilters('after');
 
         return [
             'before' => $requiredBefore,
-            'after' => $requiredAfter,
+            'after'  => $requiredAfter,
         ];
     }
 
     /**
-     * Returns Required Filter classes.
+     * Returns Required Filter classes
      *
      * @return array{before: list<string>, after:list<string>}
      */
     public function getRequiredFilterClasses(): array
     {
         $before = $this->filters->getRequiredClasses('before');
-        $after = $this->filters->getRequiredClasses('after');
+        $after  = $this->filters->getRequiredClasses('after');
 
         $requiredBefore = [];
-        $requiredAfter = [];
+        $requiredAfter  = [];
 
         foreach ($before as $classInfo) {
             $requiredBefore[] = $classInfo[0];
@@ -166,14 +174,7 @@ final class FilterFinder
 
         return [
             'before' => $requiredBefore,
-            'after' => $requiredAfter,
+            'after'  => $requiredAfter,
         ];
-    }
-
-    private function getRouteFilters(string $uri): array
-    {
-        $this->router->handle($uri);
-
-        return $this->router->getFilters();
     }
 }

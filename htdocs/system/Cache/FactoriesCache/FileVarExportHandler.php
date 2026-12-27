@@ -13,34 +13,56 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Cache\FactoriesCache;
 
-final class FileVarExportHandler
+final readonly class FileVarExportHandler
 {
-    private string $path = WRITEPATH.'cache';
+    private string $path;
 
     /**
-     * @param null|array|bool|float|int|object|string $val
+     * @param string|null $path The directory where the cache files are stored.
+     *                          Defaults to the "writable/cache" directory.
      */
-    public function save(string $key, $val): void
+    public function __construct(?string $path = null)
+    {
+        $this->path = rtrim($path ?? WRITEPATH . 'cache', '/');
+    }
+
+    public function save(string $key, mixed $val): void
     {
         $val = var_export($val, true);
 
-        // Write to temp file first to ensure atomicity
-        $tmp = $this->path."/{$key}.".uniqid('', true).'.tmp';
-        file_put_contents($tmp, '<?php return '.$val.';', LOCK_EX);
+        // Two processes may try to create the directory at the same time.
+        // is_dir() confirms it exists, so suppressing the warning is safe.
+        if (! is_dir($this->path) && ! @mkdir($this->path, 0755, true) && ! is_dir($this->path)) {
+            log_message('error', 'FactoriesCache: cannot create cache directory: ' . $this->path);
 
-        rename($tmp, $this->path."/{$key}");
+            return;
+        }
+
+        // Write to temp file first to ensure atomicity
+        $tmp = $this->path . "/{$key}." . uniqid('', true) . '.tmp';
+        if (file_put_contents($tmp, '<?php return ' . $val . ';', LOCK_EX) === false) {
+            log_message('warning', 'FactoriesCache: failed to write temp file for key: ' . $key);
+
+            return;
+        }
+
+        @chmod($tmp, 0644);
+
+        // Another process may have wiped the directory. Clean up on failure.
+        if (! @rename($tmp, $this->path . "/{$key}")) {
+            log_message('warning', 'FactoriesCache: failed to commit cache file for key: ' . $key);
+
+            @unlink($tmp);
+        }
     }
 
     public function delete(string $key): void
     {
-        @unlink($this->path."/{$key}");
+        @unlink($this->path . "/{$key}");
     }
 
-    /**
-     * @return null|array|bool|float|int|object|string
-     */
-    public function get(string $key)
+    public function get(string $key): mixed
     {
-        return @include $this->path."/{$key}";
+        return @include $this->path . "/{$key}";
     }
 }

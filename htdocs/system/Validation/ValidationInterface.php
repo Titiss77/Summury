@@ -17,7 +17,7 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\RequestInterface;
 
 /**
- * Expected behavior of a validator.
+ * Expected behavior of a validator
  */
 interface ValidationInterface
 {
@@ -25,9 +25,9 @@ interface ValidationInterface
      * Runs the validation process, returning true/false determining whether
      * validation was successful or not.
      *
-     * @param null|array                                 $data    the array of data to validate
-     * @param null|string                                $group   the predefined group of rules to apply
-     * @param null|array|BaseConnection|non-empty-string $dbGroup the database group to use
+     * @param array<array-key, mixed>|null                                 $data    The array of data to validate.
+     * @param string|null                                                  $group   The predefined group of rules to apply.
+     * @param array<array-key, mixed>|BaseConnection|non-empty-string|null $dbGroup The database group to use.
      */
     public function run(?array $data = null, ?string $group = null, $dbGroup = null): bool;
 
@@ -35,12 +35,12 @@ interface ValidationInterface
      * Check; runs the validation process, returning true or false
      * determining whether or not validation was successful.
      *
-     * @param null|array|bool|float|int|object|string $value   value to validate
-     * @param array|string                            $rules
-     * @param list<string>                            $errors
-     * @param null|string                             $dbGroup the database group to use
+     * @param mixed                          $value   Value to validate.
+     * @param array<array-key, mixed>|string $rules
+     * @param array<array-key, string>       $errors
+     * @param string|null                    $dbGroup The database group to use.
      *
-     * @return bool true if valid, else false
+     * @return bool True if valid, else false.
      */
     public function check($value, $rules, array $errors = [], $dbGroup = null): bool;
 
@@ -55,13 +55,12 @@ interface ValidationInterface
      *
      * The custom error message should be just the messages that apply to
      * this field, like so:
+     * ```
+     * ['rule1' => 'message', 'rule2' => 'message']
+     * ```
      *
-     *    [
-     *        'rule' => 'message',
-     *        'rule' => 'message',
-     *    ]
-     *
-     * @param array|string $rules
+     * @param array<array-key, mixed>|string $rules
+     * @param array<array-key, string>       $errors
      *
      * @return $this
      */
@@ -69,11 +68,16 @@ interface ValidationInterface
 
     /**
      * Stores the rules that should be used to validate the items.
+     *
+     * @param array<array-key, array<array-key, mixed>|string> $rules
+     * @param array<array-key, array<array-key, string>>       $messages
      */
     public function setRules(array $rules, array $messages = []): ValidationInterface;
 
     /**
      * Returns all of the rules currently defined.
+     *
+     * @return array<array-key, array{label?: string, rules: list<string>}>
      */
     public function getRules(): array;
 
@@ -85,18 +89,20 @@ interface ValidationInterface
     /**
      * Get rule group.
      *
-     * @param string $group group
+     * @param string $group Group.
      *
-     * @return list<string> rule group
+     * @return list<string> Rule group.
      */
     public function getRuleGroup(string $group): array;
 
     /**
      * Set rule group.
      *
-     * @param string $group group
+     * @param string $group Group.
+     *
+     * @return void
      */
-    public function setRuleGroup(string $group): void;
+    public function setRuleGroup(string $group);
 
     /**
      * Returns the error for a specified $field (or empty string if not set).
@@ -135,9 +141,9 @@ interface ValidationInterface
      * same format used with setRules(). Additionally, check
      * for {group}_errors for an array of custom error messages.
      *
-     * @param null|non-empty-string $group
+     * @param non-empty-string|null $group
      *
-     * @return array
+     * @return list<array<array-key, mixed>>
      */
     public function loadRuleGroup(?string $group = null);
 
@@ -158,6 +164,8 @@ interface ValidationInterface
 
     /**
      * Returns the actual validated data.
+     *
+     * @return array<array-key, mixed>
      */
     public function getValidated(): array;
 }

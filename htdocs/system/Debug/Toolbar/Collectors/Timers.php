@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Debug\Toolbar\Collectors;
 
 /**
- * Timers collector.
+ * Timers collector
  */
 class Timers extends BaseCollector
 {
@@ -45,24 +45,26 @@ class Timers extends BaseCollector
     /**
      * Child classes should implement this to return the timeline data
      * formatted for correct usage.
+     *
+     * @return list<array{name: string, component: string, start: float, duration: float}>
      */
     protected function formatTimelineData(): array
     {
         $data = [];
 
         $benchmark = service('timer', true);
-        $rows = $benchmark->getTimers(6);
+        $rows      = $benchmark->getTimers(6);
 
         foreach ($rows as $name => $info) {
-            if ('total_execution' === $name) {
+            if ($name === 'total_execution') {
                 continue;
             }
 
             $data[] = [
-                'name' => ucwords(str_replace('_', ' ', $name)),
+                'name'      => ucwords(str_replace('_', ' ', $name)),
                 'component' => 'Timer',
-                'start' => $info['start'],
-                'duration' => $info['end'] - $info['start'],
+                'start'     => $info['start'],
+                'duration'  => $info['end'] - $info['start'],
             ];
         }
 

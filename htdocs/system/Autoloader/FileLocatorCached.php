@@ -17,9 +17,7 @@ use CodeIgniter\Cache\CacheInterface;
 use CodeIgniter\Cache\FactoriesCache\FileVarExportHandler;
 
 /**
- * FileLocator with Cache.
- *
- * @see FileLocatorCachedTest
+ * FileLocator with Cache
  */
 final class FileLocatorCached implements FileLocatorInterface
 {
@@ -29,7 +27,7 @@ final class FileLocatorCached implements FileLocatorInterface
     private $cacheHandler;
 
     /**
-     * Cache data.
+     * Cache data
      *
      * [method => data]
      * E.g.,
@@ -49,7 +47,7 @@ final class FileLocatorCached implements FileLocatorInterface
     private string $cacheKey = 'FileLocatorCache';
 
     /**
-     * @param null|CacheInterface|FileVarExportHandler $cache
+     * @param CacheInterface|FileVarExportHandler|null $cache
      */
     public function __construct(private readonly FileLocator $locator, $cache = null)
     {
@@ -58,16 +56,33 @@ final class FileLocatorCached implements FileLocatorInterface
         $this->loadCache();
     }
 
+    private function loadCache(): void
+    {
+        $data = $this->cacheHandler->get($this->cacheKey);
+
+        if (is_array($data)) {
+            $this->cache = $data;
+        }
+    }
+
     public function __destruct()
     {
         $this->saveCache();
     }
 
+    private function saveCache(): void
+    {
+        if ($this->cacheUpdated) {
+            $this->cacheHandler->save($this->cacheKey, $this->cache, 3600 * 24);
+        }
+    }
+
     /**
-     * Delete cache data.
+     * Delete cache data
      */
     public function deleteCache(): void
     {
+        $this->cache        = [];
         $this->cacheUpdated = false;
         $this->cacheHandler->delete($this->cacheKey);
     }
@@ -81,7 +96,7 @@ final class FileLocatorCached implements FileLocatorInterface
         $classname = $this->locator->findQualifiedNameFromPath($path);
 
         $this->cache['findQualifiedNameFromPath'][$path] = $classname;
-        $this->cacheUpdated = true;
+        $this->cacheUpdated                              = true;
 
         return $classname;
     }
@@ -95,13 +110,13 @@ final class FileLocatorCached implements FileLocatorInterface
         $classname = $this->locator->getClassname($file);
 
         $this->cache['getClassname'][$file] = $classname;
-        $this->cacheUpdated = true;
+        $this->cacheUpdated                 = true;
 
         return $classname;
     }
 
     /**
-     * @return list<string>
+     * @return list<non-empty-string>
      */
     public function search(string $path, string $ext = 'php', bool $prioritizeApp = true): array
     {
@@ -112,7 +127,7 @@ final class FileLocatorCached implements FileLocatorInterface
         $foundPaths = $this->locator->search($path, $ext, $prioritizeApp);
 
         $this->cache['search'][$path][$ext][$prioritizeApp] = $foundPaths;
-        $this->cacheUpdated = true;
+        $this->cacheUpdated                                 = true;
 
         return $foundPaths;
     }
@@ -126,7 +141,7 @@ final class FileLocatorCached implements FileLocatorInterface
         $files = $this->locator->listFiles($path);
 
         $this->cache['listFiles'][$path] = $files;
-        $this->cacheUpdated = true;
+        $this->cacheUpdated              = true;
 
         return $files;
     }
@@ -140,38 +155,24 @@ final class FileLocatorCached implements FileLocatorInterface
         $files = $this->locator->listNamespaceFiles($prefix, $path);
 
         $this->cache['listNamespaceFiles'][$prefix][$path] = $files;
-        $this->cacheUpdated = true;
+        $this->cacheUpdated                                = true;
 
         return $files;
     }
 
     public function locateFile(string $file, ?string $folder = null, string $ext = 'php'): false|string
     {
-        if (isset($this->cache['locateFile'][$file][$folder][$ext])) {
-            return $this->cache['locateFile'][$file][$folder][$ext];
+        $folderKey = $folder ?? '';
+
+        if (isset($this->cache['locateFile'][$file][$folderKey][$ext])) {
+            return $this->cache['locateFile'][$file][$folderKey][$ext];
         }
 
         $files = $this->locator->locateFile($file, $folder, $ext);
 
-        $this->cache['locateFile'][$file][$folder][$ext] = $files;
-        $this->cacheUpdated = true;
+        $this->cache['locateFile'][$file][$folderKey][$ext] = $files;
+        $this->cacheUpdated                                 = true;
 
         return $files;
-    }
-
-    private function loadCache(): void
-    {
-        $data = $this->cacheHandler->get($this->cacheKey);
-
-        if (is_array($data)) {
-            $this->cache = $data;
-        }
-    }
-
-    private function saveCache(): void
-    {
-        if ($this->cacheUpdated) {
-            $this->cacheHandler->save($this->cacheKey, $this->cache, 3600 * 24);
-        }
     }
 }

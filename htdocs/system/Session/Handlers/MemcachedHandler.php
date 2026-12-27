@@ -15,18 +15,21 @@ namespace CodeIgniter\Session\Handlers;
 
 use CodeIgniter\I18n\Time;
 use CodeIgniter\Session\Exceptions\SessionException;
+use CodeIgniter\Session\PersistsConnection;
 use Config\Session as SessionConfig;
 use Memcached;
 
 /**
- * Session handler using Memcache for persistence.
+ * Session handler using Memcached for persistence.
  */
 class MemcachedHandler extends BaseHandler
 {
+    use PersistsConnection;
+
     /**
      * Memcached instance.
      *
-     * @var null|\Memcached
+     * @var Memcached|null
      */
     protected $memcached;
 
@@ -38,9 +41,9 @@ class MemcachedHandler extends BaseHandler
     protected $keyPrefix = 'ci_session:';
 
     /**
-     * Lock key.
+     * Lock key
      *
-     * @var null|string
+     * @var string|null
      */
     protected $lockKey;
 
@@ -60,15 +63,15 @@ class MemcachedHandler extends BaseHandler
 
         $this->sessionExpiration = $config->expiration;
 
-        if (empty($this->savePath)) {
+        if ($this->savePath === '') {
             throw SessionException::forEmptySavepath();
         }
 
-        // Add sessionCookieName for multiple session cookies.
-        $this->keyPrefix .= $config->cookieName.':';
+        // Add session cookie name for multiple session cookies.
+        $this->keyPrefix .= $config->cookieName . ':';
 
-        if (true === $this->matchIP) {
-            $this->keyPrefix .= $this->ipAddress.':';
+        if ($this->matchIP === true) {
+            $this->keyPrefix .= $this->ipAddress . ':';
         }
 
         ini_set('memcached.sess_prefix', $this->keyPrefix);
@@ -77,18 +80,35 @@ class MemcachedHandler extends BaseHandler
     /**
      * Re-initialize existing session, or creates a new one.
      *
-     * @param string $path The path where to store/retrieve the session
-     * @param string $name The session name
+     * @param string $path The path where to store/retrieve the session.
+     * @param string $name The session name.
      */
     public function open($path, $name): bool
     {
-        $this->memcached = new \Memcached();
-        $this->memcached->setOption(\Memcached::OPT_BINARY_PROTOCOL, true); // required for touch() usage
+        if ($this->hasPersistentConnection()) {
+            $memcached = $this->getPersistentConnection();
+            $version   = $memcached->getVersion();
+
+            if (is_array($version)) {
+                foreach ($version as $serverVersion) {
+                    if ($serverVersion !== false) {
+                        $this->memcached = $memcached;
+
+                        return true;
+                    }
+                }
+            }
+
+            $this->setPersistentConnection(null);
+        }
+
+        $this->memcached = new Memcached();
+        $this->memcached->setOption(Memcached::OPT_BINARY_PROTOCOL, true); // required for touch() usage
 
         $serverList = [];
 
         foreach ($this->memcached->getServerList() as $server) {
-            $serverList[] = $server['host'].':'.$server['port'];
+            $serverList[] = $server['host'] . ':' . $server['port'];
         }
 
         if (
@@ -100,35 +120,37 @@ class MemcachedHandler extends BaseHandler
             ) < 1
         ) {
             $this->memcached = null;
-            $this->logger->error('Session: Invalid Memcached save path format: '.$this->savePath);
+            $this->logger->error('Session: Invalid Memcached save path format: ' . $this->savePath);
 
             return false;
         }
 
         foreach ($matches as $match) {
             // If Memcached already has this server (or if the port is invalid), skip it
-            if (in_array($match[1].':'.$match[2], $serverList, true)) {
+            if (in_array($match[1] . ':' . $match[2], $serverList, true)) {
                 $this->logger->debug(
-                    'Session: Memcached server pool already has '.$match[1].':'.$match[2],
+                    'Session: Memcached server pool already has ' . $match[1] . ':' . $match[2],
                 );
 
                 continue;
             }
 
-            if (!$this->memcached->addServer($match[1], (int) $match[2], $match[3] ?? 0)) {
+            if (! $this->memcached->addServer($match[1], (int) $match[2], $match[3] ?? 0)) {
                 $this->logger->error(
-                    'Could not add '.$match[1].':'.$match[2].' to Memcached server pool.',
+                    'Could not add ' . $match[1] . ':' . $match[2] . ' to Memcached server pool.',
                 );
             } else {
-                $serverList[] = $match[1].':'.$match[2];
+                $serverList[] = $match[1] . ':' . $match[2];
             }
         }
 
-        if ([] === $serverList) {
+        if ($serverList === []) {
             $this->logger->error('Session: Memcached server pool is empty.');
 
             return false;
         }
+
+        $this->setPersistentConnection($this->memcached);
 
         return true;
     }
@@ -136,20 +158,14 @@ class MemcachedHandler extends BaseHandler
     /**
      * Reads the session data from the session storage, and returns the results.
      *
-     * @param string $id The session ID
-     *
-     * @return false|string Returns an encoded string of the read data.
-     *                      If nothing was read, it must return false.
+     * @param string $id The session ID.
      */
-    #[\ReturnTypeWillChange]
-    public function read($id)
+    public function read($id): false|string
     {
         if (isset($this->memcached) && $this->lockSession($id)) {
-            if (!isset($this->sessionID)) {
-                $this->sessionID = $id;
-            }
+            $this->sessionID ??= $id;
 
-            $data = (string) $this->memcached->get($this->keyPrefix.$id);
+            $data = (string) $this->memcached->get($this->keyPrefix . $id);
 
             $this->fingerprint = md5($data);
 
@@ -162,29 +178,29 @@ class MemcachedHandler extends BaseHandler
     /**
      * Writes the session data to the session storage.
      *
-     * @param string $id   The session ID
-     * @param string $data The encoded session data
+     * @param string $id   The session ID.
+     * @param string $data The encoded session data.
      */
     public function write($id, $data): bool
     {
-        if (!isset($this->memcached)) {
+        if (! isset($this->memcached)) {
             return false;
         }
 
         if ($this->sessionID !== $id) {
-            if (!$this->releaseLock() || !$this->lockSession($id)) {
+            if (! $this->releaseLock() || ! $this->lockSession($id)) {
                 return false;
             }
 
             $this->fingerprint = md5('');
-            $this->sessionID = $id;
+            $this->sessionID   = $id;
         }
 
         if (isset($this->lockKey)) {
             $this->memcached->replace($this->lockKey, Time::now()->getTimestamp(), 300);
 
             if ($this->fingerprint !== ($fingerprint = md5($data))) {
-                if ($this->memcached->set($this->keyPrefix.$id, $data, $this->sessionExpiration)) {
+                if ($this->memcached->set($this->keyPrefix . $id, $data, $this->sessionExpiration)) {
                     $this->fingerprint = $fingerprint;
 
                     return true;
@@ -193,10 +209,21 @@ class MemcachedHandler extends BaseHandler
                 return false;
             }
 
-            return $this->memcached->touch($this->keyPrefix.$id, $this->sessionExpiration);
+            return $this->memcached->touch($this->keyPrefix . $id, $this->sessionExpiration);
         }
 
         return false;
+    }
+
+    public function validateId(string $id): bool
+    {
+        if (! isset($this->memcached)) {
+            return false;
+        }
+
+        $this->memcached->get($this->keyPrefix . $id);
+
+        return $this->memcached->getResultCode() === Memcached::RES_SUCCESS;
     }
 
     /**
@@ -205,17 +232,7 @@ class MemcachedHandler extends BaseHandler
     public function close(): bool
     {
         if (isset($this->memcached)) {
-            if (isset($this->lockKey)) {
-                $this->memcached->delete($this->lockKey);
-            }
-
-            if (!$this->memcached->quit()) {
-                return false;
-            }
-
-            $this->memcached = null;
-
-            return true;
+            return ! isset($this->lockKey) || $this->releaseLock();
         }
 
         return false;
@@ -224,12 +241,12 @@ class MemcachedHandler extends BaseHandler
     /**
      * Destroys a session.
      *
-     * @param string $id The session ID being destroyed
+     * @param string $id The session ID being destroyed.
      */
     public function destroy($id): bool
     {
         if (isset($this->memcached, $this->lockKey)) {
-            $this->memcached->delete($this->keyPrefix.$id);
+            $this->memcached->delete($this->keyPrefix . $id);
 
             return $this->destroyCookie();
         }
@@ -240,13 +257,10 @@ class MemcachedHandler extends BaseHandler
     /**
      * Cleans up expired sessions.
      *
-     * @param int $max_lifetime sessions that have not updated
-     *                          for the last max_lifetime seconds will be removed
-     *
-     * @return false|int returns the number of deleted sessions on success, or false on failure
+     * @param int $max_lifetime Sessions that have not updated
+     *                          for the last max_lifetime seconds will be removed.
      */
-    #[\ReturnTypeWillChange]
-    public function gc($max_lifetime)
+    public function gc($max_lifetime): int
     {
         return 1;
     }
@@ -254,40 +268,47 @@ class MemcachedHandler extends BaseHandler
     /**
      * Acquires an emulated lock.
      *
-     * @param string $sessionID Session ID
+     * @param string $sessionID Session ID.
      */
     protected function lockSession(string $sessionID): bool
     {
-        if (isset($this->lockKey)) {
+        $lockKey = $this->keyPrefix . $sessionID . ':lock';
+
+        // PHP reuses the SessionHandler object on regeneration,
+        // so we need to check here if the lock key is for the
+        // correct session ID.
+        if ($this->lockKey === $lockKey) {
             return $this->memcached->replace($this->lockKey, Time::now()->getTimestamp(), 300);
         }
 
-        $lockKey = $this->keyPrefix.$sessionID.':lock';
+        if (isset($this->lockKey) && ! $this->releaseLock()) {
+            return false;
+        }
+
         $attempt = 0;
 
         do {
-            if (false !== $this->memcached->get($lockKey)) {
+            if ($this->memcached->get($lockKey) !== false) {
                 sleep(1);
 
                 continue;
             }
 
-            if (!$this->memcached->set($lockKey, Time::now()->getTimestamp(), 300)) {
+            if (! $this->memcached->set($lockKey, Time::now()->getTimestamp(), 300)) {
                 $this->logger->error(
-                    'Session: Error while trying to obtain lock for '.$this->keyPrefix.$sessionID,
+                    'Session: Error while trying to obtain lock for ' . $this->keyPrefix . $sessionID,
                 );
 
                 return false;
             }
 
             $this->lockKey = $lockKey;
-
             break;
         } while (++$attempt < 30);
 
-        if (30 === $attempt) {
+        if ($attempt === 30) {
             $this->logger->error(
-                'Session: Unable to obtain lock for '.$this->keyPrefix.$sessionID.' after 30 attempts, aborting.',
+                'Session: Unable to obtain lock for ' . $this->keyPrefix . $sessionID . ' after 30 attempts, aborting.',
             );
 
             return false;
@@ -305,18 +326,18 @@ class MemcachedHandler extends BaseHandler
     {
         if (isset($this->memcached, $this->lockKey) && $this->lock) {
             if (
-                !$this->memcached->delete($this->lockKey)
-                && \Memcached::RES_NOTFOUND !== $this->memcached->getResultCode()
+                ! $this->memcached->delete($this->lockKey)
+                && $this->memcached->getResultCode() !== Memcached::RES_NOTFOUND
             ) {
                 $this->logger->error(
-                    'Session: Error while trying to free lock for '.$this->lockKey,
+                    'Session: Error while trying to free lock for ' . $this->lockKey,
                 );
 
                 return false;
             }
 
             $this->lockKey = null;
-            $this->lock = false;
+            $this->lock    = false;
         }
 
         return true;

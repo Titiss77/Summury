@@ -27,17 +27,22 @@ declare(strict_types=1);
 
 namespace Kint\Parser;
 
+use DomainException;
+use InvalidArgumentException;
 use Kint\Utils;
 use Kint\Value\AbstractValue;
 use Kint\Value\ArrayValue;
 use Kint\Value\ClosedResourceValue;
 use Kint\Value\Context\ArrayContext;
+use Kint\Value\Context\BaseContext;
 use Kint\Value\Context\ClassDeclaredContext;
 use Kint\Value\Context\ClassOwnedContext;
 use Kint\Value\Context\ContextInterface;
 use Kint\Value\Context\PropertyContext;
 use Kint\Value\FixedWidthValue;
 use Kint\Value\InstanceValue;
+use Kint\Value\LazyInstanceValue;
+use Kint\Value\ProxyInstanceValue;
 use Kint\Value\Representation\ContainerRepresentation;
 use Kint\Value\Representation\StringRepresentation;
 use Kint\Value\ResourceValue;
@@ -45,7 +50,11 @@ use Kint\Value\StringValue;
 use Kint\Value\UninitializedValue;
 use Kint\Value\UnknownValue;
 use Kint\Value\VirtualValue;
+use ReflectionClass;
+use ReflectionObject;
 use ReflectionProperty;
+use ReflectionReference;
+use Throwable;
 
 /**
  * @psalm-type ParserTrigger int-mask-of<Parser::TRIGGER_*>
@@ -71,6 +80,7 @@ class Parser
     public const TRIGGER_SUCCESS = 1 << 1;
     public const TRIGGER_RECURSION = 1 << 2;
     public const TRIGGER_DEPTH_LIMIT = 1 << 3;
+    public const TRIGGER_LAZY = 1 << 4;
     public const TRIGGER_COMPLETE = self::TRIGGER_SUCCESS | self::TRIGGER_RECURSION | self::TRIGGER_DEPTH_LIMIT;
 
     /** @psalm-var ?class-string */
@@ -143,22 +153,17 @@ class Parser
         switch ($type) {
             case 'array':
                 return $this->parseArray($var, $c);
-
             case 'boolean':
             case 'double':
             case 'integer':
             case 'null':
                 return $this->parseFixedWidth($var, $c);
-
             case 'object':
                 return $this->parseObject($var, $c);
-
             case 'resource':
                 return $this->parseResource($var, $c);
-
             case 'string':
                 return $this->parseString($var, $c);
-
             case 'resource (closed)':
                 return $this->parseResourceClosed($var, $c);
 
@@ -174,8 +179,8 @@ class Parser
     {
         try {
             $this->noRecurseCall();
-        } catch (\DomainException $e) { // @codeCoverageIgnore
-            \trigger_error('Calling Kint\Parser::addPlugin from inside a parse is deprecated', E_USER_DEPRECATED); // @codeCoverageIgnore
+        } catch (DomainException $e) { // @codeCoverageIgnore
+            \trigger_error('Calling Kint\\Parser::addPlugin from inside a parse is deprecated', E_USER_DEPRECATED); // @codeCoverageIgnore
         }
 
         if (!$types = $p->getTypes()) {
@@ -187,11 +192,11 @@ class Parser
         }
 
         if ($triggers & self::TRIGGER_BEGIN && !$p instanceof PluginBeginInterface) {
-            throw new \InvalidArgumentException('Parsers triggered on begin must implement PluginBeginInterface');
+            throw new InvalidArgumentException('Parsers triggered on begin must implement PluginBeginInterface');
         }
 
         if ($triggers & self::TRIGGER_COMPLETE && !$p instanceof PluginCompleteInterface) {
-            throw new \InvalidArgumentException('Parsers triggered on completion must implement PluginCompleteInterface');
+            throw new InvalidArgumentException('Parsers triggered on completion must implement PluginCompleteInterface');
         }
 
         $p->setParser($this);
@@ -216,8 +221,8 @@ class Parser
     {
         try {
             $this->noRecurseCall();
-        } catch (\DomainException $e) { // @codeCoverageIgnore
-            \trigger_error('Calling Kint\Parser::clearPlugins from inside a parse is deprecated', E_USER_DEPRECATED); // @codeCoverageIgnore
+        } catch (DomainException $e) { // @codeCoverageIgnore
+            \trigger_error('Calling Kint\\Parser::clearPlugins from inside a parse is deprecated', E_USER_DEPRECATED); // @codeCoverageIgnore
         }
 
         $this->plugins = [];
@@ -228,20 +233,17 @@ class Parser
         $bt = \debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS);
 
         \reset($bt);
-
-        /** @psalm-var class-string $caller_frame['class'] */
+        /** @psalm-var array{class: class-string, function: string, ...} $caller_frame */
         $caller_frame = \next($bt);
 
         foreach ($bt as $frame) {
             if (isset($frame['object']) && $frame['object'] === $this && 'parse' === $frame['function']) {
-                throw new \DomainException($caller_frame['class'].'::'.$caller_frame['function'].' cannot be called from inside a parse');
+                throw new DomainException($caller_frame['class'].'::'.$caller_frame['function'].' cannot be called from inside a parse');
             }
         }
     }
 
     /**
-     * @param mixed $var
-     *
      * @psalm-param null|bool|float|int &$var
      */
     private function parseFixedWidth(&$var, ContextInterface $c): AbstractValue
@@ -266,7 +268,7 @@ class Parser
     {
         $size = \count($var);
         $contents = [];
-        $parentRef = \ReflectionReference::fromArrayElement([&$var], 0)->getId();
+        $parentRef = ReflectionReference::fromArrayElement([&$var], 0)->getId();
 
         if (isset($this->array_ref_stack[$parentRef])) {
             $array = new ArrayValue($c, $size, $contents);
@@ -291,7 +293,7 @@ class Parser
             foreach ($var as $key => $_) {
                 $child = new ArrayContext($key);
                 $child->depth = $cdepth + 1;
-                $child->reference = null !== \ReflectionReference::fromArrayElement($var, $key);
+                $child->reference = null !== ReflectionReference::fromArrayElement($var, $key);
 
                 if (null !== $ap) {
                     $child->access_path = $ap.'['.\var_export($key, true).']';
@@ -315,7 +317,7 @@ class Parser
     /**
      * @psalm-return ReflectionProperty[]
      */
-    private function getPropsOrdered(\ReflectionClass $r): array
+    private function getPropsOrdered(ReflectionClass $r): array
     {
         if ($parent = $r->getParentClass()) {
             $props = self::getPropsOrdered($parent);
@@ -343,7 +345,7 @@ class Parser
      *
      * @psalm-return ReflectionProperty[]
      */
-    private function getPropsOrderedOld(\ReflectionClass $r): array
+    private function getPropsOrderedOld(ReflectionClass $r): array
     {
         $props = [];
 
@@ -356,7 +358,7 @@ class Parser
         }
 
         while ($r = $r->getParentClass()) {
-            foreach ($r->getProperties(\ReflectionProperty::IS_PRIVATE) as $prop) {
+            foreach ($r->getProperties(ReflectionProperty::IS_PRIVATE) as $prop) {
                 if ($prop->isStatic()) {
                     continue;
                 }
@@ -370,8 +372,8 @@ class Parser
 
     private function parseObject(object &$var, ContextInterface $c): AbstractValue
     {
-        $hash = \spl_object_hash($var);
-        $classname = $var::class;
+        $hash = @\spl_object_hash($var);
+        $classname = \get_class($var);
 
         if (isset($this->object_hashes[$hash])) {
             $object = new InstanceValue($c, $classname, $hash, \spl_object_id($var));
@@ -385,25 +387,46 @@ class Parser
 
             $cdepth = $c->getDepth();
             $ap = $c->getAccessPath();
+            $robj = new ReflectionObject($var);
+
+            if (KINT_PHP84 && $robj->isUninitializedLazyObject($var)) {
+                // Since getProperties on ReflectionObject also gets dynamic
+                // properties we have to use a ReflectionClass so as not to
+                // accidentally initialize lazy objects
+                $robj = new ReflectionClass($var);
+                $object = new LazyInstanceValue($c, $classname, $hash, \spl_object_id($var));
+            } elseif (KINT_PHP84 && ($innerVar = $robj->initializeLazyObject($var)) !== $var) {
+                $innerContext = new BaseContext('instance');
+                $innerContext->access_path = $ap;
+                $innerContext->depth = $cdepth + 1;
+                $inner = $this->parse($innerVar, $innerContext);
+                $innerContext->access_path = null;
+
+                return new ProxyInstanceValue($c, $inner, $classname, $hash, \spl_object_id($var));
+            } else {
+                $object = new InstanceValue($c, $classname, $hash, \spl_object_id($var));
+            }
 
             if ($this->depth_limit && $cdepth >= $this->depth_limit) {
-                $object = new InstanceValue($c, $classname, $hash, \spl_object_id($var));
                 $object->flags |= AbstractValue::FLAG_DEPTH_LIMIT;
 
                 return $this->applyPluginsComplete($var, $object, self::TRIGGER_DEPTH_LIMIT);
             }
 
             if (KINT_PHP81) {
-                $props = $this->getPropsOrdered(new \ReflectionObject($var));
+                $props = $this->getPropsOrdered($robj);
             } else {
-                $props = $this->getPropsOrderedOld(new \ReflectionObject($var)); // @codeCoverageIgnore
+                $props = $this->getPropsOrderedOld($robj); // @codeCoverageIgnore
             }
 
             $values = (array) $var;
             $properties = [];
 
             foreach ($props as $rprop) {
-                $rprop->setAccessible(true);
+                if (KINT_PHP81 === false) {
+                    $rprop->setAccessible(true); // @codeCoverageIgnore
+                }
+
                 $name = $rprop->getName();
 
                 // Casting object to array:
@@ -462,11 +485,26 @@ class Parser
                             }
                         }
                     }
+
+                    if (KINT_PHP8412) {
+                        $proto_prop = $rprop;
+                        while (($parent_class = $proto_prop->getDeclaringClass()->getParentClass()) &&
+                            $parent_class->hasProperty($name) &&
+                            ($parent_prop = $parent_class->getProperty($name)) &&
+                            !$parent_prop->isPrivate()) {
+                            $proto_prop = $parent_prop;
+                        }
+
+                        $proto_class = $proto_prop->getDeclaringClass()->getName();
+                        if ($proto_class !== $child->owner_class) {
+                            $child->proto_class = $proto_prop->getDeclaringClass()->getName();
+                        }
+                    }
                 } else {
                     $child = new ClassOwnedContext($name, $rprop->getDeclaringClass()->getName());
                 }
 
-                $child->reference = $initialized && null !== \ReflectionReference::fromArrayElement($values, $key);
+                $child->reference = $initialized && null !== ReflectionReference::fromArrayElement($values, $key);
                 $child->depth = $cdepth + 1;
 
                 if (null !== $ap && $child->isAccessible($this->caller_class)) {
@@ -487,7 +525,6 @@ class Parser
                 }
             }
 
-            $object = new InstanceValue($c, $classname, $hash, \spl_object_id($var));
             if ($props) {
                 $object->setChildren($properties);
             }
@@ -496,15 +533,17 @@ class Parser
                 $object->addRepresentation(new ContainerRepresentation('Properties', $properties));
             }
 
-            return $this->applyPluginsComplete($var, $object, self::TRIGGER_SUCCESS);
+            return $this->applyPluginsComplete(
+                $var,
+                $object,
+                $object instanceof LazyInstanceValue ? self::TRIGGER_LAZY : self::TRIGGER_SUCCESS,
+            );
         } finally {
             unset($this->object_hashes[$hash]);
         }
     }
 
     /**
-     * @param mixed $var
-     *
      * @psalm-param resource $var
      */
     private function parseResource(&$var, ContextInterface $c): AbstractValue
@@ -517,8 +556,6 @@ class Parser
     }
 
     /**
-     * @param mixed $var
-     *
      * @psalm-param mixed $var
      */
     private function parseResourceClosed(&$var, ContextInterface $c): AbstractValue
@@ -536,8 +573,6 @@ class Parser
      * This should never happen.
      *
      * @codeCoverageIgnore
-     *
-     * @param mixed $var
      *
      * @psalm-param mixed $var
      */
@@ -564,9 +599,9 @@ class Parser
                 if ($v = $plugin->parseBegin($var, $c)) {
                     return $v;
                 }
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 \trigger_error(
-                    Utils::errorSanitizeString($e::class).' was thrown in '.$e->getFile().' on line '.$e->getLine().' while executing '.Utils::errorSanitizeString($plugin::class).'->parseBegin. Error message: '.Utils::errorSanitizeString($e->getMessage()),
+                    Utils::errorSanitizeString(\get_class($e)).' was thrown in '.$e->getFile().' on line '.$e->getLine().' while executing '.Utils::errorSanitizeString(\get_class($plugin)).'->parseBegin. Error message: '.Utils::errorSanitizeString($e->getMessage()),
                     E_USER_WARNING
                 );
             }
@@ -587,9 +622,9 @@ class Parser
         foreach ($plugins as $plugin) {
             try {
                 $v = $plugin->parseComplete($var, $v, $trigger);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 \trigger_error(
-                    Utils::errorSanitizeString($e::class).' was thrown in '.$e->getFile().' on line '.$e->getLine().' while executing '.Utils::errorSanitizeString($plugin::class).'->parseComplete. Error message: '.Utils::errorSanitizeString($e->getMessage()),
+                    Utils::errorSanitizeString(\get_class($e)).' was thrown in '.$e->getFile().' on line '.$e->getLine().' while executing '.Utils::errorSanitizeString(\get_class($plugin)).'->parseComplete. Error message: '.Utils::errorSanitizeString($e->getMessage()),
                     E_USER_WARNING
                 );
             }

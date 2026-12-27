@@ -17,7 +17,7 @@ use Closure;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Interface RouteCollectionInterface.
+ * Interface RouteCollectionInterface
  *
  * A Route Collection's sole job is to hold a series of routes. The required
  * number of methods is kept very small on purpose, but implementors may
@@ -28,9 +28,12 @@ interface RouteCollectionInterface
     /**
      * Adds a single route to the collection.
      *
-     * @param string                                                             $from    The route path (with placeholders or regex)
-     * @param array|(\Closure(mixed...): (ResponseInterface|string|void))|string $to      The route handler
-     * @param null|array                                                         $options The route options
+     * Example:
+     *      $routes->add('news', 'Posts::index');
+     *
+     * @param string                                                                              $from    The route path (with placeholders or regex)
+     * @param array<array-key, mixed>|(Closure(mixed...): (ResponseInterface|string|void))|string $to      The route handler
+     * @param array<string, mixed>|null                                                           $options The route options
      *
      * @return RouteCollectionInterface
      */
@@ -44,8 +47,8 @@ interface RouteCollectionInterface
      * You can pass an associative array as $placeholder, and have
      * multiple placeholders added at once.
      *
-     * @param array|string $placeholder
-     * @param null|string  $pattern     The regex pattern
+     * @param array<string, string>|string $placeholder
+     * @param string|null                  $pattern     The regex pattern
      *
      * @return RouteCollectionInterface
      */
@@ -113,11 +116,11 @@ interface RouteCollectionInterface
     /**
      * Sets the class/method that should be called if routing doesn't
      * find a match. It can be either a closure or the controller/method
-     * name exactly like a route is defined: Users::index.
+     * name exactly like a route is defined: Users::index
      *
      * This setting is passed to the Router class and handled there.
      *
-     * @param null|callable $callable
+     * @param (callable(string): (ResponseInterface|string|void))|string|null $callable
      *
      * @TODO This method is not related to the route collection. So this should
      *      be removed in the future.
@@ -128,7 +131,7 @@ interface RouteCollectionInterface
      * Returns the 404 Override setting, which can be null, a closure
      * or the controller/string.
      *
-     * @return null|(\Closure(string): (ResponseInterface|string|void))|string
+     * @return (Closure(string): (ResponseInterface|string|void))|string|null
      *
      * @TODO This method is not related to the route collection. So this should
      *      be removed in the future.
@@ -175,16 +178,18 @@ interface RouteCollectionInterface
     /**
      * Returns the raw array of available routes.
      *
-     * @param null|non-empty-string $verb            HTTP verb like `GET`,`POST` or `*` or `CLI`
-     * @param bool                  $includeWildcard whether to include '*' routes
+     * @param non-empty-string|null $verb            HTTP verb like `GET`,`POST` or `*` or `CLI`.
+     * @param bool                  $includeWildcard Whether to include '*' routes.
+     *
+     * @return array<string, array<string, string>|(Closure(mixed...): (ResponseInterface|string|void))|string>
      */
     public function getRoutes(?string $verb = null, bool $includeWildcard = true): array;
 
     /**
-     * Returns one or all routes options.
+     * Returns one or all routes options
      *
-     * @param null|string $from The route path (with placeholders or regex)
-     * @param null|string $verb HTTP verb like `GET`,`POST` or `*` or `CLI`
+     * @param string|null $from The route path (with placeholders or regex)
+     * @param string|null $verb HTTP verb like `GET`,`POST` or `*` or `CLI`.
      *
      * @return array<string, int|string> [key => value]
      */
@@ -192,6 +197,7 @@ interface RouteCollectionInterface
 
     /**
      * Sets the current HTTP verb.
+     * Used primarily for testing.
      *
      * @param string $verb HTTP verb
      *
@@ -219,10 +225,11 @@ interface RouteCollectionInterface
      *      // Equals 'path/$param1/$param2'
      *      reverseRoute('Controller::method', $param1, $param2);
      *
-     * @param string     $search    Named route or Controller::method
-     * @param int|string ...$params
+     * @param string     $search    Route name or Controller::method
+     * @param int|string ...$params One or more parameters to be passed to the route.
+     *                              The last parameter allows you to set the locale.
      *
-     * @return false|string the route (URI path relative to baseURL) or false if not found
+     * @return false|string The route (URI path relative to baseURL) or false if not found.
      */
     public function reverseRoute(string $search, ...$params);
 
@@ -237,14 +244,14 @@ interface RouteCollectionInterface
     public function getRedirectCode(string $routeKey): int;
 
     /**
-     * Get the flag that limit or not the routes with {locale} placeholder to App::$supportedLocales.
+     * Get the flag that limit or not the routes with {locale} placeholder to App::$supportedLocales
      */
     public function shouldUseSupportedLocalesOnly(): bool;
 
     /**
      * Checks a route (using the "from") to see if it's filtered or not.
      *
-     * @param null|string $verb HTTP verb like `GET`,`POST` or `*` or `CLI`
+     * @param string|null $verb HTTP verb like `GET`,`POST` or `*` or `CLI`.
      */
     public function isFiltered(string $search, ?string $verb = null): bool;
 
@@ -259,7 +266,7 @@ interface RouteCollectionInterface
      * has a filter of "role", with parameters of ['admin', 'manager'].
      *
      * @param string      $search routeKey
-     * @param null|string $verb   HTTP verb like `GET`,`POST` or `*` or `CLI`
+     * @param string|null $verb   HTTP verb like `GET`,`POST` or `*` or `CLI`.
      *
      * @return list<string> filter_name or filter_name:arguments like 'role:admin,manager'
      */

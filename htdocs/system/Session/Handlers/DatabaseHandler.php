@@ -73,17 +73,17 @@ class DatabaseHandler extends BaseHandler
     {
         parent::__construct($config, $ipAddress);
 
-        // Store Session configurations
-        $this->DBGroup = $config->DBGroup ?? config(Database::class)->defaultGroup;
-        // Add sessionCookieName for multiple session cookies.
-        $this->idPrefix = $config->cookieName.':';
-
         $this->table = $this->savePath;
-        if (empty($this->table)) {
+
+        if ($this->table === '') {
             throw SessionException::forMissingDatabaseTable();
         }
 
-        $this->db = Database::connect($this->DBGroup);
+        // Store Session configurations
+        $this->DBGroup = $config->DBGroup ?? config(Database::class)->defaultGroup;
+        // Add session cookie name for multiple session cookies.
+        $this->idPrefix = $config->cookieName . ':';
+        $this->db       = Database::connect($this->DBGroup);
         $this->platform = $this->db->getPlatform();
     }
 
@@ -95,7 +95,7 @@ class DatabaseHandler extends BaseHandler
      */
     public function open($path, $name): bool
     {
-        if (empty($this->db->connID)) {
+        if ($this->db->connID === false) {
             $this->db->initialize();
         }
 
@@ -106,24 +106,18 @@ class DatabaseHandler extends BaseHandler
      * Reads the session data from the session storage, and returns the results.
      *
      * @param string $id The session ID
-     *
-     * @return false|string Returns an encoded string of the read data.
-     *                      If nothing was read, it must return false.
      */
-    #[\ReturnTypeWillChange]
-    public function read($id)
+    public function read($id): false|string
     {
-        if (false === $this->lockSession($id)) {
+        if ($this->lockSession($id) === false) {
             $this->fingerprint = md5('');
 
             return '';
         }
 
-        if (!isset($this->sessionID)) {
-            $this->sessionID = $id;
-        }
+        $this->sessionID ??= $id;
 
-        $builder = $this->db->table($this->table)->where('id', $this->idPrefix.$id);
+        $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
 
         if ($this->matchIP) {
             $builder = $builder->where('ip_address', $this->ipAddress);
@@ -133,11 +127,11 @@ class DatabaseHandler extends BaseHandler
 
         $result = $builder->get()->getRow();
 
-        if (null === $result) {
+        if ($result === null) {
             // PHP7 will reuse the same SessionHandler object after
             // ID regeneration, so we need to explicitly set this to
             // FALSE instead of relying on the default ...
-            $this->rowExists = false;
+            $this->rowExists   = false;
             $this->fingerprint = md5('');
 
             return '';
@@ -146,124 +140,28 @@ class DatabaseHandler extends BaseHandler
         $result = is_bool($result) ? '' : $this->decodeData($result->data);
 
         $this->fingerprint = md5($result);
-        $this->rowExists = true;
+        $this->rowExists   = true;
 
         return $result;
     }
 
-    /**
-     * Writes the session data to the session storage.
-     *
-     * @param string $id   The session ID
-     * @param string $data The encoded session data
-     */
-    public function write($id, $data): bool
+    public function validateId(string $id): bool
     {
-        if (false === $this->lock) {
-            return $this->fail();
-        }
-
-        if ($this->sessionID !== $id) {
-            $this->rowExists = false;
-            $this->sessionID = $id;
-        }
-
-        if (false === $this->rowExists) {
-            $insertData = [
-                'id' => $this->idPrefix.$id,
-                'ip_address' => $this->ipAddress,
-                'data' => $this->prepareData($data),
-            ];
-
-            if (!$this->db->table($this->table)->set('timestamp', 'now()', false)->insert($insertData)) {
-                return $this->fail();
-            }
-
-            $this->fingerprint = md5($data);
-            $this->rowExists = true;
-
-            return true;
-        }
-
-        $builder = $this->db->table($this->table)->where('id', $this->idPrefix.$id);
+        $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
 
         if ($this->matchIP) {
             $builder = $builder->where('ip_address', $this->ipAddress);
         }
 
-        $updateData = [];
-
-        if ($this->fingerprint !== md5($data)) {
-            $updateData['data'] = $this->prepareData($data);
-        }
-
-        if (!$builder->set('timestamp', 'now()', false)->update($updateData)) {
-            return $this->fail();
-        }
-
-        $this->fingerprint = md5($data);
-
-        return true;
-    }
-
-    /**
-     * Closes the current session.
-     */
-    public function close(): bool
-    {
-        return ($this->lock && !$this->releaseLock()) ? $this->fail() : true;
-    }
-
-    /**
-     * Destroys a session.
-     *
-     * @param string $id The session ID being destroyed
-     */
-    public function destroy($id): bool
-    {
-        if ($this->lock) {
-            $builder = $this->db->table($this->table)->where('id', $this->idPrefix.$id);
-
-            if ($this->matchIP) {
-                $builder = $builder->where('ip_address', $this->ipAddress);
-            }
-
-            if (!$builder->delete()) {
-                return $this->fail();
-            }
-        }
-
-        if ($this->close()) {
-            $this->destroyCookie();
-
-            return true;
-        }
-
-        return $this->fail();
-    }
-
-    /**
-     * Cleans up expired sessions.
-     *
-     * @param int $max_lifetime sessions that have not updated
-     *                          for the last max_lifetime seconds will be removed
-     *
-     * @return false|int returns the number of deleted sessions on success, or false on failure
-     */
-    #[\ReturnTypeWillChange]
-    public function gc($max_lifetime)
-    {
-        return $this->db->table($this->table)->where(
-            'timestamp <',
-            "now() - INTERVAL {$max_lifetime} second",
-            false,
-        )->delete() ? 1 : $this->fail();
+        return $builder->countAllResults() > 0;
     }
 
     /**
      * Sets SELECT clause.
+     *
+     * @return void
      */
-    protected function setSelect(BaseBuilder $builder): void
+    protected function setSelect(BaseBuilder $builder)
     {
         $builder->select('data');
     }
@@ -281,6 +179,61 @@ class DatabaseHandler extends BaseHandler
     }
 
     /**
+     * Writes the session data to the session storage.
+     *
+     * @param string $id   The session ID.
+     * @param string $data The encoded session data.
+     */
+    public function write($id, $data): bool
+    {
+        if ($this->lock === false) {
+            return $this->fail();
+        }
+
+        if ($this->sessionID !== $id) {
+            $this->rowExists = false;
+            $this->sessionID = $id;
+        }
+
+        if ($this->rowExists === false) {
+            $insertData = [
+                'id'         => $this->idPrefix . $id,
+                'ip_address' => $this->ipAddress,
+                'data'       => $this->prepareData($data),
+            ];
+
+            if (! $this->db->table($this->table)->set('timestamp', 'now()', false)->insert($insertData)) {
+                return $this->fail();
+            }
+
+            $this->fingerprint = md5($data);
+            $this->rowExists   = true;
+
+            return true;
+        }
+
+        $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
+
+        if ($this->matchIP) {
+            $builder = $builder->where('ip_address', $this->ipAddress);
+        }
+
+        $updateData = [];
+
+        if ($this->fingerprint !== md5($data)) {
+            $updateData['data'] = $this->prepareData($data);
+        }
+
+        if (! $builder->set('timestamp', 'now()', false)->update($updateData)) {
+            return $this->fail();
+        }
+
+        $this->fingerprint = md5($data);
+
+        return true;
+    }
+
+    /**
      * Prepare data to insert/update.
      */
     protected function prepareData(string $data): string
@@ -289,11 +242,64 @@ class DatabaseHandler extends BaseHandler
     }
 
     /**
+     * Closes the current session.
+     */
+    public function close(): bool
+    {
+        return ($this->lock && ! $this->releaseLock()) ? $this->fail() : true;
+    }
+
+    /**
+     * Destroys a session.
+     *
+     * @param string $id The session ID being destroyed.
+     */
+    public function destroy($id): bool
+    {
+        if ($this->lock) {
+            $builder = $this->db->table($this->table)->where('id', $this->idPrefix . $id);
+
+            if ($this->matchIP) {
+                $builder = $builder->where('ip_address', $this->ipAddress);
+            }
+
+            if (! $builder->delete()) {
+                return $this->fail();
+            }
+        }
+
+        if ($this->close()) {
+            $this->destroyCookie();
+
+            return true;
+        }
+
+        return $this->fail();
+    }
+
+    /**
+     * Cleans up expired sessions.
+     *
+     * @param int $max_lifetime Sessions that have not updated
+     *                          for the last max_lifetime seconds will be removed.
+     *
+     * @return false|int Returns the number of deleted sessions on success, or false on failure.
+     */
+    public function gc($max_lifetime): false|int
+    {
+        return $this->db->table($this->table)->where(
+            'timestamp <',
+            "now() - INTERVAL {$max_lifetime} second",
+            false,
+        )->delete() ? 1 : $this->fail();
+    }
+
+    /**
      * Releases the lock, if any.
      */
     protected function releaseLock(): bool
     {
-        if (!$this->lock) {
+        if (! $this->lock) {
             return true;
         }
 

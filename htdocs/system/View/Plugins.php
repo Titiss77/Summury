@@ -16,7 +16,7 @@ namespace CodeIgniter\View;
 use CodeIgniter\HTTP\URI;
 
 /**
- * View plugins.
+ * View plugins
  */
 class Plugins
 {
@@ -71,7 +71,7 @@ class Plugins
     /**
      * Wrap helper function to use as view plugin.
      *
-     * @param array<int|string, string>|list<string> $params
+     * @param array<array-key, string>|list<string> $params
      */
     public static function lang(array $params = []): string
     {
@@ -88,7 +88,7 @@ class Plugins
     public static function validationErrors(array $params = []): string
     {
         $validator = service('validation');
-        if ([] === $params) {
+        if ($params === []) {
             return $validator->listErrors();
         }
 

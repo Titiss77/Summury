@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * This file is part of CodeIgniter 4 framework.
  *
@@ -17,7 +15,6 @@ use Closure;
 use CodeIgniter\Cache\ResponseCache;
 use CodeIgniter\Debug\Timer;
 use CodeIgniter\Events\Events;
-use CodeIgniter\Exceptions\FrameworkException;
 use CodeIgniter\Exceptions\LogicException;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Filters\Filters;
@@ -28,6 +25,7 @@ use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\Method;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\Request;
+use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponsableInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\HTTP\URI;
@@ -43,37 +41,36 @@ use Kint;
 use Kint\Renderer\CliRenderer;
 use Kint\Renderer\RichRenderer;
 use Locale;
+use Throwable;
 
 /**
  * This class is the core of the framework, and will analyse the
  * request, route it to a controller, and send back the response.
  * Of course, there are variations to that flow, but this is the brains.
- *
- * @see CodeIgniterTest
  */
 class CodeIgniter
 {
     /**
-     * The current version of CodeIgniter Framework.
+     * The current version of CodeIgniter Framework
      */
-    public const CI_VERSION = '4.6.1';
+    public const CI_VERSION = '4.7.7';
 
     /**
      * App startup time.
      *
-     * @var null|float
+     * @var float|null
      */
     protected $startTime;
 
     /**
-     * Total app execution time.
+     * Total app execution time
      *
      * @var float
      */
     protected $totalTime;
 
     /**
-     * Main application configuration.
+     * Main application configuration
      *
      * @var App
      */
@@ -89,47 +86,47 @@ class CodeIgniter
     /**
      * Current request.
      *
-     * @var null|CLIRequest|IncomingRequest
+     * @var CLIRequest|IncomingRequest|null
      */
     protected $request;
 
     /**
      * Current response.
      *
-     * @var ResponseInterface
+     * @var ResponseInterface|null
      */
     protected $response;
 
     /**
      * Router to use.
      *
-     * @var Router
+     * @var Router|null
      */
     protected $router;
 
     /**
      * Controller to use.
      *
-     * @var null|(\Closure(mixed...): ResponseInterface|string)|string
+     * @var (Closure(mixed...): ResponseInterface|string)|string|null
      */
     protected $controller;
 
     /**
      * Controller method to invoke.
      *
-     * @var string
+     * @var string|null
      */
     protected $method;
 
     /**
      * Output handler to use.
      *
-     * @var string
+     * @var string|null
      */
     protected $output;
 
     /**
-     * Cache expiration time.
+     * Cache expiration time
      *
      * @var int seconds
      *
@@ -140,9 +137,9 @@ class CodeIgniter
     /**
      * Context
      *  web:     Invoked by HTTP request
-     *  php-cli: Invoked by CLI via `php public/index.php`.
+     *  php-cli: Invoked by CLI via `php public/index.php`
      *
-     * @phpstan-var 'php-cli'|'web'
+     * @var 'php-cli'|'web'|null
      */
     protected ?string $context = null;
 
@@ -159,12 +156,12 @@ class CodeIgniter
     protected bool $returnResponse = false;
 
     /**
-     * Application output buffering level.
+     * Application output buffering level
      */
     protected int $bufferLevel;
 
     /**
-     * Web Page Caching.
+     * Web Page Caching
      */
     protected ResponseCache $pageCache;
 
@@ -174,21 +171,151 @@ class CodeIgniter
     public function __construct(App $config)
     {
         $this->startTime = microtime(true);
-        $this->config = $config;
+        $this->config    = $config;
 
         $this->pageCache = Services::responsecache();
     }
 
     /**
      * Handles some basic app and environment setup.
+     *
+     * @return void
      */
-    public function initialize(): void
+    public function initialize()
     {
         // Set default locale on the server
-        \Locale::setDefault($this->config->defaultLocale ?? 'en');
+        Locale::setDefault($this->config->defaultLocale);
 
         // Set default timezone on the server
-        date_default_timezone_set($this->config->appTimezone ?? 'UTC');
+        date_default_timezone_set($this->config->appTimezone);
+    }
+
+    /**
+     * Reset request-specific state for worker mode.
+     * Clears all request/response data to prepare for the next request.
+     */
+    public function resetForWorkerMode(): void
+    {
+        $this->request    = null;
+        $this->response   = null;
+        $this->router     = null;
+        $this->controller = null;
+        $this->method     = null;
+        $this->output     = null;
+
+        // Reset timing
+        $this->startTime = null;
+        $this->totalTime = 0;
+
+        $this->resetKintForWorkerMode();
+
+        if (Services::has('exceptions')) {
+            Services::exceptions()->resetForWorkerMode();
+        }
+    }
+
+    /**
+     * Resets Kint request-specific state for worker mode.
+     */
+    private function resetKintForWorkerMode(): void
+    {
+        if (! CI_DEBUG || ! class_exists(Kint::class, false)) {
+            return;
+        }
+
+        $csp = service('csp');
+        if ($csp->enabled()) {
+            RichRenderer::$js_nonce  = $csp->getScriptNonce();
+            RichRenderer::$css_nonce = $csp->getStyleNonce();
+        } else {
+            RichRenderer::$js_nonce  = null;
+            RichRenderer::$css_nonce = null;
+        }
+
+        RichRenderer::$needs_pre_render = true;
+    }
+
+    /**
+     * Initializes Kint
+     *
+     * @return void
+     *
+     * @deprecated 4.5.0 Moved to Autoloader.
+     */
+    protected function initializeKint()
+    {
+        if (CI_DEBUG) {
+            $this->autoloadKint();
+            $this->configureKint();
+        } elseif (class_exists(Kint::class)) {
+            // In case that Kint is already loaded via Composer.
+            Kint::$enabled_mode = false;
+            // @codeCoverageIgnore
+        }
+
+        helper('kint');
+    }
+
+    /**
+     * @deprecated 4.5.0 Moved to Autoloader.
+     */
+    private function autoloadKint(): void
+    {
+        // If we have KINT_DIR it means it's already loaded via composer
+        if (! defined('KINT_DIR')) {
+            spl_autoload_register(static function ($class): void {
+                $class = explode('\\', $class);
+
+                if (array_shift($class) !== 'Kint') {
+                    return;
+                }
+
+                $file = SYSTEMPATH . 'ThirdParty/Kint/' . implode('/', $class) . '.php';
+
+                if (is_file($file)) {
+                    require_once $file;
+                }
+            });
+
+            require_once SYSTEMPATH . 'ThirdParty/Kint/init.php';
+        }
+    }
+
+    /**
+     * @deprecated 4.5.0 Moved to Autoloader.
+     */
+    private function configureKint(): void
+    {
+        $config = new KintConfig();
+
+        Kint::$depth_limit         = $config->maxDepth;
+        Kint::$display_called_from = $config->displayCalledFrom;
+        Kint::$expanded            = $config->expanded;
+
+        if (isset($config->plugins) && is_array($config->plugins)) {
+            Kint::$plugins = $config->plugins;
+        }
+
+        $csp = Services::csp();
+        if ($csp->enabled()) {
+            RichRenderer::$js_nonce  = $csp->getScriptNonce();
+            RichRenderer::$css_nonce = $csp->getStyleNonce();
+        }
+
+        RichRenderer::$theme  = $config->richTheme;
+        RichRenderer::$folder = $config->richFolder;
+
+        if (isset($config->richObjectPlugins) && is_array($config->richObjectPlugins)) {
+            RichRenderer::$value_plugins = $config->richObjectPlugins;
+        }
+        if (isset($config->richTabPlugins) && is_array($config->richTabPlugins)) {
+            RichRenderer::$tab_plugins = $config->richTabPlugins;
+        }
+
+        CliRenderer::$cli_colors         = $config->cliColors;
+        CliRenderer::$force_utf8         = $config->cliForceUTF8;
+        CliRenderer::$detect_width       = $config->cliDetectWidth;
+        CliRenderer::$min_terminal_width = $config->cliMinWidth;
     }
 
     /**
@@ -199,16 +326,16 @@ class CodeIgniter
      * tries to route the response, loads the controller and generally
      * makes all the pieces work together.
      *
-     * @param bool $returnResponse used for testing purposes only
+     * @param bool $returnResponse Used for testing purposes only.
      *
-     * @return null|ResponseInterface
+     * @return ResponseInterface|null
      */
     public function run(?RouteCollectionInterface $routes = null, bool $returnResponse = false)
     {
-        if (null === $this->context) {
+        if ($this->context === null) {
             throw new LogicException(
                 'Context must be set before run() is called. If you are upgrading from 4.1.x, '
-                .'you need to merge `public/index.php` and `spark` file from `vendor/codeigniter4/framework`.',
+                . 'you need to merge `public/index.php` and `spark` file from `vendor/codeigniter4/framework`.',
             );
         }
 
@@ -242,7 +369,7 @@ class CodeIgniter
                 $this->response = $e->getResponse();
             } catch (PageNotFoundException $e) {
                 $this->response = $this->display404errors($e);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $this->outputBufferingEnd();
 
                 throw $e;
@@ -264,245 +391,60 @@ class CodeIgniter
     }
 
     /**
+     * Run required before filters.
+     */
+    private function runRequiredBeforeFilters(Filters $filters): ?ResponseInterface
+    {
+        $possibleResponse = $filters->runRequired('before');
+        $this->benchmark->stop('required_before_filters');
+
+        // If a ResponseInterface instance is returned then send it back to the client and stop
+        if ($possibleResponse instanceof ResponseInterface) {
+            return $possibleResponse;
+        }
+
+        return null;
+    }
+
+    /**
+     * Run required after filters.
+     */
+    private function runRequiredAfterFilters(Filters $filters): void
+    {
+        $filters->setResponse($this->response);
+
+        // Run required after filters
+        $this->benchmark->start('required_after_filters');
+        $response = $filters->runRequired('after');
+        $this->benchmark->stop('required_after_filters');
+
+        if ($response instanceof ResponseInterface) {
+            $this->response = $response;
+        }
+    }
+
+    /**
+     * Invoked via php-cli command?
+     */
+    private function isPhpCli(): bool
+    {
+        return $this->context === 'php-cli';
+    }
+
+    /**
+     * Web access?
+     */
+    private function isWeb(): bool
+    {
+        return $this->context === 'web';
+    }
+
+    /**
      * Disables Controller Filters.
      */
     public function disableFilters(): void
     {
         $this->enableFilters = false;
-    }
-
-    /**
-     * Sets a Request object to be used for this request.
-     * Used when running certain tests.
-     *
-     * @param CLIRequest|IncomingRequest $request
-     *
-     * @return $this
-     *
-     * @internal used for testing purposes only
-     *
-     * @testTag
-     */
-    public function setRequest($request)
-    {
-        $this->request = $request;
-
-        return $this;
-    }
-
-    /**
-     * Determines if a response has been cached for the given URI.
-     *
-     * @return false|ResponseInterface
-     *
-     * @throws \Exception
-     *
-     * @deprecated 4.5.0 PageCache required filter is used. No longer used.
-     * @deprecated 4.4.2 The parameter $config is deprecated. No longer used.
-     */
-    public function displayCache(Cache $config)
-    {
-        $cachedResponse = $this->pageCache->get($this->request, $this->response);
-        if ($cachedResponse instanceof ResponseInterface) {
-            $this->response = $cachedResponse;
-
-            $this->totalTime = $this->benchmark->getElapsedTime('total_execution');
-            $output = $this->displayPerformanceMetrics($cachedResponse->getBody());
-            $this->response->setBody($output);
-
-            return $this->response;
-        }
-
-        return false;
-    }
-
-    /**
-     * Tells the app that the final output should be cached.
-     *
-     * @deprecated 4.4.0 Moved to ResponseCache::setTtl(). No longer used.
-     */
-    public static function cache(int $time): void
-    {
-        static::$cacheTTL = $time;
-    }
-
-    /**
-     * Caches the full response from the current request. Used for
-     * full-page caching for very high performance.
-     *
-     * @return bool
-     *
-     * @deprecated 4.4.0 No longer used.
-     */
-    public function cachePage(Cache $config)
-    {
-        $headers = [];
-
-        foreach ($this->response->headers() as $header) {
-            $headers[$header->getName()] = $header->getValueLine();
-        }
-
-        return cache()->save($this->generateCacheName($config), serialize(['headers' => $headers, 'output' => $this->output]), static::$cacheTTL);
-    }
-
-    /**
-     * Returns an array with our basic performance stats collected.
-     */
-    public function getPerformanceStats(): array
-    {
-        // After filter debug toolbar requires 'total_execution'.
-        $this->totalTime = $this->benchmark->getElapsedTime('total_execution');
-
-        return [
-            'startTime' => $this->startTime,
-            'totalTime' => $this->totalTime,
-        ];
-    }
-
-    /**
-     * Replaces the elapsed_time and memory_usage tag.
-     *
-     * @deprecated 4.5.0 PerformanceMetrics required filter is used. No longer used.
-     */
-    public function displayPerformanceMetrics(string $output): string
-    {
-        return str_replace(
-            ['{elapsed_time}', '{memory_usage}'],
-            [(string) $this->totalTime, number_format(memory_get_peak_usage() / 1024 / 1024, 3)],
-            $output,
-        );
-    }
-
-    /**
-     * If we have a session object to use, store the current URI
-     * as the previous URI. This is called just prior to sending the
-     * response to the client, and will make it available next request.
-     *
-     * This helps provider safer, more reliable previous_url() detection.
-     *
-     * @param string|URI $uri
-     */
-    public function storePreviousURL($uri): void
-    {
-        // Ignore CLI requests
-        if (!$this->isWeb()) {
-            return;
-        }
-        // Ignore AJAX requests
-        if (method_exists($this->request, 'isAJAX') && $this->request->isAJAX()) {
-            return;
-        }
-
-        // Ignore unroutable responses
-        if ($this->response instanceof DownloadResponse || $this->response instanceof RedirectResponse) {
-            return;
-        }
-
-        // Ignore non-HTML responses
-        if (!str_contains($this->response->getHeaderLine('Content-Type'), 'text/html')) {
-            return;
-        }
-
-        // This is mainly needed during testing...
-        if (is_string($uri)) {
-            $uri = new URI($uri);
-        }
-
-        if (isset($_SESSION)) {
-            session()->set('_ci_previous_url', URI::createURIString(
-                $uri->getScheme(),
-                $uri->getAuthority(),
-                $uri->getPath(),
-                $uri->getQuery(),
-                $uri->getFragment(),
-            ));
-        }
-    }
-
-    /**
-     * Modifies the Request Object to use a different method if a POST
-     * variable called _method is found.
-     */
-    public function spoofRequestMethod(): void
-    {
-        // Only works with POSTED forms
-        if (Method::POST !== $this->request->getMethod()) {
-            return;
-        }
-
-        $method = $this->request->getPost('_method');
-
-        if (null === $method) {
-            return;
-        }
-
-        // Only allows PUT, PATCH, DELETE
-        if (in_array($method, [Method::PUT, Method::PATCH, Method::DELETE], true)) {
-            $this->request = $this->request->setMethod($method);
-        }
-    }
-
-    /**
-     * Sets the app context.
-     *
-     * @phpstan-param 'php-cli'|'web' $context
-     *
-     * @return $this
-     */
-    public function setContext(string $context)
-    {
-        $this->context = $context;
-
-        return $this;
-    }
-
-    /**
-     * Checks system for missing required PHP extensions.
-     *
-     * @throws FrameworkException
-     *
-     * @codeCoverageIgnore
-     *
-     * @deprecated 4.5.0 Moved to system/bootstrap.php.
-     */
-    protected function resolvePlatformExtensions(): void
-    {
-        $requiredExtensions = [
-            'intl',
-            'json',
-            'mbstring',
-        ];
-
-        $missingExtensions = [];
-
-        foreach ($requiredExtensions as $extension) {
-            if (!extension_loaded($extension)) {
-                $missingExtensions[] = $extension;
-            }
-        }
-
-        if ([] !== $missingExtensions) {
-            throw FrameworkException::forMissingExtension(implode(', ', $missingExtensions));
-        }
-    }
-
-    /**
-     * Initializes Kint.
-     *
-     * @deprecated 4.5.0 Moved to Autoloader.
-     */
-    protected function initializeKint(): void
-    {
-        if (CI_DEBUG) {
-            $this->autoloadKint();
-            $this->configureKint();
-        } elseif (class_exists(\Kint::class)) {
-            // In case that Kint is already loaded via Composer.
-            \Kint::$enabled_mode = false;
-            // @codeCoverageIgnore
-        }
-
-        helper('kint');
     }
 
     /**
@@ -513,11 +455,11 @@ class CodeIgniter
      * @throws PageNotFoundException
      * @throws RedirectException
      *
-     * @deprecated $returnResponse is deprecated
+     * @deprecated $returnResponse is deprecated.
      */
     protected function handleRequest(?RouteCollectionInterface $routes, Cache $cacheConfig, bool $returnResponse = false)
     {
-        if ($this->request instanceof IncomingRequest && 'CLI' === $this->request->getMethod()) {
+        if ($this->request instanceof IncomingRequest && $this->request->getMethod() === 'CLI') {
             return $this->response->setStatusCode(405)->setBody('Method Not Allowed');
         }
 
@@ -532,11 +474,11 @@ class CodeIgniter
 
             // If any filters were specified within the routes file,
             // we need to ensure it's active for the current request
-            if (null !== $routeFilters) {
+            if ($routeFilters !== null) {
                 $filters->enableFilters($routeFilters, 'before');
 
-                $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false;
-                if (!$oldFilterOrder) {
+                $oldFilterOrder = config(Feature::class)->oldFilterOrder ?? false; // @phpstan-ignore nullCoalesce.property
+                if (! $oldFilterOrder) {
                     $routeFilters = array_reverse($routeFilters);
                 }
 
@@ -562,28 +504,32 @@ class CodeIgniter
 
         $returned = $this->startController();
 
-        // Closure controller has run in startController().
-        if (!is_callable($this->controller)) {
-            $controller = $this->createController();
+        // If startController returned a Response (from an attribute or Closure), use it
+        if ($returned instanceof ResponseInterface) {
+            $this->gatherOutput($cacheConfig, $returned);
+        } else {
+            // Closure controller has run in startController().
+            if (! is_callable($this->controller)) {
+                $controller = $this->createController();
 
-            if (!method_exists($controller, '_remap') && !is_callable([$controller, $this->method], false)) {
-                throw PageNotFoundException::forMethodNotFound($this->method);
+                if (! method_exists($controller, '_remap') && ! is_callable([$controller, $this->method], false)) {
+                    throw PageNotFoundException::forMethodNotFound($this->method);
+                }
+
+                // Is there a "post_controller_constructor" event?
+                Events::trigger('post_controller_constructor');
+
+                $returned = $this->runController($controller);
+            } else {
+                $this->benchmark->stop('controller_constructor');
+                $this->benchmark->stop('controller');
             }
 
-            // Is there a "post_controller_constructor" event?
-            Events::trigger('post_controller_constructor');
-
-            $returned = $this->runController($controller);
-        } else {
-            $this->benchmark->stop('controller_constructor');
-            $this->benchmark->stop('controller');
+            // If $returned is a string, then the controller output something,
+            // probably a view, instead of echoing it directly. Send it along
+            // so it can be used with the output.
+            $this->gatherOutput($cacheConfig, $returned);
         }
-
-        // If $returned is a string, then the controller output something,
-        // probably a view, instead of echoing it directly. Send it along
-        // so it can be used with the output.
-        $this->gatherOutput($cacheConfig, $returned);
-
         if ($this->enableFilters) {
             /** @var Filters $filters */
             $filters = service('filters');
@@ -599,10 +545,17 @@ class CodeIgniter
             }
         }
 
+        // Execute controller attributes' after() methods AFTER framework filters
+        if ((config('Routing')->useControllerAttributes ?? true) === true) { // @phpstan-ignore nullCoalesce.property
+            $this->benchmark->start('route_attributes_after');
+            $this->response = $this->router->executeAfterAttributes($this->request, $this->response);
+            $this->benchmark->stop('route_attributes_after');
+        }
+
         // Skip unnecessary processing for special Responses.
         if (
-            !$this->response instanceof DownloadResponse
-            && !$this->response instanceof RedirectResponse
+            ! $this->response instanceof DownloadResponse
+            && ! $this->response instanceof RedirectResponse
         ) {
             // Save our current URI as the previous URI in the session
             // for safer, more accurate use with `previous_url()` helper function.
@@ -627,12 +580,14 @@ class CodeIgniter
      *
      * @codeCoverageIgnore
      *
+     * @return void
+     *
      * @deprecated 4.4.0 No longer used. Moved to index.php and spark.
      */
-    protected function detectEnvironment(): void
+    protected function detectEnvironment()
     {
         // Make sure ENVIRONMENT isn't already set by other means.
-        if (!defined('ENVIRONMENT')) {
+        if (! defined('ENVIRONMENT')) {
             define('ENVIRONMENT', env('CI_ENVIRONMENT', 'production'));
         }
     }
@@ -643,12 +598,14 @@ class CodeIgniter
      * If no boot file exists, we shouldn't continue because something
      * is wrong. At the very least, they should have error reporting setup.
      *
+     * @return void
+     *
      * @deprecated 4.5.0 Moved to system/bootstrap.php.
      */
-    protected function bootstrapEnvironment(): void
+    protected function bootstrapEnvironment()
     {
-        if (is_file(APPPATH.'Config/Boot/'.ENVIRONMENT.'.php')) {
-            require_once APPPATH.'Config/Boot/'.ENVIRONMENT.'.php';
+        if (is_file(APPPATH . 'Config/Boot/' . ENVIRONMENT . '.php')) {
+            require_once APPPATH . 'Config/Boot/' . ENVIRONMENT . '.php';
         } else {
             // @codeCoverageIgnoreStart
             header('HTTP/1.1 503 Service Unavailable.', true, 503);
@@ -660,16 +617,16 @@ class CodeIgniter
     }
 
     /**
-     * Start the Benchmark.
+     * Start the Benchmark
      *
      * The timer is used to display total script execution both in the
      * debug toolbar, and potentially on the displayed page.
+     *
+     * @return void
      */
-    protected function startBenchmark(): void
+    protected function startBenchmark()
     {
-        if (null === $this->startTime) {
-            $this->startTime = microtime(true);
-        }
+        $this->startTime ??= microtime(true);
 
         $this->benchmark = Services::timer();
         $this->benchmark->start('total_execution', $this->startTime);
@@ -677,9 +634,29 @@ class CodeIgniter
     }
 
     /**
-     * Get our Request object, (either IncomingRequest or CLIRequest).
+     * Sets a Request object to be used for this request.
+     * Used when running certain tests.
+     *
+     * @param CLIRequest|IncomingRequest $request
+     *
+     * @return $this
+     *
+     * @internal Used for testing purposes only.
+     * @testTag
      */
-    protected function getRequestObject(): void
+    public function setRequest($request)
+    {
+        $this->request = $request;
+
+        return $this;
+    }
+
+    /**
+     * Get our Request object, (either IncomingRequest or CLIRequest).
+     *
+     * @return void
+     */
+    protected function getRequestObject()
     {
         if ($this->request instanceof Request) {
             $this->spoofRequestMethod();
@@ -701,8 +678,10 @@ class CodeIgniter
     /**
      * Get our Response object, and set some default values, including
      * the HTTP protocol version and a default successful response.
+     *
+     * @return void
      */
-    protected function getResponseObject(): void
+    protected function getResponseObject()
     {
         $this->response = Services::response($this->config);
 
@@ -721,18 +700,93 @@ class CodeIgniter
      * as set the HTTP Strict Transport Security header for those browsers
      * that support it.
      *
-     * @param int $duration how long the Strict Transport Security
-     *                      should be enforced for this URL
+     * @param int $duration How long the Strict Transport Security
+     *                      should be enforced for this URL.
+     *
+     * @return void
      *
      * @deprecated 4.5.0 No longer used. Moved to ForceHTTPS filter.
      */
-    protected function forceSecureAccess($duration = 31_536_000): void
+    protected function forceSecureAccess($duration = 31_536_000)
     {
-        if (true !== $this->config->forceGlobalSecureRequests) {
+        if ($this->config->forceGlobalSecureRequests !== true) {
             return;
         }
 
         force_https($duration, $this->request, $this->response);
+    }
+
+    /**
+     * Determines if a response has been cached for the given URI.
+     *
+     * @return false|ResponseInterface
+     *
+     * @throws Exception
+     *
+     * @deprecated 4.5.0 PageCache required filter is used. No longer used.
+     * @deprecated 4.4.2 The parameter $config is deprecated. No longer used.
+     */
+    public function displayCache(Cache $config)
+    {
+        $cachedResponse = $this->pageCache->get($this->request, $this->response);
+        if ($cachedResponse instanceof ResponseInterface) {
+            $this->response = $cachedResponse;
+
+            $this->totalTime = $this->benchmark->getElapsedTime('total_execution');
+            $output          = $this->displayPerformanceMetrics($cachedResponse->getBody());
+            $this->response->setBody($output);
+
+            return $this->response;
+        }
+
+        return false;
+    }
+
+    /**
+     * Tells the app that the final output should be cached.
+     *
+     * @deprecated 4.4.0 Moved to ResponseCache::setTtl(). No longer used.
+     *
+     * @return void
+     */
+    public static function cache(int $time)
+    {
+        static::$cacheTTL = $time;
+    }
+
+    /**
+     * Caches the full response from the current request. Used for
+     * full-page caching for very high performance.
+     *
+     * @return bool
+     *
+     * @deprecated 4.4.0 No longer used.
+     */
+    public function cachePage(Cache $config)
+    {
+        $headers = [];
+
+        foreach ($this->response->headers() as $header) {
+            $headers[$header->getName()] = $header->getValueLine();
+        }
+
+        return cache()->save($this->generateCacheName($config), serialize(['headers' => $headers, 'output' => $this->output]), static::$cacheTTL);
+    }
+
+    /**
+     * Returns an array with our basic performance stats collected.
+     *
+     * @return array{startTime: float|null, totalTime: float}
+     */
+    public function getPerformanceStats(): array
+    {
+        // After filter debug toolbar requires 'total_execution'.
+        $this->totalTime = $this->benchmark->getElapsedTime('total_execution');
+
+        return [
+            'startTime' => $this->startTime,
+            'totalTime' => $this->totalTime,
+        ];
     }
 
     /**
@@ -756,14 +810,28 @@ class CodeIgniter
     }
 
     /**
+     * Replaces the elapsed_time and memory_usage tag.
+     *
+     * @deprecated 4.5.0 PerformanceMetrics required filter is used. No longer used.
+     */
+    public function displayPerformanceMetrics(string $output): string
+    {
+        return str_replace(
+            ['{elapsed_time}', '{memory_usage}'],
+            [(string) $this->totalTime, number_format(memory_get_peak_usage() / 1024 / 1024, 3)],
+            $output,
+        );
+    }
+
+    /**
      * Try to Route It - As it sounds like, works with the router to
      * match a route against the current URI. If the route is a
      * "redirect route", will also handle the redirect.
      *
-     * @param null|RouteCollectionInterface $routes a collection interface to use in place
-     *                                              of the config file
+     * @param RouteCollectionInterface|null $routes A collection interface to use in place
+     *                                              of the config file.
      *
-     * @return null|list<string>|string Route filters, that is, the filters specified in the routes file
+     * @return list<string>|string|null Route filters, that is, the filters specified in the routes file
      *
      * @throws RedirectException
      */
@@ -771,7 +839,7 @@ class CodeIgniter
     {
         $this->benchmark->start('routing');
 
-        if (!$routes instanceof RouteCollectionInterface) {
+        if (! $routes instanceof RouteCollectionInterface) {
             $routes = service('routes')->loadRoutes();
         }
 
@@ -784,7 +852,7 @@ class CodeIgniter
         $this->outputBufferingStart();
 
         $this->controller = $this->router->handle($uri);
-        $this->method = $this->router->methodName();
+        $this->method     = $this->router->methodName();
 
         // If a {locale} segment was matched in the final route,
         // then we need to set the correct locale on our Request.
@@ -815,7 +883,7 @@ class CodeIgniter
      * controller method and make the script go. If it's not able to, will
      * show the appropriate Page Not Found error.
      *
-     * @return null|ResponseInterface|string
+     * @return ResponseInterface|string|null
      */
     protected function startController()
     {
@@ -830,16 +898,37 @@ class CodeIgniter
         }
 
         // No controller specified - we don't know what to do now.
-        if (!isset($this->controller)) {
+        if (! isset($this->controller)) {
             throw PageNotFoundException::forEmptyController();
         }
 
         // Try to autoload the class
         if (
-            !class_exists($this->controller, true)
-            || ('_' === $this->method[0] && '__invoke' !== $this->method)
+            ! class_exists($this->controller, true)
+            || ($this->method[0] === '_' && $this->method !== '__invoke')
         ) {
             throw PageNotFoundException::forControllerNotFound($this->controller, $this->method);
+        }
+
+        // Execute route attributes' before() methods
+        // This runs after routing/validation but BEFORE expensive controller instantiation
+        if ((config('Routing')->useControllerAttributes ?? true) === true) { // @phpstan-ignore nullCoalesce.property
+            $this->benchmark->start('route_attributes_before');
+            $attributeResponse = $this->router->executeBeforeAttributes($this->request);
+            $this->benchmark->stop('route_attributes_before');
+
+            // If attribute returns a Response, short-circuit
+            if ($attributeResponse instanceof ResponseInterface) {
+                $this->benchmark->stop('controller_constructor');
+                $this->benchmark->stop('controller');
+
+                return $attributeResponse;
+            }
+
+            // If attribute returns a modified Request, use it
+            if ($attributeResponse instanceof RequestInterface) {
+                $this->request = $attributeResponse;
+            }
         }
 
         return null;
@@ -904,17 +993,17 @@ class CodeIgniter
         // Is there a 404 Override available?
         $override = $this->router->get404Override();
 
-        if (null !== $override) {
+        if ($override !== null) {
             $returned = null;
 
-            if ($override instanceof \Closure) {
+            if ($override instanceof Closure) {
                 echo $override($e->getMessage());
             } elseif (is_array($override)) {
                 $this->benchmark->start('controller');
                 $this->benchmark->start('controller_constructor');
 
                 $this->controller = $override[0];
-                $this->method = $override[1];
+                $this->method     = $override[1];
 
                 $controller = $this->createController();
 
@@ -935,7 +1024,7 @@ class CodeIgniter
 
         // Throws new PageNotFoundException and remove exception message on production.
         throw PageNotFoundException::forPageNotFound(
-            (ENVIRONMENT !== 'production' || !$this->isWeb()) ? $e->getMessage() : null,
+            (ENVIRONMENT !== 'production' || ! $this->isWeb()) ? $e->getMessage() : null,
         );
     }
 
@@ -943,12 +1032,14 @@ class CodeIgniter
      * Gathers the script output from the buffer, replaces some execution
      * time tag in the output and displays the debug toolbar, if required.
      *
-     * @param null|Cache                    $cacheConfig Deprecated. No longer used.
-     * @param null|ResponseInterface|string $returned
+     * @param Cache|null                    $cacheConfig Deprecated. No longer used.
+     * @param ResponseInterface|string|null $returned
      *
-     * @deprecated $cacheConfig is deprecated
+     * @deprecated $cacheConfig is deprecated.
+     *
+     * @return void
      */
-    protected function gatherOutput(?Cache $cacheConfig = null, $returned = null): void
+    protected function gatherOutput(?Cache $cacheConfig = null, $returned = null)
     {
         $this->output = $this->outputBufferingEnd();
 
@@ -965,7 +1056,7 @@ class CodeIgniter
         // so that any status code changes, etc, take place.
         if ($returned instanceof ResponseInterface) {
             $this->response = $returned;
-            $returned = $returned->getBody();
+            $returned       = $returned->getBody();
         }
 
         if (is_string($returned)) {
@@ -976,10 +1067,85 @@ class CodeIgniter
     }
 
     /**
+     * If we have a session object to use, store the current URI
+     * as the previous URI. This is called just prior to sending the
+     * response to the client, and will make it available next request.
+     *
+     * This helps provider safer, more reliable previous_url() detection.
+     *
+     * @param string|URI $uri
+     *
+     * @return void
+     */
+    public function storePreviousURL($uri)
+    {
+        // Ignore CLI requests
+        if (! $this->isWeb()) {
+            return;
+        }
+        // Ignore AJAX requests
+        if (method_exists($this->request, 'isAJAX') && $this->request->isAJAX()) {
+            return;
+        }
+
+        // Ignore unroutable responses
+        if ($this->response instanceof DownloadResponse || $this->response instanceof RedirectResponse) {
+            return;
+        }
+
+        // Ignore non-HTML responses
+        if (! str_contains($this->response->getHeaderLine('Content-Type'), 'text/html')) {
+            return;
+        }
+
+        // This is mainly needed during testing...
+        if (is_string($uri)) {
+            $uri = new URI($uri);
+        }
+
+        if (isset($_SESSION)) {
+            session()->set('_ci_previous_url', URI::createURIString(
+                $uri->getScheme(),
+                $uri->getAuthority(),
+                $uri->getPath(),
+                $uri->getQuery(),
+                $uri->getFragment(),
+            ));
+        }
+    }
+
+    /**
+     * Modifies the Request Object to use a different method if a POST
+     * variable called _method is found.
+     *
+     * @return void
+     */
+    public function spoofRequestMethod()
+    {
+        // Only works with POSTED forms
+        if ($this->request->getMethod() !== Method::POST) {
+            return;
+        }
+
+        $method = $this->request->getPost('_method');
+
+        if ($method === null) {
+            return;
+        }
+
+        // Only allows PUT, PATCH, DELETE
+        if (in_array($method, [Method::PUT, Method::PATCH, Method::DELETE], true)) {
+            $this->request = $this->request->setMethod($method);
+        }
+    }
+
+    /**
      * Sends the output of this request back to the client.
      * This is what they've been waiting for!
+     *
+     * @return void
      */
-    protected function sendResponse(): void
+    protected function sendResponse()
     {
         $this->response->send();
     }
@@ -994,10 +1160,26 @@ class CodeIgniter
      * @param int $code
      *
      * @deprecated 4.4.0 No longer Used. Moved to index.php.
+     *
+     * @return void
      */
-    protected function callExit($code): void
+    protected function callExit($code)
     {
         exit($code); // @codeCoverageIgnore
+    }
+
+    /**
+     * Sets the app context.
+     *
+     * @param 'php-cli'|'web' $context
+     *
+     * @return $this
+     */
+    public function setContext(string $context)
+    {
+        $this->context = $context;
+
+        return $this;
     }
 
     protected function outputBufferingStart(): void
@@ -1016,116 +1198,5 @@ class CodeIgniter
         }
 
         return $buffer;
-    }
-
-    /**
-     * @deprecated 4.5.0 Moved to Autoloader.
-     */
-    private function autoloadKint(): void
-    {
-        // If we have KINT_DIR it means it's already loaded via composer
-        if (!defined('KINT_DIR')) {
-            spl_autoload_register(function ($class): void {
-                $class = explode('\\', $class);
-
-                if ('Kint' !== array_shift($class)) {
-                    return;
-                }
-
-                $file = SYSTEMPATH.'ThirdParty/Kint/'.implode('/', $class).'.php';
-
-                if (is_file($file)) {
-                    require_once $file;
-                }
-            });
-
-            require_once SYSTEMPATH.'ThirdParty/Kint/init.php';
-        }
-    }
-
-    /**
-     * @deprecated 4.5.0 Moved to Autoloader.
-     */
-    private function configureKint(): void
-    {
-        $config = new KintConfig();
-
-        \Kint::$depth_limit = $config->maxDepth;
-        \Kint::$display_called_from = $config->displayCalledFrom;
-        \Kint::$expanded = $config->expanded;
-
-        if (isset($config->plugins) && is_array($config->plugins)) {
-            \Kint::$plugins = $config->plugins;
-        }
-
-        $csp = Services::csp();
-        if ($csp->enabled()) {
-            RichRenderer::$js_nonce = $csp->getScriptNonce();
-            RichRenderer::$css_nonce = $csp->getStyleNonce();
-        }
-
-        RichRenderer::$theme = $config->richTheme;
-        RichRenderer::$folder = $config->richFolder;
-
-        if (isset($config->richObjectPlugins) && is_array($config->richObjectPlugins)) {
-            RichRenderer::$value_plugins = $config->richObjectPlugins;
-        }
-        if (isset($config->richTabPlugins) && is_array($config->richTabPlugins)) {
-            RichRenderer::$tab_plugins = $config->richTabPlugins;
-        }
-
-        CliRenderer::$cli_colors = $config->cliColors;
-        CliRenderer::$force_utf8 = $config->cliForceUTF8;
-        CliRenderer::$detect_width = $config->cliDetectWidth;
-        CliRenderer::$min_terminal_width = $config->cliMinWidth;
-    }
-
-    /**
-     * Run required before filters.
-     */
-    private function runRequiredBeforeFilters(Filters $filters): ?ResponseInterface
-    {
-        $possibleResponse = $filters->runRequired('before');
-        $this->benchmark->stop('required_before_filters');
-
-        // If a ResponseInterface instance is returned then send it back to the client and stop
-        if ($possibleResponse instanceof ResponseInterface) {
-            return $possibleResponse;
-        }
-
-        return null;
-    }
-
-    /**
-     * Run required after filters.
-     */
-    private function runRequiredAfterFilters(Filters $filters): void
-    {
-        $filters->setResponse($this->response);
-
-        // Run required after filters
-        $this->benchmark->start('required_after_filters');
-        $response = $filters->runRequired('after');
-        $this->benchmark->stop('required_after_filters');
-
-        if ($response instanceof ResponseInterface) {
-            $this->response = $response;
-        }
-    }
-
-    /**
-     * Invoked via php-cli command?
-     */
-    private function isPhpCli(): bool
-    {
-        return 'php-cli' === $this->context;
-    }
-
-    /**
-     * Web access?
-     */
-    private function isWeb(): bool
-    {
-        return 'web' === $this->context;
     }
 }

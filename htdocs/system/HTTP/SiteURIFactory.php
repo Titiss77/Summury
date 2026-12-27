@@ -20,18 +20,18 @@ use Config\App;
 /**
  * Creates SiteURI using superglobals.
  *
- * This class also updates superglobal $_SERVER and $_GET.
- *
- * @see SiteURIFactoryTest
+ * This class also updates superglobal $_REQUEST, $_SERVER, and $_GET.
  */
-final class SiteURIFactory
+final readonly class SiteURIFactory
 {
-    public function __construct(private readonly App $appConfig, private readonly Superglobals $superglobals) {}
+    public function __construct(private App $appConfig, private Superglobals $superglobals)
+    {
+    }
 
     /**
      * Create the current URI object from superglobals.
      *
-     * This method updates superglobal $_SERVER and $_GET.
+     * This method updates superglobals $_SERVER, $_GET, and $_REQUEST.
      */
     public function createFromGlobals(): SiteURI
     {
@@ -43,33 +43,32 @@ final class SiteURIFactory
     /**
      * Create the SiteURI object from URI string.
      *
-     * @internal used for testing purposes only
-     *
+     * @internal Used for testing purposes only.
      * @testTag
      */
     public function createFromString(string $uri): SiteURI
     {
         // Validate URI
-        if (false === filter_var($uri, FILTER_VALIDATE_URL)) {
+        if (filter_var($uri, FILTER_VALIDATE_URL) === false) {
             throw HTTPException::forUnableToParseURI($uri);
         }
 
         $parts = parse_url($uri);
 
-        if (false === $parts) {
+        if ($parts === false) {
             throw HTTPException::forUnableToParseURI($uri);
         }
 
         $query = $fragment = '';
         if (isset($parts['query'])) {
-            $query = '?'.$parts['query'];
+            $query = '?' . $parts['query'];
         }
         if (isset($parts['fragment'])) {
-            $fragment = '#'.$parts['fragment'];
+            $fragment = '#' . $parts['fragment'];
         }
 
-        $relativePath = ($parts['path'] ?? '').$query.$fragment;
-        $host = $this->getValidHost($parts['host']);
+        $relativePath = ($parts['path'] ?? '') . $query . $fragment;
+        $host         = $this->getValidHost($parts['host']);
 
         return new SiteURI($this->appConfig, $relativePath, $host, $parts['scheme']);
     }
@@ -82,38 +81,38 @@ final class SiteURIFactory
      *
      * @return string The route path
      *
-     * @internal used for testing purposes only
-     *
+     * @internal Used for testing purposes only.
      * @testTag
      */
     public function detectRoutePath(string $protocol = ''): string
     {
-        if ('' === $protocol) {
+        if ($protocol === '') {
             $protocol = $this->appConfig->uriProtocol;
         }
 
         $routePath = match ($protocol) {
-            'REQUEST_URI' => $this->parseRequestURI(),
+            'REQUEST_URI'  => $this->parseRequestURI(),
             'QUERY_STRING' => $this->parseQueryString(),
-            default => $this->superglobals->server($protocol) ?? $this->parseRequestURI(),
+            'PATH_INFO'    => $this->parsePathInfo() ?? $this->parseRequestURI(),
+            default        => $this->superglobals->server($protocol) ?? $this->parseRequestURI(),
         };
 
-        return ('/' === $routePath || '' === $routePath) ? '/' : ltrim($routePath, '/');
+        return ($routePath === '/' || $routePath === '') ? '/' : ltrim($routePath, '/');
     }
 
     /**
      * Will parse the REQUEST_URI and automatically detect the URI from it,
      * fixing the query string if necessary.
      *
-     * This method updates superglobal $_SERVER and $_GET.
+     * This method updates superglobals $_SERVER, $_GET, and $_REQUEST.
      *
-     * @return string the route path (before normalization)
+     * @return string The route path (before normalization).
      */
     private function parseRequestURI(): string
     {
         if (
-            null === $this->superglobals->server('REQUEST_URI')
-            || null === $this->superglobals->server('SCRIPT_NAME')
+            $this->superglobals->server('REQUEST_URI') === null
+            || $this->superglobals->server('SCRIPT_NAME') === null
         ) {
             return '';
         }
@@ -122,21 +121,22 @@ final class SiteURIFactory
         // string contains a colon followed by a number. So we attach a dummy
         // host since REQUEST_URI does not include the host. This allows us to
         // parse out the query string and path.
-        $parts = parse_url('http://dummy'.$this->superglobals->server('REQUEST_URI'));
+        $parts = parse_url('http://dummy' . $this->superglobals->server('REQUEST_URI'));
         $query = $parts['query'] ?? '';
-        $path = $parts['path'] ?? '';
+        $path  = $parts['path'] ?? '';
 
         // Strip the SCRIPT_NAME path from the URI
         if (
-            '' !== $path && '' !== $this->superglobals->server('SCRIPT_NAME')
-            && 'php' === pathinfo($this->superglobals->server('SCRIPT_NAME'), PATHINFO_EXTENSION)
+            $path !== '' && $this->superglobals->server('SCRIPT_NAME') !== ''
+            && pathinfo($this->superglobals->server('SCRIPT_NAME'), PATHINFO_EXTENSION) === 'php'
         ) {
             // Compare each segment, dropping them until there is no match
-            $segments = $keep = explode('/', $path);
+            $segments = explode('/', rawurldecode($path));
+            $keep     = explode('/', $path);
 
             foreach (explode('/', $this->superglobals->server('SCRIPT_NAME')) as $i => $segment) {
                 // If these segments are not the same then we're done
-                if (!isset($segments[$i]) || $segment !== $segments[$i]) {
+                if (! isset($segments[$i]) || $segment !== $segments[$i]) {
                     break;
                 }
 
@@ -146,44 +146,68 @@ final class SiteURIFactory
             $path = implode('/', $keep);
         }
 
+        // Cleanup: if indexPage is still visible in the path, remove it
+        if ($this->appConfig->indexPage !== '' && str_starts_with($path, $this->appConfig->indexPage)) {
+            $remainingPath = substr($path, strlen($this->appConfig->indexPage));
+            // Only remove if followed by '/' (route) or nothing (root)
+            if ($remainingPath === '' || str_starts_with($remainingPath, '/')) {
+                $path = ltrim($remainingPath, '/');
+            }
+        }
+
         // This section ensures that even on servers that require the URI to
         // contain the query string (Nginx) a correct URI is found, and also
         // fixes the QUERY_STRING Server var and $_GET array.
-        if ('' === trim($path, '/') && str_starts_with($query, '/')) {
-            $parts = explode('?', $query, 2);
-            $path = $parts[0];
-            $newQuery = $query[1] ?? '';
+        if (trim($path, '/') === '' && str_starts_with($query, '/')) {
+            $parts    = explode('?', $query, 2);
+            $path     = $parts[0];
+            $newQuery = $parts[1] ?? '';
 
             $this->superglobals->setServer('QUERY_STRING', $newQuery);
         } else {
             $this->superglobals->setServer('QUERY_STRING', $query);
         }
 
-        // Update our global GET for values likely to have been changed
+        // Refresh only the request values derived from superglobals after GET changes.
+        $previousRequestData = $this->superglobals->getRequestData();
         parse_str($this->superglobals->server('QUERY_STRING'), $get);
         $this->superglobals->setGetArray($get);
+        $this->refreshRequestAfterGetChange($previousRequestData);
 
         return URI::removeDotSegments($path);
     }
 
     /**
+     * PATH_INFO is already URL-decoded by the web server. Preserve any literal
+     * percent signs so URI normalization does not decode them again.
+     *
+     * @return string|null The route path (before normalization).
+     */
+    private function parsePathInfo(): ?string
+    {
+        $path = $this->superglobals->server('PATH_INFO');
+
+        return $path === null ? null : str_replace('%', '%25', $path);
+    }
+
+    /**
      * Will parse QUERY_STRING and automatically detect the URI from it.
      *
-     * This method updates superglobal $_SERVER and $_GET.
+     * This method updates superglobals $_SERVER, $_GET, and $_REQUEST.
      *
-     * @return string the route path (before normalization)
+     * @return string The route path (before normalization).
      */
     private function parseQueryString(): string
     {
         $query = $this->superglobals->server('QUERY_STRING') ?? (string) getenv('QUERY_STRING');
 
-        if ('' === trim($query, '/')) {
+        if (trim($query, '/') === '') {
             return '/';
         }
 
         if (str_starts_with($query, '/')) {
-            $parts = explode('?', $query, 2);
-            $path = $parts[0];
+            $parts    = explode('?', $query, 2);
+            $path     = $parts[0];
             $newQuery = $parts[1] ?? '';
 
             $this->superglobals->setServer('QUERY_STRING', $newQuery);
@@ -191,9 +215,11 @@ final class SiteURIFactory
             $path = $query;
         }
 
-        // Update our global GET for values likely to have been changed
+        // Refresh only the request values derived from superglobals after GET changes.
+        $previousRequestData = $this->superglobals->getRequestData();
         parse_str($this->superglobals->server('QUERY_STRING'), $get);
         $this->superglobals->setGetArray($get);
+        $this->refreshRequestAfterGetChange($previousRequestData);
 
         return URI::removeDotSegments($path);
     }
@@ -207,19 +233,51 @@ final class SiteURIFactory
     {
         $query = $this->superglobals->server('QUERY_STRING') ?? '';
 
-        $relativePath = '' !== $query ? $routePath.'?'.$query : $routePath;
+        $relativePath = $query !== '' ? $routePath . '?' . $query : $routePath;
 
         return new SiteURI($this->appConfig, $relativePath, $this->getHost());
     }
 
     /**
-     * @return null|string The current hostname. Returns null if no valid host.
+     * Update REQUEST once during URI parsing, leaving application-defined values alone.
+     *
+     * @param array<array-key, mixed> $previousRequestData
+     */
+    private function refreshRequestAfterGetChange(array $previousRequestData): void
+    {
+        $request     = $this->superglobals->getRequestArray();
+        $currentData = $this->superglobals->getRequestData();
+
+        foreach ($previousRequestData as $key => $value) {
+            // A different value was supplied directly in REQUEST; preserve it.
+            if (! array_key_exists($key, $request) || $request[$key] !== $value) {
+                continue;
+            }
+
+            if (array_key_exists($key, $currentData)) {
+                $request[$key] = $currentData[$key];
+            } else {
+                unset($request[$key]);
+            }
+        }
+
+        foreach ($currentData as $key => $value) {
+            if (! array_key_exists($key, $previousRequestData) && ! array_key_exists($key, $request)) {
+                $request[$key] = $value;
+            }
+        }
+
+        $this->superglobals->setRequestArray($request);
+    }
+
+    /**
+     * @return string|null The current hostname. Returns null if no valid host.
      */
     private function getHost(): ?string
     {
-        $httpHostPort = $this->superglobals->server('HTTP_HOST') ?? null;
+        $httpHostPort = $this->superglobals->server('HTTP_HOST');
 
-        if (null !== $httpHostPort) {
+        if ($httpHostPort !== null) {
             [$httpHost] = explode(':', $httpHostPort, 2);
 
             return $this->getValidHost($httpHost);
@@ -229,7 +287,7 @@ final class SiteURIFactory
     }
 
     /**
-     * @return null|string The valid hostname. Returns null if not valid.
+     * @return string|null The valid hostname. Returns null if not valid.
      */
     private function getValidHost(string $host): ?string
     {

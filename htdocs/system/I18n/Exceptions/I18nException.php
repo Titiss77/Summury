@@ -16,7 +16,7 @@ namespace CodeIgniter\I18n\Exceptions;
 use CodeIgniter\Exceptions\FrameworkException;
 
 /**
- * I18nException.
+ * I18nException
  */
 class I18nException extends FrameworkException
 {
@@ -72,7 +72,7 @@ class I18nException extends FrameworkException
      */
     public static function forInvalidHour(string $hour)
     {
-        return new static(lang('Time.invalidHour', [$hour]));
+        return new static(lang('Time.invalidHours', [$hour]));
     }
 
     /**

@@ -16,19 +16,19 @@ namespace CodeIgniter\Database;
 use Config\Database;
 
 /**
- * Class Migration.
+ * Class Migration
  */
 abstract class Migration
 {
     /**
      * The name of the database group to use.
      *
-     * @var null|string
+     * @var string|null
      */
     protected $DBGroup;
 
     /**
-     * Database Connection instance.
+     * Database Connection instance
      *
      * @var ConnectionInterface
      */
@@ -64,11 +64,15 @@ abstract class Migration
 
     /**
      * Perform a migration step.
+     *
+     * @return void
      */
-    abstract public function up(): void;
+    abstract public function up();
 
     /**
      * Revert a migration step.
+     *
+     * @return void
      */
-    abstract public function down(): void;
+    abstract public function down();
 }

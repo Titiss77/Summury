@@ -13,26 +13,25 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Images\Handlers;
 
-use CodeIgniter\I18n\Time;
 use CodeIgniter\Images\Exceptions\ImageException;
 use Config\Images;
 use Imagick;
+use ImagickDraw;
+use ImagickDrawException;
+use ImagickException;
+use ImagickPixel;
+use ImagickPixelException;
 
 /**
- * Class ImageMagickHandler.
+ * Image handler for Imagick extension.
  *
- * FIXME - This needs conversion & unit testing, to use the imagick extension
+ * @extends BaseHandler<Imagick>
  */
 class ImageMagickHandler extends BaseHandler
 {
     /**
-     * Stores image resource in memory.
+     * Constructor.
      *
-     * @var null|string
-     */
-    protected $resource;
-
-    /**
      * @param Images $config
      *
      * @throws ImageException
@@ -41,109 +40,274 @@ class ImageMagickHandler extends BaseHandler
     {
         parent::__construct($config);
 
-        if (!extension_loaded('imagick') && !class_exists(\Imagick::class)) {
-            throw ImageException::forMissingExtension('IMAGICK'); // @codeCoverageIgnore
+        if (! extension_loaded('imagick')) {
+            throw ImageException::forMissingExtension('IMAGICK');  // @codeCoverageIgnore
+        }
+    }
+
+    /**
+     * Loads the image for manipulation.
+     *
+     * @return void
+     *
+     * @throws ImageException
+     */
+    protected function ensureResource()
+    {
+        if (! $this->resource instanceof Imagick) {
+            $this->image();
+
+            try {
+                $this->resource = new Imagick();
+                $this->resource->readImage($this->image()->getPathname());
+
+                if ($this->resource->getImageWidth() === 0 || $this->resource->getImageHeight() === 0) {
+                    throw ImageException::forInvalidImageCreate($this->image()->getPathname());
+                }
+
+                $this->supportedFormatCheck();
+            } catch (ImagickException $e) {
+                throw ImageException::forInvalidImageCreate($e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Handles all the grunt work of resizing, etc.
+     *
+     * @param string $action  Type of action to perform
+     * @param int    $quality Quality setting for Imagick operations
+     *
+     * @return $this
+     *
+     * @throws ImageException
+     */
+    protected function process(string $action, int $quality = 100)
+    {
+        $this->image();
+
+        $this->ensureResource();
+
+        try {
+            switch ($action) {
+                case 'resize':
+                    $this->resource->resizeImage(
+                        $this->width,
+                        $this->height,
+                        Imagick::FILTER_LANCZOS,
+                        0,
+                    );
+                    break;
+
+                case 'crop':
+                    $width  = $this->width;
+                    $height = $this->height;
+                    $xAxis  = $this->xAxis ?? 0;
+                    $yAxis  = $this->yAxis ?? 0;
+
+                    $this->resource->cropImage(
+                        $width,
+                        $height,
+                        $xAxis,
+                        $yAxis,
+                    );
+
+                    $this->resource->setImagePage(0, 0, 0, 0);
+                    break;
+            }
+
+            if (in_array($this->image()->imageType, $this->supportTransparency, true)
+                && $this->resource->getImageAlphaChannel() === Imagick::ALPHACHANNEL_UNDEFINED) {
+                $this->resource->setImageAlphaChannel(Imagick::ALPHACHANNEL_OPAQUE);
+            }
+        } catch (ImagickException) {
+            throw ImageException::forImageProcessFailed();
         }
 
-        $cmd = $this->config->libraryPath;
-
-        if ('' === $cmd) {
-            throw ImageException::forInvalidImageLibraryPath($cmd);
-        }
-
-        if (1 !== preg_match('/convert$/i', $cmd)) {
-            $cmd = rtrim($cmd, '\/').'/convert';
-
-            $this->config->libraryPath = $cmd;
-        }
-
-        if (!is_file($cmd)) {
-            throw ImageException::forInvalidImageLibraryPath($cmd);
-        }
+        return $this;
     }
 
     /**
      * Handles the actual resizing of the image.
      *
-     * @return ImageMagickHandler
+     * @return $this
      *
-     * @throws \Exception
+     * @throws ImagickException
      */
     public function _resize(bool $maintainRatio = false)
     {
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
+        if ($maintainRatio) {
+            $this->ensureResource();
 
-        $escape = '\\';
+            // Use thumbnailImage which preserves an aspect ratio
+            $this->resource->thumbnailImage($this->width, $this->height, true);
 
-        if (PHP_OS_FAMILY === 'Windows') {
-            $escape = '';
+            return $this;
         }
 
-        $action = $maintainRatio
-            ? ' -resize '.($this->width ?? 0).'x'.($this->height ?? 0).' "'.$source.'" "'.$destination.'"'
-            : ' -resize '.($this->width ?? 0).'x'.($this->height ?? 0)."{$escape}! \"".$source.'" "'.$destination.'"';
-
-        $this->process($action);
-
-        return $this;
+        return $this->process('resize');
     }
 
     /**
      * Crops the image.
      *
-     * @return bool|ImageMagickHandler
+     * @return $this
      *
-     * @throws \Exception
+     * @throws ImagickException
      */
     public function _crop()
     {
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
+        $result = $this->process('crop');
 
-        $extent = ' ';
-        if ($this->xAxis >= $this->width || $this->yAxis > $this->height) {
-            $extent = ' -background transparent -extent '.($this->width ?? 0).'x'.($this->height ?? 0).' ';
+        // Handle a case where crop dimensions exceed the original image size
+        if ($this->resource instanceof Imagick) {
+            $imgWidth  = $this->resource->getImageWidth();
+            $imgHeight = $this->resource->getImageHeight();
+
+            if ($this->xAxis >= $imgWidth || $this->yAxis >= $imgHeight) {
+                $background = new Imagick();
+                $background->newImage($this->width, $this->height, new ImagickPixel('transparent'));
+                $background->setImageFormat($this->resource->getImageFormat());
+
+                $background->compositeImage($this->resource, Imagick::COMPOSITE_OVER, 0, 0);
+
+                $this->resource = $background;
+            }
         }
 
-        $action = ' -crop '.($this->width ?? 0).'x'.($this->height ?? 0).'+'.($this->xAxis ?? 0).'+'.($this->yAxis ?? 0).$extent.escapeshellarg($source).' '.escapeshellarg($destination);
+        return $result;
+    }
 
-        $this->process($action);
+    /**
+     * Handles the rotation of an image resource.
+     * Doesn't save the image, but replaces the current resource.
+     *
+     * @return $this
+     *
+     * @throws ImagickException
+     */
+    protected function _rotate(int $angle)
+    {
+        $this->ensureResource();
+
+        $this->resource->setImageBackgroundColor(new ImagickPixel('transparent'));
+        $this->resource->rotateImage(new ImagickPixel('transparent'), $angle);
+
+        $this->resource->setImagePage($this->resource->getImageWidth(), $this->resource->getImageHeight(), 0, 0);
 
         return $this;
     }
 
     /**
-     * Get driver version.
+     * Flattens transparencies, default white background
+     *
+     * @return $this
+     *
+     * @throws ImagickException|ImagickPixelException
      */
-    public function getVersion(): string
+    protected function _flatten(int $red = 255, int $green = 255, int $blue = 255)
     {
-        $versionString = $this->process('-version')[0];
-        preg_match('/ImageMagick\s(?P<version>[\S]+)/', $versionString, $matches);
+        $this->ensureResource();
 
-        return $matches['version'];
+        $bg = new ImagickPixel("rgb({$red},{$green},{$blue})");
+
+        $canvas = new Imagick();
+        $canvas->newImage(
+            $this->resource->getImageWidth(),
+            $this->resource->getImageHeight(),
+            $bg,
+            $this->resource->getImageFormat(),
+        );
+
+        $canvas->compositeImage(
+            $this->resource,
+            Imagick::COMPOSITE_OVER,
+            0,
+            0,
+        );
+
+        $this->resource->clear();
+        $this->resource = $canvas;
+
+        return $this;
     }
 
     /**
-     * Saves any changes that have been made to file. If no new filename is
-     * provided, the existing image is overwritten, otherwise a copy of the
+     * Flips an image along its vertical or horizontal axis.
+     *
+     * @return $this
+     *
+     * @throws ImagickException
+     */
+    protected function _flip(string $direction)
+    {
+        $this->ensureResource();
+
+        if ($direction === 'horizontal') {
+            $this->resource->flopImage();
+        } else {
+            $this->resource->flipImage();
+        }
+
+        return $this;
+    }
+
+    /**
+     * Get a driver version
+     *
+     * @return string
+     */
+    public function getVersion()
+    {
+        $version = Imagick::getVersion();
+
+        if (preg_match('/ImageMagick\s+(\d+\.\d+\.\d+)/', $version['versionString'], $matches)) {
+            return $matches[1];
+        }
+
+        return '';
+    }
+
+    /**
+     * Check if a given image format is supported
+     *
+     * @return void
+     *
+     * @throws ImageException
+     */
+    protected function supportedFormatCheck()
+    {
+        if (! $this->resource instanceof Imagick) {
+            return;
+        }
+
+        if ($this->image()->imageType === IMAGETYPE_WEBP && ! in_array('WEBP', Imagick::queryFormats(), true)) {
+            throw ImageException::forInvalidImageCreate(lang('images.webpNotSupported'));
+        }
+    }
+
+    /**
+     * Saves any changes that have been made to the file. If no new filename is
+     * provided, the existing image is overwritten; otherwise a copy of the
      * file is made at $target.
      *
      * Example:
      *    $image->resize(100, 200, true)
      *          ->save();
      *
-     * @param null|non-empty-string $target
+     * @param non-empty-string|null $target
+     *
+     * @throws ImagickException
      */
     public function save(?string $target = null, int $quality = 90): bool
     {
         $original = $target;
-        $target = (null === $target || '' === $target) ? $this->image()->getPathname() : $target;
+        $target   = ($target === null || $target === '') ? $this->image()->getPathname() : $target;
 
         // If no new resource has been created, then we're
         // simply copy the existing one.
-        if (empty($this->resource) && 100 === $quality) {
-            if (null === $original) {
+        if (! $this->resource instanceof Imagick && $quality === 100) {
+            if ($original === null) {
                 return true;
             }
 
@@ -154,36 +318,178 @@ class ImageMagickHandler extends BaseHandler
         }
 
         $this->ensureResource();
+        $this->resource->setImageCompressionQuality($quality);
 
-        // Copy the file through ImageMagick so that it has
-        // a chance to convert file format.
-        $action = escapeshellarg($this->resource).' '.escapeshellarg($target);
+        $extension = pathinfo($target, PATHINFO_EXTENSION);
 
-        $this->process($action, $quality);
+        try {
+            $formats = Imagick::queryFormats();
 
-        unlink($this->resource);
+            if ($extension !== '' && in_array(strtoupper($extension), $formats, true)) {
+                $this->resource->setImageFormat($extension);
+            } elseif ($this->image()->imageType !== 0) {
+                $format = image_type_to_extension($this->image()->imageType, false);
 
-        return true;
+                if ($format !== false && in_array(strtoupper($format), $formats, true)) {
+                    $this->resource->setImageFormat($format);
+                }
+            }
+
+            $result = $this->resource->writeImage($target);
+
+            chmod($target, $this->filePermissions);
+
+            $this->resource->clear();
+            $this->resource = null;
+
+            return $result;
+        } catch (ImagickException) {
+            throw ImageException::forSaveFailed();
+        }
+    }
+
+    /**
+     * Handler-specific method for overlaying text on an image.
+     *
+     * @throws ImagickDrawException|ImagickException|ImagickPixelException
+     */
+    protected function _text(string $text, array $options = [])
+    {
+        $this->ensureResource();
+
+        $draw = new ImagickDraw();
+
+        if (isset($options['fontPath'])) {
+            $draw->setFont($options['fontPath']);
+        }
+
+        if (isset($options['fontSize'])) {
+            $draw->setFontSize($options['fontSize']);
+        }
+
+        if (isset($options['color'])) {
+            $color = $options['color'];
+
+            // Shorthand hex, #f00
+            if (strlen($color) === 3) {
+                $color = implode('', array_map(str_repeat(...), str_split($color), [2, 2, 2]));
+            }
+
+            [$r, $g, $b] = sscanf("#{$color}", '#%02x%02x%02x');
+            $opacity     = $options['opacity'] ?? 1.0;
+            $draw->setFillColor(new ImagickPixel("rgba({$r},{$g},{$b},{$opacity})"));
+        }
+
+        $imgWidth  = $this->resource->getImageWidth();
+        $imgHeight = $this->resource->getImageHeight();
+        $xAxis     = 0;
+        $yAxis     = 0;
+
+        $padding = $options['padding'] ?? 0;
+
+        if (isset($options['hAlign'])) {
+            $hOffset = $options['hOffset'] ?? 0;
+
+            switch ($options['hAlign']) {
+                case 'left':
+                    $xAxis = $hOffset + $padding;
+                    $draw->setTextAlignment(Imagick::ALIGN_LEFT);
+                    break;
+
+                case 'center':
+                    $xAxis = $imgWidth / 2 + $hOffset;
+                    $draw->setTextAlignment(Imagick::ALIGN_CENTER);
+                    break;
+
+                case 'right':
+                    $xAxis = $imgWidth - $hOffset - $padding;
+                    $draw->setTextAlignment(Imagick::ALIGN_RIGHT);
+                    break;
+            }
+        }
+
+        if (isset($options['vAlign'])) {
+            $vOffset = $options['vOffset'] ?? 0;
+
+            switch ($options['vAlign']) {
+                case 'top':
+                    $yAxis = $vOffset + $padding + ($options['fontSize'] ?? 16);
+                    break;
+
+                case 'middle':
+                    $yAxis = $imgHeight / 2 + $vOffset;
+                    break;
+
+                case 'bottom':
+                    // A negative offset pushes the text further up from the bottom edge.
+                    $yAxis = $vOffset < 0 ? $imgHeight + $vOffset - $padding : $imgHeight - $vOffset - $padding;
+                    break;
+            }
+        }
+
+        if (isset($options['withShadow'])) {
+            $shadow = clone $draw;
+
+            if (isset($options['shadowColor'])) {
+                $shadowColor = $options['shadowColor'];
+
+                // Shorthand hex, #f00
+                if (strlen($shadowColor) === 3) {
+                    $shadowColor = implode('', array_map(str_repeat(...), str_split($shadowColor), [2, 2, 2]));
+                }
+
+                [$sr, $sg, $sb] = sscanf("#{$shadowColor}", '#%02x%02x%02x');
+                $shadow->setFillColor(new ImagickPixel("rgb({$sr},{$sg},{$sb})"));
+            } else {
+                $shadow->setFillColor(new ImagickPixel('rgba(0,0,0,0.5)'));
+            }
+
+            $offset = $options['shadowOffset'] ?? 3;
+
+            $this->resource->annotateImage(
+                $shadow,
+                $xAxis + $offset,
+                $yAxis + $offset,
+                0,
+                $text,
+            );
+        }
+
+        $this->resource->annotateImage(
+            $draw,
+            $xAxis,
+            $yAxis,
+            0,
+            $text,
+        );
     }
 
     /**
      * Return the width of an image.
      *
      * @return int
+     *
+     * @throws ImagickException
      */
     public function _getWidth()
     {
-        return imagesx(imagecreatefromstring(file_get_contents($this->resource)));
+        $this->ensureResource();
+
+        return $this->resource->getImageWidth();
     }
 
     /**
      * Return the height of an image.
      *
      * @return int
+     *
+     * @throws ImagickException
      */
     public function _getHeight()
     {
-        return imagesy(imagecreatefromstring(file_get_contents($this->resource)));
+        $this->ensureResource();
+
+        return $this->resource->getImageHeight();
     }
 
     /**
@@ -192,7 +498,7 @@ class ImageMagickHandler extends BaseHandler
      * with images taken by smartphones who always store the image up-right,
      * but set the orientation flag to display it correctly.
      *
-     * @param bool $silent if true, will ignore exceptions when PHP doesn't support EXIF
+     * @param bool $silent If true, will ignore exceptions when PHP doesn't support EXIF.
      *
      * @return $this
      */
@@ -201,266 +507,28 @@ class ImageMagickHandler extends BaseHandler
         $orientation = $this->getEXIF('Orientation', $silent);
 
         return match ($orientation) {
-            2 => $this->flip('horizontal'),
-            3 => $this->rotate(180),
-            4 => $this->rotate(180)->flip('horizontal'),
-            5 => $this->rotate(90)->flip('horizontal'),
-            6 => $this->rotate(90),
-            7 => $this->rotate(270)->flip('horizontal'),
-            8 => $this->rotate(270),
+            2       => $this->flip('horizontal'),
+            3       => $this->rotate(180),
+            4       => $this->rotate(180)->flip('horizontal'),
+            5       => $this->rotate(90)->flip('horizontal'),
+            6       => $this->rotate(90),
+            7       => $this->rotate(270)->flip('horizontal'),
+            8       => $this->rotate(270),
             default => $this,
         };
     }
 
     /**
-     * Handles the rotation of an image resource.
-     * Doesn't save the image, but replaces the current resource.
+     * Clears metadata from the image.
      *
-     * @return $this
-     *
-     * @throws \Exception
+     * @throws ImagickException
      */
-    protected function _rotate(int $angle)
+    public function clearMetadata(): static
     {
-        $angle = '-rotate '.$angle;
+        $this->ensureResource();
 
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
-
-        $action = ' '.$angle.' '.escapeshellarg($source).' '.escapeshellarg($destination);
-
-        $this->process($action);
+        $this->resource->stripImage();
 
         return $this;
-    }
-
-    /**
-     * Flattens transparencies, default white background.
-     *
-     * @return $this
-     *
-     * @throws \Exception
-     */
-    protected function _flatten(int $red = 255, int $green = 255, int $blue = 255)
-    {
-        $flatten = "-background 'rgb({$red},{$green},{$blue})' -flatten";
-
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
-
-        $action = ' '.$flatten.' '.escapeshellarg($source).' '.escapeshellarg($destination);
-
-        $this->process($action);
-
-        return $this;
-    }
-
-    /**
-     * Flips an image along it's vertical or horizontal axis.
-     *
-     * @return $this
-     *
-     * @throws \Exception
-     */
-    protected function _flip(string $direction)
-    {
-        $angle = 'horizontal' === $direction ? '-flop' : '-flip';
-
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
-
-        $action = ' '.$angle.' '.escapeshellarg($source).' '.escapeshellarg($destination);
-
-        $this->process($action);
-
-        return $this;
-    }
-
-    /**
-     * Handles all of the grunt work of resizing, etc.
-     *
-     * @return array Lines of output from shell command
-     *
-     * @throws \Exception
-     */
-    protected function process(string $action, int $quality = 100): array
-    {
-        if ('-version' !== $action) {
-            $this->supportedFormatCheck();
-        }
-
-        $cmd = $this->config->libraryPath;
-        $cmd .= '-version' === $action ? ' '.$action : ' -quality '.$quality.' '.$action;
-
-        $retval = 1;
-        $output = [];
-        // exec() might be disabled
-        if (function_usable('exec')) {
-            @exec($cmd, $output, $retval);
-        }
-
-        // Did it work?
-        if ($retval > 0) {
-            throw ImageException::forImageProcessFailed();
-        }
-
-        return $output;
-    }
-
-    /**
-     * Get Image Resource.
-     *
-     * This simply creates an image resource handle
-     * based on the type of image being processed.
-     * Since ImageMagick is used on the cli, we need to
-     * ensure we have a temporary file on the server
-     * that we can use.
-     *
-     * To ensure we can use all features, like transparency,
-     * during the process, we'll use a PNG as the temp file type.
-     *
-     * @return string
-     *
-     * @throws \Exception
-     */
-    protected function getResourcePath()
-    {
-        if (null !== $this->resource) {
-            return $this->resource;
-        }
-
-        $this->resource = WRITEPATH.'cache/'.Time::now()->getTimestamp().'_'.bin2hex(random_bytes(10)).'.png';
-
-        $name = basename($this->resource);
-        $path = pathinfo($this->resource, PATHINFO_DIRNAME);
-
-        $this->image()->copy($path, $name);
-
-        return $this->resource;
-    }
-
-    /**
-     * Make the image resource object if needed.
-     *
-     * @throws \Exception
-     */
-    protected function ensureResource(): void
-    {
-        $this->getResourcePath();
-
-        $this->supportedFormatCheck();
-    }
-
-    /**
-     * Check if given image format is supported.
-     *
-     * @throws ImageException
-     */
-    protected function supportedFormatCheck(): void
-    {
-        switch ($this->image()->imageType) {
-            case IMAGETYPE_WEBP:
-                if (!in_array('WEBP', \Imagick::queryFormats(), true)) {
-                    throw ImageException::forInvalidImageCreate(lang('images.webpNotSupported'));
-                }
-
-                break;
-        }
-    }
-
-    /**
-     * Handler-specific method for overlaying text on an image.
-     *
-     * @throws \Exception
-     */
-    protected function _text(string $text, array $options = []): void
-    {
-        $xAxis = 0;
-        $yAxis = 0;
-        $gravity = '';
-        $cmd = '';
-
-        // Reverse the vertical offset
-        // When the image is positioned at the bottom
-        // we don't want the vertical offset to push it
-        // further down. We want the reverse, so we'll
-        // invert the offset. Note: The horizontal
-        // offset flips itself automatically
-        if ('bottom' === $options['vAlign']) {
-            $options['vOffset'] *= -1;
-        }
-
-        if ('right' === $options['hAlign']) {
-            $options['hOffset'] *= -1;
-        }
-
-        // Font
-        if (!empty($options['fontPath'])) {
-            $cmd .= " -font '{$options['fontPath']}'";
-        }
-
-        if (isset($options['hAlign'], $options['vAlign'])) {
-            switch ($options['hAlign']) {
-                case 'left':
-                    $xAxis = $options['hOffset'] + $options['padding'];
-                    $yAxis = $options['vOffset'] + $options['padding'];
-                    $gravity = 'top' === $options['vAlign'] ? 'NorthWest' : 'West';
-                    if ('bottom' === $options['vAlign']) {
-                        $gravity = 'SouthWest';
-                        $yAxis = $options['vOffset'] - $options['padding'];
-                    }
-
-                    break;
-
-                case 'center':
-                    $xAxis = $options['hOffset'] + $options['padding'];
-                    $yAxis = $options['vOffset'] + $options['padding'];
-                    $gravity = 'top' === $options['vAlign'] ? 'North' : 'Center';
-                    if ('bottom' === $options['vAlign']) {
-                        $yAxis = $options['vOffset'] - $options['padding'];
-                        $gravity = 'South';
-                    }
-
-                    break;
-
-                case 'right':
-                    $xAxis = $options['hOffset'] - $options['padding'];
-                    $yAxis = $options['vOffset'] + $options['padding'];
-                    $gravity = 'top' === $options['vAlign'] ? 'NorthEast' : 'East';
-                    if ('bottom' === $options['vAlign']) {
-                        $gravity = 'SouthEast';
-                        $yAxis = $options['vOffset'] - $options['padding'];
-                    }
-
-                    break;
-            }
-
-            $xAxis = $xAxis >= 0 ? '+'.$xAxis : $xAxis;
-            $yAxis = $yAxis >= 0 ? '+'.$yAxis : $yAxis;
-
-            $cmd .= " -gravity {$gravity} -geometry {$xAxis}{$yAxis}";
-        }
-
-        // Color
-        if (isset($options['color'])) {
-            [$r, $g, $b] = sscanf("#{$options['color']}", '#%02x%02x%02x');
-
-            $cmd .= " -fill 'rgba({$r},{$g},{$b},{$options['opacity']})'";
-        }
-
-        // Font Size - use points....
-        if (isset($options['fontSize'])) {
-            $cmd .= " -pointsize {$options['fontSize']}";
-        }
-
-        // Text
-        $cmd .= " -annotate 0 '{$text}'";
-
-        $source = !empty($this->resource) ? $this->resource : $this->image()->getPathname();
-        $destination = $this->getResourcePath();
-
-        $cmd = " '{$source}' {$cmd} '{$destination}'";
-
-        $this->process($cmd);
     }
 }

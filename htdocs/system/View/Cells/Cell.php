@@ -15,9 +15,11 @@ namespace CodeIgniter\View\Cells;
 
 use CodeIgniter\Exceptions\LogicException;
 use CodeIgniter\Traits\PropertiesTrait;
+use ReflectionClass;
+use Stringable;
 
 /**
- * Class Cell.
+ * Class Cell
  *
  * The base class that View Cells should extend.
  * Provides extended features for managing/rendering
@@ -25,7 +27,7 @@ use CodeIgniter\Traits\PropertiesTrait;
  *
  * @function mount()
  */
-class Cell implements \Stringable
+class Cell implements Stringable
 {
     use PropertiesTrait;
 
@@ -37,21 +39,13 @@ class Cell implements \Stringable
     protected string $view = '';
 
     /**
-     * Provides capability to render on string casting.
-     */
-    public function __toString(): string
-    {
-        return $this->render();
-    }
-
-    /**
      * Responsible for converting the view into HTML.
      * Expected to be overridden by the child class
      * in many occasions, but not all.
      */
     public function render(): string
     {
-        if (!function_exists('decamelize')) {
+        if (! function_exists('decamelize')) {
             helper('inflector');
         }
 
@@ -77,6 +71,8 @@ class Cell implements \Stringable
      * current scope and captures the output buffer instead of
      * relying on the view service.
      *
+     * @param array<string, mixed> $data
+     *
      * @throws LogicException
      */
     final protected function view(?string $view, array $data = []): string
@@ -87,26 +83,26 @@ class Cell implements \Stringable
 
         $view = (string) $view;
 
-        if ('' === $view) {
-            $viewName = decamelize(class_basename(static::class));
-            $directory = dirname((new \ReflectionClass($this))->getFileName()).DIRECTORY_SEPARATOR;
+        if ($view === '') {
+            $viewName  = decamelize(class_basename(static::class));
+            $directory = dirname((new ReflectionClass($this))->getFileName()) . DIRECTORY_SEPARATOR;
 
-            $possibleView1 = $directory.substr($viewName, 0, strrpos($viewName, '_cell')).'.php';
-            $possibleView2 = $directory.$viewName.'.php';
+            $possibleView1 = $directory . substr($viewName, 0, (int) strrpos($viewName, '_cell')) . '.php';
+            $possibleView2 = $directory . $viewName . '.php';
         }
 
-        if ('' !== $view && !is_file($view)) {
-            $directory = dirname((new \ReflectionClass($this))->getFileName()).DIRECTORY_SEPARATOR;
+        if ($view !== '' && ! is_file($view)) {
+            $directory = dirname((new ReflectionClass($this))->getFileName()) . DIRECTORY_SEPARATOR;
 
-            $view = $directory.$view.'.php';
+            $view = $directory . $view . '.php';
         }
 
         $candidateViews = array_filter(
             [$view, $possibleView1 ?? '', $possibleView2 ?? ''],
-            static fn (string $path): bool => '' !== $path && is_file($path),
+            static fn (string $path): bool => $path !== '' && is_file($path),
         );
 
-        if ([] === $candidateViews) {
+        if ($candidateViews === []) {
             throw new LogicException(sprintf(
                 'Cannot locate the view file for the "%s" cell.',
                 static::class,
@@ -115,24 +111,38 @@ class Cell implements \Stringable
 
         $foundView = current($candidateViews);
 
-        return (function () use ($properties, $foundView): string {
+        // The parameter is variadic on purpose: func_get_arg() returns the current
+        // value of a named parameter, which extract() could overwrite with cell data.
+        return (function (string ...$foundView) use ($properties): string {
+            $foundView = $foundView[0]; // Keep $foundView available to the view as before.
             extract($properties);
             ob_start();
-
-            include $foundView;
+            include func_get_arg(0);
 
             return ob_get_clean();
-        })();
+        })($foundView);
+    }
+
+    /**
+     * Provides capability to render on string casting.
+     */
+    public function __toString(): string
+    {
+        return $this->render();
     }
 
     /**
      * Allows the developer to define computed properties
      * as methods with `get` prefixed to the protected/private property name.
+     *
+     * @param array<string, mixed> $properties
+     *
+     * @return array<string, mixed>
      */
     private function includeComputedProperties(array $properties): array
     {
         $reservedProperties = ['data', 'view'];
-        $privateProperties = $this->getNonPublicProperties();
+        $privateProperties  = $this->getNonPublicProperties();
 
         foreach ($privateProperties as $property) {
             $name = $property->getName();
@@ -142,7 +152,7 @@ class Cell implements \Stringable
                 continue;
             }
 
-            $computedMethod = 'get'.ucfirst($name).'Property';
+            $computedMethod = 'get' . ucfirst($name) . 'Property';
 
             if (method_exists($this, $computedMethod)) {
                 $properties[$name] = $this->{$computedMethod}();

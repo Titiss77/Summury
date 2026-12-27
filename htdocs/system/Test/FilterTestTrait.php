@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Test;
 
+use Closure;
 use CodeIgniter\Exceptions\InvalidArgumentException;
 use CodeIgniter\Exceptions\RuntimeException;
 use CodeIgniter\Filters\Exceptions\FilterException;
@@ -24,7 +25,7 @@ use CodeIgniter\Router\RouteCollection;
 use Config\Filters as FiltersConfig;
 
 /**
- * Filter Test Trait.
+ * Filter Test Trait
  *
  * Provides functionality for testing
  * filters and their route associations.
@@ -34,16 +35,23 @@ use Config\Filters as FiltersConfig;
 trait FilterTestTrait
 {
     /**
-     * The active IncomingRequest or CLIRequest.
+     * Have the one-time classes been instantiated?
      *
-     * @var RequestInterface
+     * @var bool
+     */
+    private $doneFilterSetUp = false;
+
+    /**
+     * The active IncomingRequest or CLIRequest
+     *
+     * @var RequestInterface|null
      */
     protected $request;
 
     /**
-     * The active Response instance.
+     * The active Response instance
      *
-     * @var ResponseInterface
+     * @var ResponseInterface|null
      */
     protected $response;
 
@@ -52,14 +60,14 @@ trait FilterTestTrait
      * Extracted for access to aliases
      * during Filters::discoverFilters().
      *
-     * @var null|FiltersConfig
+     * @var FiltersConfig|null
      */
     protected $filtersConfig;
 
     /**
      * The prepared Filters library.
      *
-     * @var null|Filters
+     * @var Filters|null
      */
     protected $filters;
 
@@ -67,16 +75,9 @@ trait FilterTestTrait
      * The default App and discovered
      * routes to check for filters.
      *
-     * @var null|RouteCollection
+     * @var RouteCollection|null
      */
     protected $collection;
-
-    /**
-     * Have the one-time classes been instantiated?
-     *
-     * @var bool
-     */
-    private $doneFilterSetUp = false;
 
     // --------------------------------------------------------------------
     // Staging
@@ -87,7 +88,7 @@ trait FilterTestTrait
      */
     protected function setUpFilterTestTrait(): void
     {
-        if (true === $this->doneFilterSetUp) {
+        if ($this->doneFilterSetUp === true) {
             return;
         }
 
@@ -101,9 +102,7 @@ trait FilterTestTrait
         $this->filtersConfig ??= config(FiltersConfig::class);
         $this->filters ??= new Filters($this->filtersConfig, $this->request, $this->response);
 
-        if (null === $this->collection) {
-            $this->collection = service('routes')->loadRoutes();
-        }
+        $this->collection ??= service('routes')->loadRoutes();
 
         $this->doneFilterSetUp = true;
     }
@@ -119,13 +118,15 @@ trait FilterTestTrait
      * @param FilterInterface|string $filter   The filter instance, class, or alias
      * @param string                 $position "before" or "after"
      *
-     * @return \Closure(null|list<string>=): mixed
+     * @return Closure(list<string>|null=): mixed
      */
-    protected function getFilterCaller($filter, string $position): \Closure
+    protected function getFilterCaller($filter, string $position): Closure
     {
-        if (!in_array($position, ['before', 'after'], true)) {
-            throw new InvalidArgumentException('Invalid filter position passed: '.$position);
+        if (! in_array($position, ['before', 'after'], true)) {
+            throw new InvalidArgumentException('Invalid filter position passed: ' . $position);
         }
+
+        $filterInstances = [];
 
         if ($filter instanceof FilterInterface) {
             $filterInstances = [$filter];
@@ -133,8 +134,8 @@ trait FilterTestTrait
 
         if (is_string($filter)) {
             // Check for an alias (no namespace)
-            if (!str_contains($filter, '\\')) {
-                if (!isset($this->filtersConfig->aliases[$filter])) {
+            if (! str_contains($filter, '\\')) {
+                if (! isset($this->filtersConfig->aliases[$filter])) {
                     throw new RuntimeException("No filter found with alias '{$filter}'");
                 }
 
@@ -144,13 +145,11 @@ trait FilterTestTrait
                 $filterClasses = [$filter];
             }
 
-            $filterInstances = [];
-
             foreach ($filterClasses as $class) {
                 // Get an instance
                 $filter = new $class();
 
-                if (!$filter instanceof FilterInterface) {
+                if (! $filter instanceof FilterInterface) {
                     throw FilterException::forIncorrectInterface($filter::class);
                 }
 
@@ -160,7 +159,7 @@ trait FilterTestTrait
 
         $request = clone $this->request;
 
-        if ('before' === $position) {
+        if ($position === 'before') {
             return static function (?array $params = null) use ($filterInstances, $request) {
                 $result = null;
 
@@ -177,7 +176,7 @@ trait FilterTestTrait
                     if ($result instanceof ResponseInterface) {
                         return $result;
                     }
-                    if (empty($result)) {
+                    if (! is_string($result) || $result === '') {
                         continue;
                     }
                 }
@@ -218,15 +217,15 @@ trait FilterTestTrait
      */
     protected function getFiltersForRoute(string $route, string $position): array
     {
-        if (!in_array($position, ['before', 'after'], true)) {
-            throw new InvalidArgumentException('Invalid filter position passed:'.$position);
+        if (! in_array($position, ['before', 'after'], true)) {
+            throw new InvalidArgumentException('Invalid filter position passed:' . $position);
         }
 
         $this->filters->reset();
 
         $routeFilters = $this->collection->getFiltersForRoute($route);
 
-        if ([] !== $routeFilters) {
+        if ($routeFilters !== []) {
             $this->filters->enableFilters($routeFilters, $position);
         }
 
@@ -267,8 +266,10 @@ trait FilterTestTrait
      * @param string $route    The route to test
      * @param string $position "before" or "after"
      * @param string $alias    Alias for the anticipated filter
+     *
+     * @return void
      */
-    protected function assertNotFilter(string $route, string $position, string $alias): void
+    protected function assertNotFilter(string $route, string $position, string $alias)
     {
         $filters = $this->getFiltersForRoute($route, $position);
 
@@ -285,8 +286,10 @@ trait FilterTestTrait
      *
      * @param string $route    The route to test
      * @param string $position "before" or "after"
+     *
+     * @return void
      */
-    protected function assertHasFilters(string $route, string $position): void
+    protected function assertHasFilters(string $route, string $position)
     {
         $filters = $this->getFiltersForRoute($route, $position);
 
@@ -302,15 +305,17 @@ trait FilterTestTrait
      *
      * @param string $route    The route to test
      * @param string $position "before" or "after"
+     *
+     * @return void
      */
-    protected function assertNotHasFilters(string $route, string $position): void
+    protected function assertNotHasFilters(string $route, string $position)
     {
         $filters = $this->getFiltersForRoute($route, $position);
 
         $this->assertSame(
             [],
             $filters,
-            "Found filters for '{$route}' when none were expected: ".implode(', ', $filters).'.',
+            "Found filters for '{$route}' when none were expected: " . implode(', ', $filters) . '.',
         );
     }
 }

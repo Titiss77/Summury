@@ -17,39 +17,39 @@ namespace CodeIgniter\Database;
  * @template TConnection
  * @template TResult
  *
- * @property false|object|resource $connID
- * @property string                $DBDriver
+ * @property-read string                $DBDriver
+ * @property      false|object|resource $connID
  */
 interface ConnectionInterface
 {
     /**
      * Initializes the database connection/settings.
+     *
+     * @return void
      */
-    public function initialize(): void;
+    public function initialize();
 
     /**
      * Connect to the database.
      *
-     * @return false|object|resource
-     *
-     * @phpstan-return false|TConnection
+     * @return false|TConnection
      */
     public function connect(bool $persistent = false);
 
     /**
      * Create a persistent database connection.
      *
-     * @return false|object|resource
-     *
-     * @phpstan-return false|TConnection
+     * @return false|TConnection
      */
     public function persistentConnect();
 
     /**
      * Keep or establish the connection if no queries have been sent for
      * a length of time exceeding the server's idle timeout.
+     *
+     * @return void
      */
-    public function reconnect(): void;
+    public function reconnect();
 
     /**
      * Returns the actual connection object. If both a 'read' and 'write'
@@ -57,9 +57,7 @@ interface ConnectionInterface
      * get that connection. If you pass either alias in and only a single
      * connection is present, it must return the sole connection.
      *
-     * @return false|object|resource
-     *
-     * @phpstan-return false|TConnection
+     * @return false|TConnection
      */
     public function getConnection(?string $alias = null);
 
@@ -80,12 +78,12 @@ interface ConnectionInterface
      * Must return this format: ['code' => string|int, 'message' => string]
      * intval(code) === 0 means "no error".
      *
-     * @return array<string, int|string>
+     * @return array{code: int|string|null, message: string|null}
      */
     public function error(): array;
 
     /**
-     * The name of the platform in use (MySQLi, mssql, etc).
+     * The name of the platform in use (MySQLi, mssql, etc)
      */
     public function getPlatform(): string;
 
@@ -102,11 +100,9 @@ interface ConnectionInterface
      * Should automatically handle different connections for read/write
      * queries if needed.
      *
-     * @param null|array|string $binds
+     * @param array<array-key, mixed>|string|null $binds
      *
-     * @return BaseResult|bool|Query
-     *
-     * @phpstan-return BaseResult<TConnection, TResult>|bool|Query
+     * @return BaseResult<TConnection, TResult>|bool|Query
      */
     public function query(string $sql, $binds = null);
 
@@ -115,18 +111,16 @@ interface ConnectionInterface
      * is performed, nor are transactions handled. Simply takes a raw
      * query string and returns the database-specific result id.
      *
-     * @return false|object|resource
-     *
-     * @phpstan-return false|TResult
+     * @return false|TResult
      */
     public function simpleQuery(string $sql);
 
     /**
      * Returns an instance of the query builder for this connection.
      *
-     * @param array|string $tableName table name
+     * @param array<array-key, string>|string $tableName Table name.
      *
-     * @return BaseBuilder builder
+     * @return BaseBuilder Builder.
      */
     public function table($tableName);
 
@@ -138,16 +132,14 @@ interface ConnectionInterface
     public function getLastQuery();
 
     /**
-     * "Smart" Escaping.
+     * "Smart" Escaping
      *
      * Escapes data based on type.
      * Sets boolean and null types.
      *
-     * @param null|array|bool|float|int|object|string $str
+     * @param mixed $str
      *
-     * @return array|float|int|string
-     *
-     * @phpstan-return ($str is array ? array : float|int|string)
+     * @return ($str is array ? array<array-key, mixed> : float|int|string)
      */
     public function escape($str);
 
@@ -155,9 +147,9 @@ interface ConnectionInterface
      * Allows for custom calls to the database engine that are not
      * supported through our database layer.
      *
-     * @param array ...$params
+     * @param mixed ...$params
      *
-     * @return null|array|bool|float|int|object|resource|string
+     * @return mixed
      */
     public function callFunction(string $functionName, ...$params);
 

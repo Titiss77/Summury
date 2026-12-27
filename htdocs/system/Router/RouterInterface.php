@@ -30,16 +30,16 @@ interface RouterInterface
     /**
      * Finds the controller method corresponding to the URI.
      *
-     * @param null|string $uri URI path relative to baseURL
+     * @param string|null $uri URI path relative to baseURL
      *
-     * @return (\Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
+     * @return (Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
      */
     public function handle(?string $uri = null);
 
     /**
      * Returns the name of the matched controller.
      *
-     * @return (\Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
+     * @return (Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
      */
     public function controllerName();
 
@@ -55,7 +55,7 @@ interface RouterInterface
      * during the parsing process as an array, ready to send to
      * instance->method(...$params).
      *
-     * @return array
+     * @return list<string>
      */
     public function params();
 

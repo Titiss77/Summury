@@ -14,35 +14,36 @@ declare(strict_types=1);
 namespace CodeIgniter\Encryption;
 
 use CodeIgniter\Encryption\Exceptions\EncryptionException;
+use SensitiveParameter;
 
 /**
- * CodeIgniter Encryption Handler.
+ * CodeIgniter Encryption Handler
  *
  * Provides two-way keyed encryption
  */
 interface EncrypterInterface
 {
     /**
-     * Encrypt - convert plaintext into ciphertext.
+     * Encrypt - convert plaintext into ciphertext
      *
-     * @param string            $data   Input data
-     * @param null|array|string $params Overridden parameters, specifically the key
+     * @param string                           $data   Input data
+     * @param array<string, mixed>|string|null $params Overridden parameters, specifically the key
      *
      * @return string
      *
      * @throws EncryptionException
      */
-    public function encrypt($data, $params = null);
+    public function encrypt(#[SensitiveParameter] $data, #[SensitiveParameter] $params = null);
 
     /**
-     * Decrypt - convert ciphertext into plaintext.
+     * Decrypt - convert ciphertext into plaintext
      *
-     * @param string            $data   Encrypted data
-     * @param null|array|string $params Overridden parameters, specifically the key
+     * @param string                           $data   Encrypted data
+     * @param array<string, mixed>|string|null $params Overridden parameters, specifically the key
      *
      * @return string
      *
      * @throws EncryptionException
      */
-    public function decrypt($data, $params = null);
+    public function decrypt($data, #[SensitiveParameter] $params = null);
 }

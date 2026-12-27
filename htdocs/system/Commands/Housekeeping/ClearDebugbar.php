@@ -17,7 +17,7 @@ use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 
 /**
- * ClearDebugbar Command.
+ * ClearDebugbar Command
  */
 class ClearDebugbar extends BaseCommand
 {
@@ -30,14 +30,14 @@ class ClearDebugbar extends BaseCommand
     protected $group = 'Housekeeping';
 
     /**
-     * The Command's name.
+     * The Command's name
      *
      * @var string
      */
     protected $name = 'debugbar:clear';
 
     /**
-     * The Command's usage.
+     * The Command's usage
      *
      * @var string
      */
@@ -53,20 +53,18 @@ class ClearDebugbar extends BaseCommand
     /**
      * Actually runs the command.
      */
-    public function run(array $params): void
+    public function run(array $params)
     {
         helper('filesystem');
 
-        if (!delete_files(WRITEPATH.'debugbar', false, true)) {
-            // @codeCoverageIgnoreStart
+        if (! delete_files(WRITEPATH . 'debugbar', false, true)) {
             CLI::error('Error deleting the debugbar JSON files.');
-            CLI::newLine();
 
-            return;
-            // @codeCoverageIgnoreEnd
+            return EXIT_ERROR;
         }
 
         CLI::write('Debugbar cleared.', 'green');
-        CLI::newLine();
+
+        return EXIT_SUCCESS;
     }
 }

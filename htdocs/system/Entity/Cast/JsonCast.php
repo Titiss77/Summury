@@ -14,9 +14,11 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 use CodeIgniter\Entity\Exceptions\CastException;
+use JsonException;
+use stdClass;
 
 /**
- * Class JsonCast.
+ * @extends BaseCast<mixed, string>
  */
 class JsonCast extends BaseCast
 {
@@ -24,7 +26,7 @@ class JsonCast extends BaseCast
     {
         $associative = in_array('array', $params, true);
 
-        $tmp = null !== $value ? ($associative ? [] : new \stdClass()) : null;
+        $tmp = $value !== null ? ($associative ? [] : new stdClass()) : null;
 
         if (function_exists('json_decode')
             && (
@@ -36,7 +38,7 @@ class JsonCast extends BaseCast
         ) {
             try {
                 $tmp = json_decode($value, $associative, 512, JSON_THROW_ON_ERROR);
-            } catch (\JsonException $e) {
+            } catch (JsonException $e) {
                 throw CastException::forInvalidJsonFormat($e->getCode());
             }
         }
@@ -49,7 +51,7 @@ class JsonCast extends BaseCast
         if (function_exists('json_encode')) {
             try {
                 $value = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            } catch (\JsonException $e) {
+            } catch (JsonException $e) {
                 throw CastException::forInvalidJsonFormat($e->getCode());
             }
         }

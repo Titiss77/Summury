@@ -16,6 +16,8 @@ namespace CodeIgniter\CLI;
 use CodeIgniter\Autoloader\FileLocatorInterface;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Log\Logger;
+use ReflectionClass;
+use ReflectionException;
 
 /**
  * Core functionality for running, listing, etc commands.
@@ -39,9 +41,9 @@ class Commands
     protected $logger;
 
     /**
-     * Constructor.
+     * Constructor
      *
-     * @param null|Logger $logger
+     * @param Logger|null $logger
      */
     public function __construct($logger = null)
     {
@@ -50,22 +52,20 @@ class Commands
     }
 
     /**
-     * Runs a command given.
+     * Runs a command given
      *
-     * @param array<int|string, null|string> $params
+     * @param array<array-key, string|null> $params
      *
      * @return int Exit code
      */
     public function run(string $command, array $params)
     {
-        if (!$this->verifyCommand($command, $this->commands)) {
+        if (! $this->verifyCommand($command, $this->commands)) {
             return EXIT_ERROR;
         }
 
-        // The file would have already been loaded during the
-        // createCommandList function...
         $className = $this->commands[$command]['class'];
-        $class = new $className($this->logger, $this);
+        $class     = new $className($this->logger, $this);
 
         Events::trigger('pre_command');
 
@@ -89,53 +89,51 @@ class Commands
     /**
      * Discovers all commands in the framework and within user code,
      * and collects instances of them to work with.
+     *
+     * @return void
      */
-    public function discoverCommands(): void
+    public function discoverCommands()
     {
-        if ([] !== $this->commands) {
+        if ($this->commands !== []) {
             return;
         }
 
         /** @var FileLocatorInterface */
         $locator = service('locator');
-        $files = $locator->listFiles('Commands/');
+        $files   = $locator->listFiles('Commands/');
 
-        // If no matching command files were found, bail
-        // This should never happen in unit testing.
-        if ([] === $files) {
-            return; // @codeCoverageIgnore
+        if ($files === []) {
+            return;
         }
 
-        // Loop over each file checking to see if a command with that
-        // alias exists in the class.
         foreach ($files as $file) {
             /** @var class-string<BaseCommand>|false */
             $className = $locator->findQualifiedNameFromPath($file);
 
-            if (false === $className || !class_exists($className)) {
+            if ($className === false || ! class_exists($className)) {
                 continue;
             }
 
             try {
-                $class = new \ReflectionClass($className);
+                $class = new ReflectionClass($className);
 
-                if (!$class->isInstantiable() || !$class->isSubclassOf(BaseCommand::class)) {
+                if (! $class->isInstantiable() || ! $class->isSubclassOf(BaseCommand::class)) {
                     continue;
                 }
 
                 $class = new $className($this->logger, $this);
 
-                if (isset($class->group) && !isset($this->commands[$class->name])) {
+                if ($class->group !== null && ! isset($this->commands[$class->name])) {
                     $this->commands[$class->name] = [
-                        'class' => $className,
-                        'file' => $file,
-                        'group' => $class->group,
+                        'class'       => $className,
+                        'file'        => $file,
+                        'group'       => $class->group,
                         'description' => $class->description,
                     ];
                 }
 
                 unset($class);
-            } catch (\ReflectionException $e) {
+            } catch (ReflectionException $e) {
                 $this->logger->error($e->getMessage());
             }
         }
@@ -156,20 +154,19 @@ class Commands
         }
 
         $message = lang('CLI.commandNotFound', [$command]);
+
         $alternatives = $this->getCommandAlternatives($command, $commands);
 
-        if ([] !== $alternatives) {
-            if (1 === count($alternatives)) {
-                $message .= "\n\n".lang('CLI.altCommandSingular')."\n    ";
-            } else {
-                $message .= "\n\n".lang('CLI.altCommandPlural')."\n    ";
-            }
-
-            $message .= implode("\n    ", $alternatives);
+        if ($alternatives !== []) {
+            $message = sprintf(
+                "%s\n\n%s\n    %s",
+                $message,
+                count($alternatives) === 1 ? lang('CLI.altCommandSingular') : lang('CLI.altCommandPlural'),
+                implode("\n    ", $alternatives),
+            );
         }
 
         CLI::error($message);
-        CLI::newLine();
 
         return false;
     }

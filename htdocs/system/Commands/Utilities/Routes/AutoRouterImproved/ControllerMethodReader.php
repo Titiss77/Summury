@@ -14,27 +14,27 @@ declare(strict_types=1);
 namespace CodeIgniter\Commands\Utilities\Routes\AutoRouterImproved;
 
 use Config\Routing;
+use ReflectionClass;
+use ReflectionMethod;
 
 /**
  * Reads a controller and returns a list of auto route listing.
- *
- * @see ControllerMethodReaderTest
  */
-final class ControllerMethodReader
+final readonly class ControllerMethodReader
 {
-    private readonly bool $translateURIDashes;
-    private readonly bool $translateUriToCamelCase;
+    private bool $translateURIDashes;
+    private bool $translateUriToCamelCase;
 
     /**
      * @param string       $namespace   the default namespace
      * @param list<string> $httpMethods
      */
     public function __construct(
-        private readonly string $namespace,
-        private readonly array $httpMethods,
+        private string $namespace,
+        private array $httpMethods,
     ) {
-        $config = config(Routing::class);
-        $this->translateURIDashes = $config->translateURIDashes;
+        $config                        = config(Routing::class);
+        $this->translateURIDashes      = $config->translateURIDashes;
         $this->translateUriToCamelCase = $config->translateUriToCamelCase;
     }
 
@@ -43,23 +43,23 @@ final class ControllerMethodReader
      *
      * @param class-string $class
      *
-     * @return list<array<string, array|string>>
+     * @return list<array{method: string, route: string, route_params: string, handler: string, params: array<string, bool>}>
      */
     public function read(string $class, string $defaultController = 'Home', string $defaultMethod = 'index'): array
     {
-        $reflection = new \ReflectionClass($class);
+        $reflection = new ReflectionClass($class);
 
         if ($reflection->isAbstract()) {
             return [];
         }
 
-        $classname = $reflection->getName();
+        $classname      = $reflection->getName();
         $classShortname = $reflection->getShortName();
 
-        $output = [];
+        $output     = [];
         $classInUri = $this->convertClassNameToUri($classname);
 
-        foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             $methodName = $method->getName();
 
             foreach ($this->httpMethods as $httpVerb) {
@@ -79,7 +79,7 @@ final class ControllerMethodReader
                             $method,
                         );
 
-                        if ([] !== $routeForDefaultController) {
+                        if ($routeForDefaultController !== []) {
                             // The controller is the default controller. It only
                             // has a route for the default method. Other methods
                             // will not be routed even if they exist.
@@ -92,32 +92,32 @@ final class ControllerMethodReader
 
                         // Route for the default method.
                         $output[] = [
-                            'method' => $httpVerb,
-                            'route' => $classInUri,
+                            'method'       => $httpVerb,
+                            'route'        => $classInUri,
                             'route_params' => $routeParams,
-                            'handler' => '\\'.$classname.'::'.$methodName,
-                            'params' => $params,
+                            'handler'      => '\\' . $classname . '::' . $methodName,
+                            'params'       => $params,
                         ];
 
                         continue;
                     }
 
-                    $route = $classInUri.'/'.$methodInUri;
+                    $route = $classInUri . '/' . $methodInUri;
 
                     [$params, $routeParams] = $this->getParameters($method);
 
                     // If it is the default controller, the method will not be
                     // routed.
                     if ($classShortname === $defaultController) {
-                        $route = 'x '.$route;
+                        $route = 'x ' . $route;
                     }
 
                     $output[] = [
-                        'method' => $httpVerb,
-                        'route' => $route,
+                        'method'       => $httpVerb,
+                        'route'        => $route,
                         'route_params' => $routeParams,
-                        'handler' => '\\'.$classname.'::'.$methodName,
-                        'params' => $params,
+                        'handler'      => '\\' . $classname . '::' . $methodName,
+                        'params'       => $params,
                     ];
                 }
             }
@@ -126,11 +126,14 @@ final class ControllerMethodReader
         return $output;
     }
 
-    private function getParameters(\ReflectionMethod $method): array
+    /**
+     * @return array{array<string, bool>, string}
+     */
+    private function getParameters(ReflectionMethod $method): array
     {
-        $params = [];
+        $params      = [];
         $routeParams = '';
-        $refParams = $method->getParameters();
+        $refParams   = $method->getParameters();
 
         foreach ($refParams as $param) {
             $required = true;
@@ -157,16 +160,16 @@ final class ControllerMethodReader
     private function convertClassNameToUri(string $classname): string
     {
         // remove the namespace
-        $pattern = '/'.preg_quote($this->namespace, '/').'/';
-        $class = ltrim(preg_replace($pattern, '', $classname), '\\');
+        $pattern = '/' . preg_quote($this->namespace, '/') . '/';
+        $class   = ltrim(preg_replace($pattern, '', $classname), '\\');
 
         $classParts = explode('\\', $class);
-        $classPath = '';
+        $classPath  = '';
 
         foreach ($classParts as $part) {
             // make the first letter lowercase, because auto routing makes
             // the URI path's first letter uppercase and search the controller
-            $classPath .= lcfirst($part).'/';
+            $classPath .= lcfirst($part) . '/';
         }
 
         $classUri = rtrim($classPath, '/');
@@ -212,27 +215,27 @@ final class ControllerMethodReader
         string $classname,
         string $methodName,
         string $httpVerb,
-        \ReflectionMethod $method,
+        ReflectionMethod $method,
     ): array {
         $output = [];
 
         if ($classShortname === $defaultController) {
-            $pattern = '#'.preg_quote(lcfirst($defaultController), '#').'\z#';
+            $pattern                = '#' . preg_quote(lcfirst($defaultController), '#') . '\z#';
             $routeWithoutController = rtrim(preg_replace($pattern, '', $uriByClass), '/');
-            $routeWithoutController = '' !== $routeWithoutController && '0' !== $routeWithoutController ? $routeWithoutController : '/';
+            $routeWithoutController = $routeWithoutController !== '' && $routeWithoutController !== '0' ? $routeWithoutController : '/';
 
             [$params, $routeParams] = $this->getParameters($method);
 
-            if ('/' === $routeWithoutController && '' !== $routeParams) {
+            if ($routeWithoutController === '/' && $routeParams !== '') {
                 $routeWithoutController = '';
             }
 
             $output[] = [
-                'method' => $httpVerb,
-                'route' => $routeWithoutController,
+                'method'       => $httpVerb,
+                'route'        => $routeWithoutController,
                 'route_params' => $routeParams,
-                'handler' => '\\'.$classname.'::'.$methodName,
-                'params' => $params,
+                'handler'      => '\\' . $classname . '::' . $methodName,
+                'params'       => $params,
             ];
         }
 

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 /**
- * Class BooleanCast.
+ * @extends BaseCast<bool, mixed>
  */
 class BooleanCast extends BaseCast
 {

@@ -17,9 +17,7 @@ use CodeIgniter\Cookie\CookieStore;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
 
 /**
- * Handle a redirect response.
- *
- * @see RedirectResponseTest
+ * Handle a redirect response
  */
 class RedirectResponse extends Response
 {
@@ -28,7 +26,7 @@ class RedirectResponse extends Response
      * If no code is provided it will be automatically determined.
      *
      * @param string   $uri  The URI path (relative to baseURL) to redirect to
-     * @param null|int $code HTTP status code
+     * @param int|null $code HTTP status code
      *
      * @return $this
      */
@@ -36,7 +34,7 @@ class RedirectResponse extends Response
     {
         // If it appears to be a relative URL, then convert to full URL
         // for better security.
-        if (!str_starts_with($uri, 'http')) {
+        if (! str_starts_with($uri, 'http')) {
             $uri = site_url($uri);
         }
 
@@ -47,7 +45,8 @@ class RedirectResponse extends Response
      * Sets the URI to redirect to but as a reverse-routed or named route
      * instead of a raw URI.
      *
-     * @param string $route Route name or Controller::method
+     * @param string           $route  Route name or Controller::method
+     * @param list<int|string> $params
      *
      * @return $this
      *
@@ -59,7 +58,7 @@ class RedirectResponse extends Response
 
         $route = service('routes')->reverseRoute($route, ...$params);
 
-        if (!$route) {
+        if (! $route) {
             throw HTTPException::forInvalidRedirectRoute($namedRoute);
         }
 
@@ -93,8 +92,8 @@ class RedirectResponse extends Response
     {
         $session = service('session');
         $session->setFlashdata('_ci_old_input', [
-            'get' => $_GET ?? [], // @phpstan-ignore nullCoalesce.variable
-            'post' => $_POST ?? [], // @phpstan-ignore nullCoalesce.variable
+            'get'  => service('superglobals')->getGetArray(),
+            'post' => service('superglobals')->getPostArray(),
         ]);
 
         $this->withErrors();
@@ -103,9 +102,28 @@ class RedirectResponse extends Response
     }
 
     /**
+     * Sets validation errors in the session.
+     *
+     * If the validation has any errors, transmit those back
+     * so they can be displayed when the validation is handled
+     * within a method different than displaying the form.
+     */
+    private function withErrors(): self
+    {
+        $validation = service('validation');
+
+        if ($validation->getErrors() !== []) {
+            service('session')->setFlashdata('_ci_validation_errors', $validation->getErrors());
+        }
+
+        return $this;
+    }
+
+    /**
      * Adds a key and message to the session as Flashdata.
      *
-     * @param array|string $message
+     * @param array|string                   $message
+     * @param array<array-key, mixed>|string $message
      *
      * @return $this
      */
@@ -149,26 +167,6 @@ class RedirectResponse extends Response
                     $this->addHeader($name, $header->getValue());
                 }
             }
-        }
-
-        return $this;
-    }
-
-    /**
-     * Sets validation errors in the session.
-     *
-     * If the validation has any errors, transmit those back
-     * so they can be displayed when the validation is handled
-     * within a method different than displaying the form.
-     *
-     * @return $this
-     */
-    private function withErrors(): self
-    {
-        $validation = service('validation');
-
-        if ([] !== $validation->getErrors()) {
-            service('session')->setFlashdata('_ci_validation_errors', $validation->getErrors());
         }
 
         return $this;

@@ -32,11 +32,13 @@ class WincacheHandler extends BaseHandler
         $this->prefix = $config->prefix;
     }
 
-    public function initialize(): void {}
-
-    public function get(string $key)
+    public function initialize(): void
     {
-        $key = static::validateKey($key, $this->prefix);
+    }
+
+    public function get(string $key): mixed
+    {
+        $key     = static::validateKey($key, $this->prefix);
         $success = false;
 
         $data = wincache_ucache_get($key, $success);
@@ -45,70 +47,71 @@ class WincacheHandler extends BaseHandler
         return $success ? $data : null;
     }
 
-    public function save(string $key, $value, int $ttl = 60)
+    public function save(string $key, mixed $value, int $ttl = 60): bool
     {
         $key = static::validateKey($key, $this->prefix);
 
         return wincache_ucache_set($key, $value, $ttl);
     }
 
-    public function delete(string $key)
+    public function delete(string $key): bool
     {
         $key = static::validateKey($key, $this->prefix);
 
         return wincache_ucache_delete($key);
     }
 
-    /**
-     * @return never
-     */
-    public function deleteMatching(string $pattern)
+    public function deleteMatching(string $pattern): never
     {
         throw new BadMethodCallException('The deleteMatching method is not implemented for Wincache. You must select File, Redis or Predis handlers to use it.');
     }
 
-    public function increment(string $key, int $offset = 1)
+    public function increment(string $key, int $offset = 1): bool
     {
         $key = static::validateKey($key, $this->prefix);
 
-        return wincache_ucache_inc($key, $offset);
+        $result = wincache_ucache_inc($key, $offset);
+
+        return $result !== false;
     }
 
-    public function decrement(string $key, int $offset = 1)
+    public function decrement(string $key, int $offset = 1): bool
     {
         $key = static::validateKey($key, $this->prefix);
 
-        return wincache_ucache_dec($key, $offset);
+        $result = wincache_ucache_dec($key, $offset);
+
+        return $result !== false;
     }
 
-    public function clean()
+    public function clean(): bool
     {
         return wincache_ucache_clear();
     }
 
-    public function getCacheInfo()
+    public function getCacheInfo(): array|false
     {
         return wincache_ucache_info(true);
     }
 
-    public function getMetaData(string $key)
+    public function getMetaData(string $key): ?array
     {
         $key = static::validateKey($key, $this->prefix);
 
         if ($stored = wincache_ucache_info(false, $key)) {
-            $age = $stored['ucache_entries'][1]['age_seconds'];
-            $ttl = $stored['ucache_entries'][1]['ttl_seconds'];
+            $age      = $stored['ucache_entries'][1]['age_seconds'];
+            $ttl      = $stored['ucache_entries'][1]['ttl_seconds'];
             $hitcount = $stored['ucache_entries'][1]['hitcount'];
 
             return [
-                'expire' => $ttl > 0 ? Time::now()->getTimestamp() + $ttl : null,
+                'expire'   => $ttl > 0 ? Time::now()->getTimestamp() + $ttl : null,
                 'hitcount' => $hitcount,
-                'age' => $age,
-                'ttl' => $ttl,
+                'age'      => $age,
+                'ttl'      => $ttl,
             ];
         }
 
-        return false; // @TODO This will return null in a future release
+        return null;
     }
 
     public function isSupported(): bool

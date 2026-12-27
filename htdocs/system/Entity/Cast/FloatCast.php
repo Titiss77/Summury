@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 /**
- * Class FloatCast.
+ * @extends BaseCast<float, mixed>
  */
 class FloatCast extends BaseCast
 {

@@ -13,16 +13,18 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Cookie;
 
+use ArrayIterator;
 use CodeIgniter\Cookie\Exceptions\CookieException;
+use Countable;
+use IteratorAggregate;
+use Traversable;
 
 /**
  * The CookieStore object represents an immutable collection of `Cookie` value objects.
  *
- * @implements \IteratorAggregate<string, Cookie>
- *
- * @see CookieStoreTest
+ * @implements IteratorAggregate<string, Cookie>
  */
-class CookieStore implements \Countable, \IteratorAggregate
+class CookieStore implements Countable, IteratorAggregate
 {
     /**
      * The cookie collection.
@@ -30,6 +32,31 @@ class CookieStore implements \Countable, \IteratorAggregate
      * @var array<string, Cookie>
      */
     protected $cookies = [];
+
+    /**
+     * Creates a CookieStore from an array of `Set-Cookie` headers.
+     *
+     * @param list<string> $headers
+     *
+     * @return static
+     *
+     * @throws CookieException
+     */
+    public static function fromCookieHeaders(array $headers, bool $raw = false)
+    {
+        /** @var list<Cookie> $cookies */
+        $cookies = array_filter(array_map(static function (string $header) use ($raw) {
+            try {
+                return Cookie::fromHeaderString($header, $raw);
+            } catch (CookieException $e) {
+                log_message('error', (string) $e);
+
+                return false;
+            }
+        }, $headers));
+
+        return new static($cookies);
+    }
 
     /**
      * @param array<array-key, Cookie> $cookies
@@ -46,46 +73,19 @@ class CookieStore implements \Countable, \IteratorAggregate
     }
 
     /**
-     * Creates a CookieStore from an array of `Set-Cookie` headers.
-     *
-     * @param list<string> $headers
-     *
-     * @return static
-     *
-     * @throws CookieException
-     */
-    public static function fromCookieHeaders(array $headers, bool $raw = false)
-    {
-        /**
-         * @var list<Cookie> $cookies
-         */
-        $cookies = array_filter(array_map(static function (string $header) use ($raw) {
-            try {
-                return Cookie::fromHeaderString($header, $raw);
-            } catch (CookieException $e) {
-                log_message('error', (string) $e);
-
-                return false;
-            }
-        }, $headers));
-
-        return new static($cookies);
-    }
-
-    /**
      * Checks if a `Cookie` object identified by name and
      * prefix is present in the collection.
      */
     public function has(string $name, string $prefix = '', ?string $value = null): bool
     {
-        $name = $prefix.$name;
+        $name = $prefix . $name;
 
         foreach ($this->cookies as $cookie) {
             if ($cookie->getPrefixedName() !== $name) {
                 continue;
             }
 
-            if (null === $value) {
+            if ($value === null) {
                 return true; // for BC
             }
 
@@ -103,7 +103,7 @@ class CookieStore implements \Countable, \IteratorAggregate
      */
     public function get(string $name, string $prefix = ''): Cookie
     {
-        $name = $prefix.$name;
+        $name = $prefix . $name;
 
         foreach ($this->cookies as $cookie) {
             if ($cookie->getPrefixedName() === $name) {
@@ -143,7 +143,7 @@ class CookieStore implements \Countable, \IteratorAggregate
     {
         $default = Cookie::setDefaults();
 
-        $id = implode(';', [$prefix.$name, $default['path'], $default['domain']]);
+        $id = implode(';', [$prefix . $name, $default['path'], $default['domain']]);
 
         $store = clone $this;
 
@@ -185,15 +185,17 @@ class CookieStore implements \Countable, \IteratorAggregate
     /**
      * Gets the iterator for the cookie collection.
      *
-     * @return \Traversable<string, Cookie>
+     * @return Traversable<string, Cookie>
      */
-    public function getIterator(): \Traversable
+    public function getIterator(): Traversable
     {
-        return new \ArrayIterator($this->cookies);
+        return new ArrayIterator($this->cookies);
     }
 
     /**
      * Validates all cookies passed to be instances of Cookie.
+     *
+     * @param array<array-key, Cookie> $cookies
      *
      * @throws CookieException
      */
@@ -202,7 +204,7 @@ class CookieStore implements \Countable, \IteratorAggregate
         foreach ($cookies as $index => $cookie) {
             $type = get_debug_type($cookie);
 
-            if (!$cookie instanceof Cookie) {
+            if (! $cookie instanceof Cookie) {
                 throw CookieException::forInvalidCookieInstance([static::class, Cookie::class, $type, $index]);
             }
         }

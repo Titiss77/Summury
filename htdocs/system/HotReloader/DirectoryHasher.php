@@ -15,11 +15,12 @@ namespace CodeIgniter\HotReloader;
 
 use CodeIgniter\Exceptions\FrameworkException;
 use Config\Toolbar;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * @internal
- *
- * @see DirectoryHasherTest
  */
 final class DirectoryHasher
 {
@@ -37,6 +38,8 @@ final class DirectoryHasher
     /**
      * Generates an array of md5 hashes for all directories that are
      * watched by the Hot Reloader, as defined in the Config\Toolbar.
+     *
+     * @return array<string, string>
      */
     public function hashApp(): array
     {
@@ -45,8 +48,8 @@ final class DirectoryHasher
         $watchedDirectories = config(Toolbar::class)->watchedDirectories;
 
         foreach ($watchedDirectories as $directory) {
-            if (is_dir(ROOTPATH.$directory)) {
-                $hashes[$directory] = $this->hashDirectory(ROOTPATH.$directory);
+            if (is_dir(ROOTPATH . $directory)) {
+                $hashes[$directory] = $this->hashDirectory(ROOTPATH . $directory);
             }
         }
 
@@ -59,21 +62,23 @@ final class DirectoryHasher
      */
     public function hashDirectory(string $path): string
     {
-        if (!is_dir($path)) {
+        if (! is_dir($path)) {
             throw FrameworkException::forInvalidDirectory($path);
         }
 
-        $directory = new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS);
-        $filter = new IteratorFilter($directory);
-        $iterator = new \RecursiveIteratorIterator($filter);
+        $directory = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
+        $filter    = new IteratorFilter($directory);
+        $iterator  = new RecursiveIteratorIterator($filter);
 
         $hashes = [];
 
         foreach ($iterator as $file) {
             if ($file->isFile()) {
-                $hashes[] = md5_file($file->getRealPath());
+                $hashes[$file->getRealPath()] = md5_file($file->getRealPath());
             }
         }
+
+        ksort($hashes);
 
         return md5(implode('', $hashes));
     }

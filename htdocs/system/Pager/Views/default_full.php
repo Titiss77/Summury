@@ -2,44 +2,46 @@
 
 use CodeIgniter\Pager\PagerRenderer;
 
-// @var PagerRenderer $pager
+/**
+ * @var PagerRenderer $pager
+ */
 $pager->setSurroundCount(2);
 ?>
 
-<nav aria-label="<?php echo lang('Pager.pageNavigation'); ?>">
+<nav aria-label="<?= lang('Pager.pageNavigation') ?>">
 	<ul class="pagination">
-		<?php if ($pager->hasPrevious()) { ?>
+		<?php if ($pager->hasPrevious()) : ?>
 			<li>
-				<a href="<?php echo $pager->getFirst(); ?>" aria-label="<?php echo lang('Pager.first'); ?>">
-					<span aria-hidden="true"><?php echo lang('Pager.first'); ?></span>
+				<a href="<?= $pager->getFirst() ?>" aria-label="<?= lang('Pager.first') ?>">
+					<span aria-hidden="true"><?= lang('Pager.first') ?></span>
 				</a>
 			</li>
 			<li>
-				<a href="<?php echo $pager->getPrevious(); ?>" aria-label="<?php echo lang('Pager.previous'); ?>">
-					<span aria-hidden="true"><?php echo lang('Pager.previous'); ?></span>
+				<a href="<?= $pager->getPrevious() ?>" aria-label="<?= lang('Pager.previous') ?>">
+					<span aria-hidden="true"><?= lang('Pager.previous') ?></span>
 				</a>
 			</li>
-		<?php } ?>
+		<?php endif ?>
 
-		<?php foreach ($pager->links() as $link) { ?>
-			<li <?php echo $link['active'] ? 'class="active"' : ''; ?>>
-				<a href="<?php echo $link['uri']; ?>">
-					<?php echo $link['title']; ?>
+		<?php foreach ($pager->links() as $link) : ?>
+			<li <?= $link['active'] ? 'class="active"' : '' ?>>
+				<a href="<?= $link['uri'] ?>">
+					<?= $link['title'] ?>
 				</a>
 			</li>
-		<?php } ?>
+		<?php endforeach ?>
 
-		<?php if ($pager->hasNext()) { ?>
+		<?php if ($pager->hasNext()) : ?>
 			<li>
-				<a href="<?php echo $pager->getNext(); ?>" aria-label="<?php echo lang('Pager.next'); ?>">
-					<span aria-hidden="true"><?php echo lang('Pager.next'); ?></span>
+				<a href="<?= $pager->getNext() ?>" aria-label="<?= lang('Pager.next') ?>">
+					<span aria-hidden="true"><?= lang('Pager.next') ?></span>
 				</a>
 			</li>
 			<li>
-				<a href="<?php echo $pager->getLast(); ?>" aria-label="<?php echo lang('Pager.last'); ?>">
-					<span aria-hidden="true"><?php echo lang('Pager.last'); ?></span>
+				<a href="<?= $pager->getLast() ?>" aria-label="<?= lang('Pager.last') ?>">
+					<span aria-hidden="true"><?= lang('Pager.last') ?></span>
 				</a>
 			</li>
-		<?php } ?>
+		<?php endif ?>
 	</ul>
 </nav>

@@ -12,32 +12,43 @@ declare(strict_types=1);
  */
 
 use CodeIgniter\Cookie\Cookie;
-use CodeIgniter\HTTP\IncomingRequest;
-use CodeIgniter\HTTP\Response;
 use Config\Cookie as CookieConfig;
 
 // =============================================================================
 // CodeIgniter Cookie Helpers
 // =============================================================================
 
-if (!function_exists('set_cookie')) {
+if (! function_exists('set_cookie')) {
     /**
-     * Set cookie.
+     * Set cookie
      *
      * Accepts seven parameters, or you can submit an associative
      * array in the first parameter containing all the values.
+     * ['', 'value', 'expire', '', '', '', '', '', 'name']
      *
-     * @param array|Cookie|string $name     Cookie name / array containing binds / Cookie object
-     * @param string              $value    The value of the cookie
-     * @param int                 $expire   The number of seconds until expiration
-     * @param string              $domain   For site-wide cookie. Usually: .yourdomain.com
-     * @param string              $path     The cookie path
-     * @param string              $prefix   The cookie prefix ('': the default prefix)
-     * @param null|bool           $secure   True makes the cookie secure
-     * @param null|bool           $httpOnly True makes the cookie accessible via http(s) only (no javascript)
-     * @param null|string         $sameSite The cookie SameSite value
+     * @param array{
+     *   name?: string,
+     *   value?: string,
+     *   prefix?: string,
+     *   max-age?: int|numeric-string,
+     *   expire?: DateTimeInterface|int|string,
+     *   path?: string,
+     *   domain?: string,
+     *   secure?: bool,
+     *   httponly?: bool,
+     *   samesite?: string,
+     *   raw?: bool
+     *  }|Cookie|string $name     Cookie name / array containing binds / Cookie object
+     * @param string      $value    The value of the cookie
+     * @param int         $expire   The number of seconds until expiration
+     * @param string      $domain   For site-wide cookie. Usually: .yourdomain.com
+     * @param string      $path     The cookie path
+     * @param string      $prefix   The cookie prefix ('': the default prefix)
+     * @param bool|null   $secure   True makes the cookie secure
+     * @param bool|null   $httpOnly True makes the cookie accessible via http(s) only (no javascript)
+     * @param string|null $sameSite The cookie SameSite value
      *
-     * @see Response::setCookie()
+     * @see \CodeIgniter\HTTP\Response::setCookie()
      */
     function set_cookie(
         $name,
@@ -55,44 +66,44 @@ if (!function_exists('set_cookie')) {
     }
 }
 
-if (!function_exists('get_cookie')) {
+if (! function_exists('get_cookie')) {
     /**
-     * Fetch an item from the $_COOKIE array.
+     * Fetch an item from the $_COOKIE array
      *
      * @param string      $index
-     * @param null|string $prefix Cookie name prefix.
+     * @param string|null $prefix Cookie name prefix.
      *                            '': the prefix in Config\Cookie
      *                            null: no prefix
      *
-     * @return null|array|string
+     * @return array<string, mixed>|string|null
      *
-     * @see IncomingRequest::getCookie()
+     * @see \CodeIgniter\HTTP\IncomingRequest::getCookie()
      */
-    function get_cookie($index, bool $xssClean = false, ?string $prefix = '')
+    function get_cookie($index, bool $xssClean = false, ?string $prefix = ''): array|string|null
     {
-        if ('' === $prefix) {
+        if ($prefix === '') {
             $cookie = config(CookieConfig::class);
 
             $prefix = $cookie->prefix;
         }
 
         $request = service('request');
-        $filter = $xssClean ? FILTER_SANITIZE_FULL_SPECIAL_CHARS : FILTER_DEFAULT;
+        $filter  = $xssClean ? FILTER_SANITIZE_FULL_SPECIAL_CHARS : FILTER_UNSAFE_RAW;
 
-        return $request->getCookie($prefix.$index, $filter);
+        return $request->getCookie($prefix . $index, $filter);
     }
 }
 
-if (!function_exists('delete_cookie')) {
+if (! function_exists('delete_cookie')) {
     /**
-     * Delete a cookie.
+     * Delete a cookie
      *
      * @param string $name
      * @param string $domain the cookie domain. Usually: .yourdomain.com
      * @param string $path   the cookie path
      * @param string $prefix the cookie prefix
      *
-     * @see Response::deleteCookie()
+     * @see \CodeIgniter\HTTP\Response::deleteCookie()
      */
     function delete_cookie($name, string $domain = '', string $path = '/', string $prefix = ''): void
     {
@@ -100,7 +111,7 @@ if (!function_exists('delete_cookie')) {
     }
 }
 
-if (!function_exists('has_cookie')) {
+if (! function_exists('has_cookie')) {
     /**
      * Checks if a cookie exists by name.
      */

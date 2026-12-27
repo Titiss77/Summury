@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Entity\Cast;
 
 /**
- * Class CSVCast.
+ * @extends BaseCast<list<string>, string>
  */
 class CSVCast extends BaseCast
 {

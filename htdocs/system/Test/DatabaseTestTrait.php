@@ -14,18 +14,26 @@ declare(strict_types=1);
 namespace CodeIgniter\Test;
 
 use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
+use CodeIgniter\Database\MigrationRunner;
+use CodeIgniter\Database\Seeder;
 use CodeIgniter\Test\Constraints\SeeInDatabase;
 use Config\Database;
 use Config\Migrations;
-use Config\Services;
 use PHPUnit\Framework\Attributes\AfterClass;
 
 /**
- * DatabaseTestTrait.
+ * DatabaseTestTrait
  *
  * Provides functionality for refreshing/seeding
  * the database during testing.
+ *
+ * @property BaseConnection                $db
+ * @property list<array<array-key, mixed>> $insertCache
+ * @property Seeder|null                   $seeder
+ * @property MigrationRunner|null          $migrations
+ * @property list<string>|string|null      $namespace
  *
  * @mixin CIUnitTestCase
  */
@@ -45,35 +53,183 @@ trait DatabaseTestTrait
      */
     private static $doneSeed = false;
 
+    // --------------------------------------------------------------------
+    // Staging
+    // --------------------------------------------------------------------
+
+    /**
+     * Runs the trait set up methods.
+     *
+     * @return void
+     */
+    protected function setUpDatabase()
+    {
+        $this->loadDependencies();
+        $this->setUpMigrate();
+        $this->setUpSeed();
+    }
+
+    /**
+     * Runs the trait set up methods.
+     *
+     * @return void
+     */
+    protected function tearDownDatabase()
+    {
+        $this->clearInsertCache();
+    }
+
     /**
      * Load any database test dependencies.
+     *
+     * @return void
      */
-    public function loadDependencies(): void
+    public function loadDependencies()
     {
-        if (null === $this->db) {
+        if ($this->db === null) {
             $this->db = Database::connect($this->DBGroup);
             $this->db->initialize();
         }
 
-        if (null === $this->migrations) {
+        if ($this->migrations === null) {
             // Ensure that we can run migrations
-            $config = new Migrations();
+            $config          = new Migrations();
             $config->enabled = true;
 
-            $this->migrations = Services::migrations($config, $this->db, false);
+            $this->migrations = service('migrations', $config, $this->db, false);
             $this->migrations->setSilent(false);
         }
 
-        if (null === $this->seeder) {
+        if ($this->seeder === null) {
             $this->seeder = Database::seeder($this->DBGroup);
             $this->seeder->setSilent(true);
         }
     }
 
+    // --------------------------------------------------------------------
+    // Migrations
+    // --------------------------------------------------------------------
+
+    /**
+     * Migrate on setUp
+     *
+     * @return void
+     */
+    protected function setUpMigrate()
+    {
+        if ($this->migrateOnce === false || self::$doneMigration === false) {
+            if ($this->refresh === true) {
+                $this->regressDatabase();
+
+                // Reset counts on faked items
+                Fabricator::resetCounts();
+            }
+
+            $this->migrateDatabase();
+        }
+    }
+
+    /**
+     * Regress migrations as defined by the class
+     *
+     * @return void
+     */
+    protected function regressDatabase()
+    {
+        if ($this->migrate === false) {
+            return;
+        }
+
+        // If no namespace was specified then rollback all
+        if ($this->namespace === null) {
+            $this->migrations->setNamespace(null);
+            $this->migrations->regress(0, 'tests');
+        }
+
+        // Regress each specified namespace
+        else {
+            $namespaces = is_array($this->namespace) ? $this->namespace : [$this->namespace];
+
+            foreach ($namespaces as $namespace) {
+                $this->migrations->setNamespace($namespace);
+                $this->migrations->regress(0, 'tests');
+            }
+        }
+    }
+
+    /**
+     * Run migrations as defined by the class
+     *
+     * @return void
+     */
+    protected function migrateDatabase()
+    {
+        if ($this->migrate === false) {
+            return;
+        }
+
+        // If no namespace was specified then migrate all
+        if ($this->namespace === null) {
+            $this->migrations->setNamespace(null);
+            $this->migrations->latest('tests');
+            self::$doneMigration = true;
+        }
+        // Run migrations for each specified namespace
+        else {
+            $namespaces = is_array($this->namespace) ? $this->namespace : [$this->namespace];
+
+            foreach ($namespaces as $namespace) {
+                $this->migrations->setNamespace($namespace);
+                $this->migrations->latest('tests');
+                self::$doneMigration = true;
+            }
+        }
+    }
+
+    // --------------------------------------------------------------------
+    // Seeds
+    // --------------------------------------------------------------------
+
+    /**
+     * Seed on setUp
+     *
+     * @return void
+     */
+    protected function setUpSeed()
+    {
+        if ($this->seedOnce === false || self::$doneSeed === false) {
+            $this->runSeeds();
+        }
+    }
+
+    /**
+     * Run seeds as defined by the class
+     *
+     * @return void
+     */
+    protected function runSeeds()
+    {
+        if ($this->seed !== '') {
+            if ($this->basePath !== '') {
+                $this->seeder->setPath(rtrim($this->basePath, '/') . '/Seeds');
+            }
+
+            $seeds = is_array($this->seed) ? $this->seed : [$this->seed];
+
+            foreach ($seeds as $seed) {
+                $this->seed($seed);
+            }
+        }
+
+        self::$doneSeed = true;
+    }
+
     /**
      * Seeds that database with a specific seeder.
+     *
+     * @return void
      */
-    public function seed(string $name): void
+    public function seed(string $name)
     {
         $this->seeder->call($name);
     }
@@ -82,13 +238,29 @@ trait DatabaseTestTrait
     // Utility
     // --------------------------------------------------------------------
     /**
-     * Reset $doneMigration and $doneSeed.
+     * Reset $doneMigration and $doneSeed
+     *
+     * @return void
      */
     #[AfterClass]
-    public static function resetMigrationSeedCount(): void
+    public static function resetMigrationSeedCount()
     {
         self::$doneMigration = false;
-        self::$doneSeed = false;
+        self::$doneSeed      = false;
+    }
+
+    /**
+     * Removes any rows inserted via $this->hasInDatabase()
+     *
+     * @return void
+     */
+    protected function clearInsertCache()
+    {
+        foreach ($this->insertCache as $row) {
+            $this->db->table($row[0])
+                ->where($row[1])
+                ->delete();
+        }
     }
 
     /**
@@ -118,8 +290,7 @@ trait DatabaseTestTrait
         $query = $this->db->table($table)
             ->select($column)
             ->where($where)
-            ->get()
-        ;
+            ->get();
 
         $query = $query->getRow();
 
@@ -136,9 +307,11 @@ trait DatabaseTestTrait
      *
      * @param array<string, mixed> $where
      *
+     * @return void
+     *
      * @throws DatabaseException
      */
-    public function seeInDatabase(string $table, array $where): void
+    public function seeInDatabase(string $table, array $where)
     {
         $constraint = new SeeInDatabase($this->db, $where);
         static::assertThat($table, $constraint);
@@ -149,15 +322,16 @@ trait DatabaseTestTrait
      * not exist in the database.
      *
      * @param array<string, mixed> $where
+     *
+     * @return void
      */
-    public function dontSeeInDatabase(string $table, array $where): void
+    public function dontSeeInDatabase(string $table, array $where)
     {
         $count = $this->db->table($table)
             ->where($where)
-            ->countAllResults()
-        ;
+            ->countAllResults();
 
-        $this->assertTrue(0 === $count, 'Row was found in database');
+        $this->assertTrue($count === 0, 'Row was found in database');
     }
 
     /**
@@ -184,159 +358,17 @@ trait DatabaseTestTrait
      *
      * @param array<string, mixed> $where
      *
+     * @return void
+     *
      * @throws DatabaseException
      */
-    public function seeNumRecords(int $expected, string $table, array $where): void
+    public function seeNumRecords(int $expected, string $table, array $where)
     {
         $count = $this->db->table($table)
             ->where($where)
-            ->countAllResults()
-        ;
+            ->countAllResults();
 
         $this->assertEquals($expected, $count, 'Wrong number of matching rows in database.');
-    }
-
-    // --------------------------------------------------------------------
-    // Staging
-    // --------------------------------------------------------------------
-
-    /**
-     * Runs the trait set up methods.
-     */
-    protected function setUpDatabase(): void
-    {
-        $this->loadDependencies();
-        $this->setUpMigrate();
-        $this->setUpSeed();
-    }
-
-    /**
-     * Runs the trait set up methods.
-     */
-    protected function tearDownDatabase(): void
-    {
-        $this->clearInsertCache();
-    }
-
-    // --------------------------------------------------------------------
-    // Migrations
-    // --------------------------------------------------------------------
-
-    /**
-     * Migrate on setUp.
-     */
-    protected function setUpMigrate(): void
-    {
-        if (false === $this->migrateOnce || false === self::$doneMigration) {
-            if (true === $this->refresh) {
-                $this->regressDatabase();
-
-                // Reset counts on faked items
-                Fabricator::resetCounts();
-            }
-
-            $this->migrateDatabase();
-        }
-    }
-
-    /**
-     * Regress migrations as defined by the class.
-     */
-    protected function regressDatabase(): void
-    {
-        if (false === $this->migrate) {
-            return;
-        }
-
-        // If no namespace was specified then rollback all
-        if (null === $this->namespace) {
-            $this->migrations->setNamespace(null);
-            $this->migrations->regress(0, 'tests');
-        }
-
-        // Regress each specified namespace
-        else {
-            $namespaces = is_array($this->namespace) ? $this->namespace : [$this->namespace];
-
-            foreach ($namespaces as $namespace) {
-                $this->migrations->setNamespace($namespace);
-                $this->migrations->regress(0, 'tests');
-            }
-        }
-    }
-
-    /**
-     * Run migrations as defined by the class.
-     */
-    protected function migrateDatabase(): void
-    {
-        if (false === $this->migrate) {
-            return;
-        }
-
-        // If no namespace was specified then migrate all
-        if (null === $this->namespace) {
-            $this->migrations->setNamespace(null);
-            $this->migrations->latest('tests');
-            self::$doneMigration = true;
-        }
-        // Run migrations for each specified namespace
-        else {
-            $namespaces = is_array($this->namespace) ? $this->namespace : [$this->namespace];
-
-            foreach ($namespaces as $namespace) {
-                $this->migrations->setNamespace($namespace);
-                $this->migrations->latest('tests');
-                self::$doneMigration = true;
-            }
-        }
-    }
-
-    // --------------------------------------------------------------------
-    // Seeds
-    // --------------------------------------------------------------------
-
-    /**
-     * Seed on setUp.
-     */
-    protected function setUpSeed(): void
-    {
-        if (false === $this->seedOnce || false === self::$doneSeed) {
-            $this->runSeeds();
-        }
-    }
-
-    /**
-     * Run seeds as defined by the class.
-     */
-    protected function runSeeds(): void
-    {
-        if ('' !== $this->seed) {
-            if ('' !== $this->basePath) {
-                $this->seeder->setPath(rtrim($this->basePath, '/').'/Seeds');
-            }
-
-            $seeds = is_array($this->seed) ? $this->seed : [$this->seed];
-
-            foreach ($seeds as $seed) {
-                $this->seed($seed);
-            }
-        }
-
-        self::$doneSeed = true;
-    }
-
-    /**
-     * Removes any rows inserted via $this->hasInDatabase().
-     */
-    protected function clearInsertCache(): void
-    {
-        foreach ($this->insertCache as $row) {
-            $this->db->table($row[0])
-                ->where($row[1])
-                ->delete()
-            ;
-        }
     }
 
     /**

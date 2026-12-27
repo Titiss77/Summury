@@ -16,11 +16,10 @@ namespace CodeIgniter\CLI;
 use CodeIgniter\CodeIgniter;
 use Config\App;
 use Config\Services;
+use Exception;
 
 /**
- * Console.
- *
- * @see ConsoleTest
+ * Console
  */
 class Console
 {
@@ -29,7 +28,7 @@ class Console
      *
      * @return int|void Exit code
      *
-     * @throws \Exception
+     * @throws Exception
      */
     public function run()
     {
@@ -39,8 +38,8 @@ class Console
         // Load Routes
         service('routes')->loadRoutes();
 
-        $params = array_merge(CLI::getSegments(), CLI::getOptions());
-        $params = $this->parseParamsForHelpOption($params);
+        $params  = array_merge(CLI::getSegments(), CLI::getOptions());
+        $params  = $this->parseParamsForHelpOption($params);
         $command = array_shift($params) ?? 'list';
 
         return service('commands')->run($command, $params);
@@ -48,18 +47,19 @@ class Console
 
     /**
      * Displays basic information about the Console.
+     *
+     * @return void
      */
-    public function showHeader(bool $suppress = false): void
+    public function showHeader(bool $suppress = false)
     {
         if ($suppress) {
             return;
         }
 
         CLI::write(sprintf(
-            'CodeIgniter v%s Command Line Tool - Server Time: %s UTC%s',
+            'CodeIgniter v%s Command Line Tool - Server Time: %s',
             CodeIgniter::CI_VERSION,
-            date('Y-m-d H:i:s'),
-            date('P'),
+            date('Y-m-d H:i:s \\U\\T\\CP'),
         ), 'green');
         CLI::newLine();
     }
@@ -72,14 +72,16 @@ class Console
      * We'll remove that as an option from `$params` and
      * unshift it as argument instead.
      *
-     * @param array<int|string, null|string> $params
+     * @param array<array-key, string|null> $params
+     *
+     * @return array<array-key, string|null>
      */
     private function parseParamsForHelpOption(array $params): array
     {
         if (array_key_exists('help', $params)) {
             unset($params['help']);
 
-            $params = [] === $params ? ['list'] : $params;
+            $params = $params === [] ? ['list'] : $params;
             array_unshift($params, 'help');
         }
 

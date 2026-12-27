@@ -19,7 +19,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 use Config\App;
 
 /**
- * Force HTTPS filter.
+ * Force HTTPS filter
  */
 class ForceHTTPS implements FilterInterface
 {
@@ -30,15 +30,15 @@ class ForceHTTPS implements FilterInterface
      * as set the HTTP Strict Transport Security (HSTS) header for those browsers
      * that support it.
      *
-     * @param null|array $arguments
+     * @param list<string>|null $arguments
      *
-     * @return null|ResponseInterface
+     * @return ResponseInterface|null
      */
     public function before(RequestInterface $request, $arguments = null)
     {
         $config = config(App::class);
 
-        if (true !== $config->forceGlobalSecureRequests) {
+        if ($config->forceGlobalSecureRequests !== true) {
             return null;
         }
 
@@ -56,7 +56,7 @@ class ForceHTTPS implements FilterInterface
     /**
      * We don't have anything to do here.
      *
-     * @param null|array $arguments
+     * @param list<string>|null $arguments
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {

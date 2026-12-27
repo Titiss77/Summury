@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Validation;
 
-use CodeIgniter\Database\BaseConnection;
+use Closure;
 use CodeIgniter\Exceptions\InvalidArgumentException;
 use CodeIgniter\Exceptions\LogicException;
 use CodeIgniter\HTTP\Exceptions\HTTPException;
@@ -24,31 +24,27 @@ use CodeIgniter\Validation\Exceptions\ValidationException;
 use CodeIgniter\View\RendererInterface;
 
 /**
- * Validator.
- *
- * @see ValidationTest
+ * Validator
  */
 class Validation implements ValidationInterface
 {
     /**
      * Files to load with validation functions.
      *
-     * @var array
+     * @var list<class-string>
      */
     protected $ruleSetFiles;
 
     /**
      * The loaded instances of our validation files.
      *
-     * @var array
+     * @var array<class-string, object>
      */
     protected $ruleSetInstances = [];
 
     /**
      * Stores the actual rules that should be run against $data.
-     *
-     * @var array<array-key, array{label?: string, rules: list<string>}>
-     *
+     * ```
      * [
      *     field1 => [
      *         'label' => label,
@@ -57,6 +53,9 @@ class Validation implements ValidationInterface
      *          ],
      *     ],
      * ]
+     * ```
+     *
+     * @var array<array-key, array{label?: string|null, rules: list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string>}>
      */
     protected $rules = [];
 
@@ -64,14 +63,14 @@ class Validation implements ValidationInterface
      * The data that should be validated,
      * where 'key' is the alias, with value.
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected $data = [];
 
     /**
      * The data that was actually validated.
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected $validated = [];
 
@@ -79,7 +78,7 @@ class Validation implements ValidationInterface
      * Any generated errors during validation.
      * 'key' is the alias, 'value' is the message.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected $errors = [];
 
@@ -87,7 +86,7 @@ class Validation implements ValidationInterface
      * Stores custom error message to use
      * during validation. Where 'key' is the alias.
      *
-     * @var array
+     * @var array<string, array<string, string>>
      */
     protected $customErrors = [];
 
@@ -121,17 +120,9 @@ class Validation implements ValidationInterface
         $this->loadRuleSets();
     }
 
-    /**
-     * Runs the validation process, returning true/false determining whether
-     * validation was successful or not.
-     *
-     * @param null|array                                 $data    the array of data to validate
-     * @param null|string                                $group   the predefined group of rules to apply
-     * @param null|array|BaseConnection|non-empty-string $dbGroup the database group to use
-     */
     public function run(?array $data = null, ?string $group = null, $dbGroup = null): bool
     {
-        if (null === $data) {
+        if ($data === null) {
             $data = $this->data;
         } else {
             // Store data to validate.
@@ -145,7 +136,7 @@ class Validation implements ValidationInterface
 
         // If no rules exist, we return false to ensure
         // the developer didn't forget to set the rules.
-        if ([] === $this->rules) {
+        if ($this->rules === []) {
             return false;
         }
 
@@ -164,26 +155,27 @@ class Validation implements ValidationInterface
 
             $rules = $setup['rules'];
 
-            if (is_string($rules)) {
-                $rules = $this->splitRules($rules);
-            }
-
             if (str_contains($field, '*')) {
-                $flattenedArray = array_flatten_with_dots($data);
+                $segments       = DotArrayFilter::parseIndex($field);
+                $existingValues = $this->collectExistingPaths($segments, $this->data);
+                $values         = $existingValues;
 
-                $values = array_filter(
-                    $flattenedArray,
-                    static fn ($key): bool => 1 === preg_match(self::getRegex($field), $key),
-                    ARRAY_FILTER_USE_KEY,
-                );
+                // Emit null for every leaf path that is structurally reachable
+                // but whose key is absent from the data. This mirrors the
+                // non-wildcard behaviour where a missing key is treated as null,
+                // so that all rules behave consistently regardless of whether
+                // the field uses a wildcard or not.
+                foreach ($this->walkForAllPossiblePaths($segments, $this->data, '') as $path) {
+                    $values[$path] = null;
+                }
 
                 // if keys not found
-                $values = [] !== $values ? $values : [$field => null];
+                $values = $values !== [] ? $values : [$field => null];
             } else {
                 $values = dot_array_search($field, $data);
             }
 
-            if ([] === $values) {
+            if ($values === []) {
                 // We'll process the values right away if an empty array
                 $this->processRules($field, $setup['label'] ?? $field, $values, $rules, $data, $field);
 
@@ -193,7 +185,13 @@ class Validation implements ValidationInterface
             if (str_contains($field, '*')) {
                 // Process multiple fields
                 foreach ($values as $dotField => $value) {
-                    $this->processRules($dotField, $setup['label'] ?? $field, $value, $rules, $data, $field);
+                    // A concrete path collected from the data exists even if its
+                    // key contains dots or is empty. Do not let if_exist skip it.
+                    $fieldRules = in_array('if_exist', $rules, true) && array_key_exists($dotField, $existingValues)
+                        ? array_filter($rules, static fn ($rule): bool => $rule !== 'if_exist')
+                        : $rules;
+
+                    $this->processRules($dotField, $setup['label'] ?? $field, $value, $fieldRules, $data, $field);
                 }
             } else {
                 // Process single field
@@ -201,7 +199,7 @@ class Validation implements ValidationInterface
             }
         }
 
-        if ([] === $this->getErrors()) {
+        if ($this->getErrors() === []) {
             // Store data that was actually validated.
             $this->validated = DotArrayFilter::run(
                 array_keys($this->rules),
@@ -215,14 +213,26 @@ class Validation implements ValidationInterface
     }
 
     /**
-     * Runs the validation process, returning true or false determining whether
-     * validation was successful or not.
-     *
-     * @param null|array|bool|float|int|object|string $value   the data to validate
-     * @param array|string                            $rules   the validation rules
-     * @param list<string>                            $errors  the custom error message
-     * @param null|string                             $dbGroup the database group to use
+     * Returns regex pattern for key with dot array syntax.
      */
+    private static function getRegex(string $field): string
+    {
+        // Concrete wildcard keys escape dots and backslashes in error paths.
+        $segment = '(?:\\\\[.\\\\]|[^.\\\\]++)*+';
+
+        if ($field === '*') {
+            return '/\A' . $segment . '\z/';
+        }
+
+        return '/\A'
+            . str_replace(
+                ['\.\*', '\*\.'],
+                ['\.' . $segment, $segment . '\.'],
+                preg_quote($field, '/'),
+            )
+            . '\z/';
+    }
+
     public function check($value, $rules, array $errors = [], $dbGroup = null): bool
     {
         $this->reset();
@@ -239,12 +249,249 @@ class Validation implements ValidationInterface
         );
     }
 
-    /**
-     * Returns the actual validated data.
-     */
     public function getValidated(): array
     {
         return $this->validated;
+    }
+
+    /**
+     * Runs all of $rules against $field, until one fails, or
+     * all of them have been processed. If one fails, it adds
+     * the error to $this->errors and moves on to the next,
+     * so that we can collect all of the first errors.
+     *
+     * @param array<array-key, mixed>|string                                                                     $value
+     * @param list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string> $rules
+     * @param array<array-key, mixed>                                                                            $data          The array of data to validate, with `DBGroup`.
+     * @param string|null                                                                                        $originalField The original asterisk field name like "foo.*.bar".
+     */
+    protected function processRules(
+        string $field,
+        ?string $label,
+        $value,
+        $rules = null,       // @TODO remove `= null`
+        ?array $data = null, // @TODO remove `= null`
+        ?string $originalField = null,
+    ): bool {
+        if ($data === null) {
+            throw new InvalidArgumentException('You must supply the parameter: data.');
+        }
+
+        $rules = $this->processIfExist($field, $rules, $data);
+        if ($rules === true) {
+            return true;
+        }
+
+        $rules = $this->processPermitEmpty($value, $rules, $data);
+        if ($rules === true) {
+            return true;
+        }
+
+        foreach ($rules as $i => $rule) {
+            $isCallable     = is_callable($rule);
+            $stringCallable = $isCallable && is_string($rule);
+            $arrayCallable  = $isCallable && is_array($rule);
+
+            $passed = false;
+            /** @var string|null $param */
+            $param = null;
+
+            if (! $isCallable && preg_match('/(.*?)\[(.*)\]/', $rule, $match)) {
+                $rule  = $match[1];
+                $param = $match[2];
+            }
+
+            // Placeholder for custom errors from the rules.
+            $error = null;
+
+            // If it's a callable, call and get out of here.
+            if ($this->isClosure($rule)) {
+                $passed = $rule($value, $data, $error, $field);
+            } elseif ($isCallable) {
+                $passed = $stringCallable ? $rule($value) : $rule($value, $data, $error, $field);
+            } else {
+                $found = false;
+
+                // Check in our rulesets
+                foreach ($this->ruleSetInstances as $set) {
+                    if (! method_exists($set, $rule)) {
+                        continue;
+                    }
+
+                    $found = true;
+
+                    if ($rule === 'field_exists') {
+                        $passed = $set->{$rule}($value, $param, $data, $error, $originalField);
+                    } else {
+                        $passed = ($param === null)
+                            ? $set->{$rule}($value, $error)
+                            : $set->{$rule}($value, $param, $data, $error, $field);
+                    }
+
+                    break;
+                }
+
+                // If the rule wasn't found anywhere, we
+                // should throw an exception so the developer can find it.
+                if (! $found) {
+                    throw ValidationException::forRuleNotFound($rule);
+                }
+            }
+
+            // Set the error message if we didn't survive.
+            if ($passed === false) {
+                // if the $value is an array, convert it to as string representation
+                if (is_array($value)) {
+                    $value = $this->isStringList($value)
+                        ? '[' . implode(', ', $value) . ']'
+                        : json_encode($value);
+                } elseif (is_object($value)) {
+                    $value = json_encode($value);
+                }
+
+                $fieldForErrors = ($rule === 'field_exists') ? $originalField : $field;
+
+                // @phpstan-ignore-next-line $error may be set by rule methods.
+                $this->errors[$fieldForErrors] = $error ?? $this->getErrorMessage(
+                    ($this->isClosure($rule) || $arrayCallable) ? (string) $i : $rule,
+                    $field,
+                    $label,
+                    $param,
+                    (string) $value,
+                    $originalField,
+                );
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string> $rules
+     * @param array<array-key, mixed>                                                                            $data  The array of data to validate, with `DBGroup`.
+     *
+     * @return list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string>|true The modified rules or true if we return early
+     */
+    private function processIfExist(string $field, array $rules, array $data)
+    {
+        if (in_array('if_exist', $rules, true)) {
+            $flattenedData = array_flatten_with_dots($data);
+            $ifExistField  = $field;
+
+            if (str_contains($field, '.*')) {
+                // We'll change the dot notation into a PCRE pattern that can be used later
+                $ifExistField   = str_replace('\.\*', '\.(?:[^\.]+)', preg_quote($field, '/'));
+                $dataIsExisting = false;
+                $pattern        = sprintf('/%s/u', $ifExistField);
+
+                foreach (array_keys($flattenedData) as $item) {
+                    if (preg_match($pattern, $item) === 1) {
+                        $dataIsExisting = true;
+                        break;
+                    }
+                }
+            } elseif (str_contains($field, '.')) {
+                $dataIsExisting = array_key_exists($ifExistField, $flattenedData);
+            } else {
+                $dataIsExisting = array_key_exists($ifExistField, $data);
+            }
+
+            if (! $dataIsExisting) {
+                // we return early if `if_exist` is not satisfied. we have nothing to do here.
+                return true;
+            }
+
+            // Otherwise remove the if_exist rule and continue the process
+            $rules = array_filter($rules, static fn ($rule): bool => $rule instanceof Closure || $rule !== 'if_exist');
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param array<array-key, mixed>|string                                                                     $value
+     * @param list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string> $rules
+     * @param array<array-key, mixed>                                                                            $data  The array of data to validate, with `DBGroup`.
+     *
+     * @return list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string>|true The modified rules or true if we return early
+     */
+    private function processPermitEmpty($value, array $rules, array $data)
+    {
+        if (in_array('permit_empty', $rules, true)) {
+            if (
+                ! in_array('required', $rules, true)
+                && (is_array($value) ? $value === [] : trim((string) $value) === '')
+            ) {
+                $passed = true;
+
+                foreach ($rules as $rule) {
+                    if (! $this->isClosure($rule) && preg_match('/(.*?)\[(.*)\]/', $rule, $match)) {
+                        $rule  = $match[1];
+                        $param = $match[2];
+
+                        if (! in_array($rule, ['required_with', 'required_without'], true)) {
+                            continue;
+                        }
+
+                        // Check in our rulesets
+                        foreach ($this->ruleSetInstances as $set) {
+                            if (! method_exists($set, $rule)) {
+                                continue;
+                            }
+
+                            $passed = $passed && $set->{$rule}($value, $param, $data);
+                            break;
+                        }
+                    }
+                }
+
+                if ($passed) {
+                    return true;
+                }
+            }
+
+            $rules = array_filter($rules, static fn ($rule): bool => $rule instanceof Closure || $rule !== 'permit_empty');
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string) $rule
+     */
+    private function isClosure($rule): bool
+    {
+        return $rule instanceof Closure;
+    }
+
+    /**
+     * Is the array a string list `list<string>`?
+     *
+     * @param array<array-key, mixed> $array
+     */
+    private function isStringList(array $array): bool
+    {
+        $expectedKey = 0;
+
+        foreach ($array as $key => $val) {
+            // Note: also covers PHP array key conversion, e.g. '5' and 5.1 both become 5
+            if (! is_int($key)) {
+                return false;
+            }
+
+            if ($key !== $expectedKey) {
+                return false;
+            }
+            $expectedKey++;
+
+            if (! is_string($val)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -257,15 +504,15 @@ class Validation implements ValidationInterface
         if (str_contains($request->getHeaderLine('Content-Type'), 'application/json')) {
             $this->data = $request->getJSON(true);
 
-            if (!is_array($this->data)) {
+            if (! is_array($this->data)) {
                 throw HTTPException::forUnsupportedJSONFormat();
             }
 
             return $this;
         }
 
-        if (in_array($request->getMethod(), [Method::PUT, Method::PATCH, Method::DELETE], true)
-            && !str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')
+        if (in_array(strtoupper($request->getMethod()), [Method::PUT, Method::PATCH, Method::DELETE], true)
+            && ! str_contains($request->getHeaderLine('Content-Type'), 'multipart/form-data')
         ) {
             $this->data = $request->getRawInput();
         } else {
@@ -275,27 +522,9 @@ class Validation implements ValidationInterface
         return $this;
     }
 
-    /**
-     * Sets (or adds) an individual rule and custom error messages for a single
-     * field.
-     *
-     * The custom error message should be just the messages that apply to
-     * this field, like so:
-     *    [
-     *        'rule1' => 'message1',
-     *        'rule2' => 'message2',
-     *    ]
-     *
-     * @param array|string $rules  the validation rules
-     * @param array        $errors the custom error message
-     *
-     * @return $this
-     *
-     * @throws InvalidArgumentException
-     */
     public function setRule(string $field, ?string $label, $rules, array $errors = [])
     {
-        if (!is_array($rules) && !is_string($rules)) {
+        if (! is_array($rules) && ! is_string($rules)) {
             throw new InvalidArgumentException('$rules must be of type string|array');
         }
 
@@ -306,7 +535,7 @@ class Validation implements ValidationInterface
             ],
         ];
 
-        if ([] !== $errors) {
+        if ($errors !== []) {
             $ruleSet[$field]['errors'] = $errors;
         }
 
@@ -315,24 +544,6 @@ class Validation implements ValidationInterface
         return $this;
     }
 
-    /**
-     * Stores the rules that should be used to validate the items.
-     *
-     * Rules should be an array formatted like:
-     *    [
-     *        'field' => 'rule1|rule2'
-     *    ]
-     *
-     * The $errors array should be formatted like:
-     *    [
-     *        'field' => [
-     *            'rule1' => 'message1',
-     *            'rule2' => 'message2',
-     *        ],
-     *    ]
-     *
-     * @param array $errors An array of custom error messages
-     */
     public function setRules(array $rules, array $errors = []): ValidationInterface
     {
         $this->customErrors = $errors;
@@ -346,7 +557,7 @@ class Validation implements ValidationInterface
 
                 // if $rule is already a rule collection, just move it to "rules"
                 // transforming [foo => [required, foobar]] to [foo => [rules => [required, foobar]]]
-                if (!array_key_exists('rules', $rule)) {
+                if (! array_key_exists('rules', $rule)) {
                     $rule = ['rules' => $rule];
                 }
             }
@@ -365,9 +576,6 @@ class Validation implements ValidationInterface
         return $this;
     }
 
-    /**
-     * Returns all of the rules currently defined.
-     */
     public function getRules(): array
     {
         return $this->rules;
@@ -384,19 +592,19 @@ class Validation implements ValidationInterface
     /**
      * Get rule group.
      *
-     * @param string $group group
+     * @param string $group Group.
      *
-     * @return list<string> rule group
+     * @return list<string> Rule group.
      *
-     * @throws ValidationException if group not found
+     * @throws ValidationException If group not found.
      */
     public function getRuleGroup(string $group): array
     {
-        if (!isset($this->config->{$group})) {
+        if (! isset($this->config->{$group})) {
             throw ValidationException::forGroupNotFound($group);
         }
 
-        if (!is_array($this->config->{$group})) {
+        if (! is_array($this->config->{$group})) {
             throw ValidationException::forGroupNotArray($group);
         }
 
@@ -406,16 +614,18 @@ class Validation implements ValidationInterface
     /**
      * Set rule group.
      *
-     * @param string $group group
+     * @param string $group Group.
      *
-     * @throws ValidationException if group not found
+     * @return void
+     *
+     * @throws ValidationException If group not found.
      */
-    public function setRuleGroup(string $group): void
+    public function setRuleGroup(string $group)
     {
         $rules = $this->getRuleGroup($group);
         $this->setRules($rules);
 
-        $errorName = $group.'_errors';
+        $errorName = $group . '_errors';
         if (isset($this->config->{$errorName})) {
             $this->customErrors = $this->config->{$errorName};
         }
@@ -428,14 +638,13 @@ class Validation implements ValidationInterface
      */
     public function listErrors(string $template = 'list'): string
     {
-        if (!array_key_exists($template, $this->config->templates)) {
+        if (! array_key_exists($template, $this->config->templates)) {
             throw ValidationException::forInvalidTemplate($template);
         }
 
         return $this->view
             ->setVar('errors', $this->getErrors())
-            ->render($this->config->templates[$template])
-        ;
+            ->render($this->config->templates[$template]);
     }
 
     /**
@@ -445,45 +654,47 @@ class Validation implements ValidationInterface
      */
     public function showError(string $field, string $template = 'single'): string
     {
-        if (!array_key_exists($field, $this->getErrors())) {
+        if (! array_key_exists($field, $this->getErrors())) {
             return '';
         }
 
-        if (!array_key_exists($template, $this->config->templates)) {
+        if (! array_key_exists($template, $this->config->templates)) {
             throw ValidationException::forInvalidTemplate($template);
         }
 
         return $this->view
             ->setVar('error', $this->getError($field))
-            ->render($this->config->templates[$template])
-        ;
+            ->render($this->config->templates[$template]);
     }
 
     /**
-     * Loads custom rule groups (if set) into the current rules.
+     * Loads all of the rulesets classes that have been defined in the
+     * Config\Validation and stores them locally so we can use them.
      *
-     * Rules can be pre-defined in Config\Validation and can
-     * be any name, but must all still be an array of the
-     * same format used with setRules(). Additionally, check
-     * for {group}_errors for an array of custom error messages.
-     *
-     * @param null|non-empty-string $group
-     *
-     * @return array<int, array> [rules, customErrors]
-     *
-     * @throws ValidationException
+     * @return void
      */
+    protected function loadRuleSets()
+    {
+        if ($this->ruleSetFiles === [] || $this->ruleSetFiles === null) {
+            throw ValidationException::forNoRuleSets();
+        }
+
+        foreach ($this->ruleSetFiles as $file) {
+            $this->ruleSetInstances[] = new $file();
+        }
+    }
+
     public function loadRuleGroup(?string $group = null)
     {
-        if (null === $group || '' === $group) {
+        if ($group === null || $group === '') {
             return [];
         }
 
-        if (!isset($this->config->{$group})) {
+        if (! isset($this->config->{$group})) {
             throw ValidationException::forGroupNotFound($group);
         }
 
-        if (!is_array($this->config->{$group})) {
+        if (! is_array($this->config->{$group})) {
             throw ValidationException::forGroupNotArray($group);
         }
 
@@ -491,13 +702,109 @@ class Validation implements ValidationInterface
 
         // If {group}_errors exists in the config file,
         // then override our custom errors with them.
-        $errorName = $group.'_errors';
+        $errorName = $group . '_errors';
 
         if (isset($this->config->{$errorName})) {
             $this->customErrors = $this->config->{$errorName};
         }
 
         return [$this->rules, $this->customErrors];
+    }
+
+    /**
+     * Replace any placeholders within the rules with the values that
+     * match the 'key' of any properties being set. For example, if
+     * we had the following $data array:
+     *
+     * [ 'id' => 13 ]
+     *
+     * and the following rule:
+     *
+     *  'is_unique[users,email,id,{id}]'
+     *
+     * The value of {id} would be replaced with the actual id in the form data:
+     *
+     *  'is_unique[users,email,id,13]'
+     *
+     * @param array<array-key, array{label?: string|null, rules: list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string>}> $rules
+     * @param array<array-key, mixed>                                                                                                                                 $data
+     *
+     * @return array<array-key, array{label?: string|null, rules: list<(Closure(mixed, array<array-key, mixed>=, string|null=, string|null=): (bool|string))|string>}>
+     */
+    protected function fillPlaceholders(array $rules, array $data): array
+    {
+        foreach ($rules as &$rule) {
+            $ruleSet = $rule['rules'];
+
+            foreach ($ruleSet as &$row) {
+                if (is_string($row)) {
+                    $placeholderFields = $this->retrievePlaceholders($row, $data);
+
+                    foreach ($placeholderFields as $field) {
+                        $validator ??= service('validation', null, false);
+                        assert($validator instanceof Validation);
+
+                        $placeholderRules = $rules[$field]['rules'] ?? null;
+
+                        // Check if the validation rule for the placeholder exists
+                        if ($placeholderRules === null) {
+                            throw new LogicException(
+                                'No validation rules for the placeholder: "' . $field
+                                . '". You must set the validation rules for the field.'
+                                . ' See <https://codeigniter4.github.io/userguide/libraries/validation.html#validation-placeholders>.',
+                            );
+                        }
+
+                        // Check if the rule does not have placeholders
+                        foreach ($placeholderRules as $placeholderRule) {
+                            if ($this->retrievePlaceholders($placeholderRule, $data) !== []) {
+                                throw new LogicException(
+                                    'The placeholder field cannot use placeholder: ' . $field,
+                                );
+                            }
+                        }
+
+                        // Validate the placeholder field
+                        $dbGroup = $data['DBGroup'] ?? null;
+                        if (! $validator->check($data[$field], $placeholderRules, [], $dbGroup)) {
+                            // if fails, do nothing
+                            continue;
+                        }
+
+                        // Replace the placeholder in the current rule string
+                        if (str_starts_with($row, 'regex_match[')) {
+                            $row = str_replace('{{' . $field . '}}', (string) $data[$field], $row);
+                        } else {
+                            $row = str_replace('{' . $field . '}', (string) $data[$field], $row);
+                        }
+                    }
+                }
+            }
+
+            $rule['rules'] = $ruleSet;
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Retrieves valid placeholder fields.
+     *
+     * @param array<array-key, mixed> $data
+     *
+     * @return list<string>
+     */
+    private function retrievePlaceholders(string $rule, array $data): array
+    {
+        if (str_starts_with($rule, 'regex_match[')) {
+            // For regex_match rules, only look for double-bracket placeholders
+            preg_match_all('/\{\{((?:(?![{}]).)+?)\}\}/', $rule, $matches);
+        } else {
+            // For all other rules, use single-bracket placeholders
+            preg_match_all('/{(.+?)}/', $rule, $matches);
+        }
+
+        return array_intersect($matches[1], array_keys($data));
     }
 
     /**
@@ -514,17 +821,17 @@ class Validation implements ValidationInterface
      */
     public function getError(?string $field = null): string
     {
-        if (null === $field && 1 === count($this->rules)) {
+        if ($field === null && count($this->rules) === 1) {
             $field = array_key_first($this->rules);
         }
 
         $errors = array_filter(
             $this->getErrors(),
-            static fn ($key): bool => 1 === preg_match(self::getRegex($field), $key),
+            static fn ($key): bool => preg_match(self::getRegex($field), $key) === 1,
             ARRAY_FILTER_USE_KEY,
         );
 
-        return [] === $errors ? '' : implode("\n", $errors);
+        return implode("\n", $errors);
     }
 
     /**
@@ -556,222 +863,10 @@ class Validation implements ValidationInterface
     }
 
     /**
-     * Resets the class to a blank slate. Should be called whenever
-     * you need to process more than one array.
-     */
-    public function reset(): ValidationInterface
-    {
-        $this->data = [];
-        $this->validated = [];
-        $this->rules = [];
-        $this->errors = [];
-        $this->customErrors = [];
-
-        return $this;
-    }
-
-    /**
-     * Runs all of $rules against $field, until one fails, or
-     * all of them have been processed. If one fails, it adds
-     * the error to $this->errors and moves on to the next,
-     * so that we can collect all of the first errors.
+     * Attempts to find the appropriate error message
      *
-     * @param array|string $value
-     * @param array        $rules
-     * @param array        $data          the array of data to validate, with `DBGroup`
-     * @param null|string  $originalField The original asterisk field name like "foo.*.bar".
-     */
-    protected function processRules(
-        string $field,
-        ?string $label,
-        $value,
-        $rules = null,       // @TODO remove `= null`
-        ?array $data = null, // @TODO remove `= null`
-        ?string $originalField = null,
-    ): bool {
-        if (null === $data) {
-            throw new InvalidArgumentException('You must supply the parameter: data.');
-        }
-
-        $rules = $this->processIfExist($field, $rules, $data);
-        if (true === $rules) {
-            return true;
-        }
-
-        $rules = $this->processPermitEmpty($value, $rules, $data);
-        if (true === $rules) {
-            return true;
-        }
-
-        foreach ($rules as $i => $rule) {
-            $isCallable = is_callable($rule);
-            $stringCallable = $isCallable && is_string($rule);
-            $arrayCallable = $isCallable && is_array($rule);
-
-            $passed = false;
-
-            /** @var null|string $param */
-            $param = null;
-
-            if (!$isCallable && preg_match('/(.*?)\[(.*)\]/', $rule, $match)) {
-                $rule = $match[1];
-                $param = $match[2];
-            }
-
-            // Placeholder for custom errors from the rules.
-            $error = null;
-
-            // If it's a callable, call and get out of here.
-            if ($this->isClosure($rule)) {
-                $passed = $rule($value, $data, $error, $field);
-            } elseif ($isCallable) {
-                $passed = $stringCallable ? $rule($value) : $rule($value, $data, $error, $field);
-            } else {
-                $found = false;
-
-                // Check in our rulesets
-                foreach ($this->ruleSetInstances as $set) {
-                    if (!method_exists($set, $rule)) {
-                        continue;
-                    }
-
-                    $found = true;
-
-                    if ('field_exists' === $rule) {
-                        $passed = $set->{$rule}($value, $param, $data, $error, $originalField);
-                    } else {
-                        $passed = (null === $param)
-                            ? $set->{$rule}($value, $error)
-                            : $set->{$rule}($value, $param, $data, $error, $field);
-                    }
-
-                    break;
-                }
-
-                // If the rule wasn't found anywhere, we
-                // should throw an exception so the developer can find it.
-                if (!$found) {
-                    throw ValidationException::forRuleNotFound($rule);
-                }
-            }
-
-            // Set the error message if we didn't survive.
-            if (false === $passed) {
-                // if the $value is an array, convert it to as string representation
-                if (is_array($value)) {
-                    $value = $this->isStringList($value)
-                        ? '['.implode(', ', $value).']'
-                        : json_encode($value);
-                } elseif (is_object($value)) {
-                    $value = json_encode($value);
-                }
-
-                $fieldForErrors = ('field_exists' === $rule) ? $originalField : $field;
-
-                // @phpstan-ignore-next-line $error may be set by rule methods.
-                $this->errors[$fieldForErrors] = $error ?? $this->getErrorMessage(
-                    ($this->isClosure($rule) || $arrayCallable) ? (string) $i : $rule,
-                    $field,
-                    $label,
-                    $param,
-                    (string) $value,
-                    $originalField,
-                );
-
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Loads all of the rulesets classes that have been defined in the
-     * Config\Validation and stores them locally so we can use them.
-     */
-    protected function loadRuleSets(): void
-    {
-        if ([] === $this->ruleSetFiles || null === $this->ruleSetFiles) {
-            throw ValidationException::forNoRuleSets();
-        }
-
-        foreach ($this->ruleSetFiles as $file) {
-            $this->ruleSetInstances[] = new $file();
-        }
-    }
-
-    /**
-     * Replace any placeholders within the rules with the values that
-     * match the 'key' of any properties being set. For example, if
-     * we had the following $data array:
-     *
-     * [ 'id' => 13 ]
-     *
-     * and the following rule:
-     *
-     *  'is_unique[users,email,id,{id}]'
-     *
-     * The value of {id} would be replaced with the actual id in the form data:
-     *
-     *  'is_unique[users,email,id,13]'
-     */
-    protected function fillPlaceholders(array $rules, array $data): array
-    {
-        foreach ($rules as &$rule) {
-            $ruleSet = $rule['rules'];
-
-            foreach ($ruleSet as &$row) {
-                if (is_string($row)) {
-                    $placeholderFields = $this->retrievePlaceholders($row, $data);
-
-                    foreach ($placeholderFields as $field) {
-                        $validator ??= service('validation', null, false);
-                        assert($validator instanceof Validation);
-
-                        $placeholderRules = $rules[$field]['rules'] ?? null;
-
-                        // Check if the validation rule for the placeholder exists
-                        if (null === $placeholderRules) {
-                            throw new LogicException(
-                                'No validation rules for the placeholder: "'.$field
-                                .'". You must set the validation rules for the field.'
-                                .' See <https://codeigniter4.github.io/userguide/libraries/validation.html#validation-placeholders>.',
-                            );
-                        }
-
-                        // Check if the rule does not have placeholders
-                        foreach ($placeholderRules as $placeholderRule) {
-                            if ([] !== $this->retrievePlaceholders($placeholderRule, $data)) {
-                                throw new LogicException(
-                                    'The placeholder field cannot use placeholder: '.$field,
-                                );
-                            }
-                        }
-
-                        // Validate the placeholder field
-                        $dbGroup = $data['DBGroup'] ?? null;
-                        if (!$validator->check($data[$field], $placeholderRules, [], $dbGroup)) {
-                            // if fails, do nothing
-                            continue;
-                        }
-
-                        // Replace the placeholder in the rule
-                        $ruleSet = str_replace('{'.$field.'}', (string) $data[$field], $ruleSet);
-                    }
-                }
-            }
-
-            $rule['rules'] = $ruleSet;
-        }
-
-        return $rules;
-    }
-
-    /**
-     * Attempts to find the appropriate error message.
-     *
-     * @param null|non-empty-string $label
-     * @param null|string           $value the value that caused the validation to fail
+     * @param non-empty-string|null $label
+     * @param string|null           $value The value that caused the validation to fail.
      */
     protected function getErrorMessage(
         string $rule,
@@ -784,8 +879,8 @@ class Validation implements ValidationInterface
         $param ??= '';
 
         $args = [
-            'field' => (null === $label || '' === $label) ? $field : lang($label),
-            'param' => (!isset($this->rules[$param]['label'])) ? $param : lang($this->rules[$param]['label']),
+            'field' => ($label === null || $label === '') ? $field : lang($label),
+            'param' => isset($this->rules[$param]['label']) ? lang($this->rules[$param]['label']) : $param,
             'value' => $value ?? '',
         ];
 
@@ -800,27 +895,29 @@ class Validation implements ValidationInterface
         // Try to grab a localized version of the message...
         // lang() will return the rule name back if not found,
         // so there will always be a string being returned.
-        return lang('Validation.'.$rule, $args);
+        return lang('Validation.' . $rule, $args);
     }
 
     /**
      * Split rules string by pipe operator.
+     *
+     * @return list<string>
      */
     protected function splitRules(string $rules): array
     {
-        if (!str_contains($rules, '|')) {
+        if (! str_contains($rules, '|')) {
             return [$rules];
         }
 
         $string = $rules;
-        $rules = [];
+        $rules  = [];
         $length = strlen($string);
         $cursor = 0;
 
         while ($cursor < $length) {
             $pos = strpos($string, '|', $cursor);
 
-            if (false === $pos) {
+            if ($pos === false) {
                 // we're in the last rule
                 $pos = $length;
             }
@@ -833,7 +930,8 @@ class Validation implements ValidationInterface
             ) {
                 // the pipe is inside the brackets causing the closing bracket to
                 // not be included. so, we adjust the rule to include that portion.
-                $pos = strpos($string, '|', $cursor + strlen($rule) + 1) ?: $length;
+                $next = strpos($string, '|', $cursor + strlen($rule) + 1);
+                $pos  = $next === false ? $length : $next;
                 $rule = substr($string, $cursor, $pos - $cursor);
             }
 
@@ -845,150 +943,151 @@ class Validation implements ValidationInterface
     }
 
     /**
-     * Returns regex pattern for key with dot array syntax.
-     */
-    private static function getRegex(string $field): string
-    {
-        return '/\A'
-            .str_replace(
-                ['\.\*', '\*\.'],
-                ['\.[^.]+', '[^.]+\.'],
-                preg_quote($field, '/'),
-            )
-            .'\z/';
-    }
-
-    /**
-     * @param array $data the array of data to validate, with `DBGroup`
+     * @param list<string> $segments
      *
-     * @return array|true The modified rules or true if we return early
+     * @return array<string, mixed>
      */
-    private function processIfExist(string $field, array $rules, array $data)
+    private function collectExistingPaths(array $segments, mixed $current): array
     {
-        if (in_array('if_exist', $rules, true)) {
-            $flattenedData = array_flatten_with_dots($data);
-            $ifExistField = $field;
+        $result = [];
+        $this->collectExistingPathValues($segments, 0, $current, '', $result);
 
-            if (str_contains($field, '.*')) {
-                // We'll change the dot notation into a PCRE pattern that can be used later
-                $ifExistField = str_replace('\.\*', '\.(?:[^\.]+)', preg_quote($field, '/'));
-                $dataIsExisting = false;
-                $pattern = sprintf('/%s/u', $ifExistField);
-
-                foreach (array_keys($flattenedData) as $item) {
-                    if (1 === preg_match($pattern, $item)) {
-                        $dataIsExisting = true;
-
-                        break;
-                    }
-                }
-            } elseif (str_contains($field, '.')) {
-                $dataIsExisting = array_key_exists($ifExistField, $flattenedData);
-            } else {
-                $dataIsExisting = array_key_exists($ifExistField, $data);
-            }
-
-            if (!$dataIsExisting) {
-                // we return early if `if_exist` is not satisfied. we have nothing to do here.
-                return true;
-            }
-
-            // Otherwise remove the if_exist rule and continue the process
-            $rules = array_filter($rules, static fn ($rule): bool => $rule instanceof \Closure || 'if_exist' !== $rule);
-        }
-
-        return $rules;
+        return $result;
     }
 
     /**
-     * @param array|string $value
-     * @param array        $data  the array of data to validate, with `DBGroup`
+     * @param list<string>         $segments
+     * @param array<string, mixed> $result
+     */
+    private function collectExistingPathValues(
+        array $segments,
+        int $index,
+        mixed $current,
+        string $prefix,
+        array &$result,
+    ): void {
+        if ($index === count($segments)) {
+            $result[$prefix] = $current;
+
+            return;
+        }
+
+        if (! is_array($current)) {
+            return;
+        }
+
+        $segment = $segments[$index];
+
+        if ($segment === '*') {
+            foreach ($current as $key => $value) {
+                $path = ($index > 0 ? $prefix . '.' : '') . self::escapePathSegment($key);
+                $this->collectExistingPathValues($segments, $index + 1, $value, $path, $result);
+            }
+
+            return;
+        }
+
+        if (array_key_exists($segment, $current)) {
+            $path = ($index > 0 ? $prefix . '.' : '') . self::escapePathSegment($segment);
+            $this->collectExistingPathValues($segments, $index + 1, $current[$segment], $path, $result);
+        }
+    }
+
+    private static function escapePathSegment(int|string $segment): string
+    {
+        return str_replace(['\\', '.'], ['\\\\', '\\.'], (string) $segment);
+    }
+
+    /**
+     * Entry point: allocates a single accumulator and delegates to the
+     * recursive collector, so no intermediate arrays are built or unpacked.
      *
-     * @return array|true The modified rules or true if we return early
+     * @param list<string> $segments
+     *
+     * @return list<string>
      */
-    private function processPermitEmpty($value, array $rules, array $data)
+    private function walkForAllPossiblePaths(array $segments, mixed $current, string $prefix): array
     {
-        if (in_array('permit_empty', $rules, true)) {
-            if (
-                !in_array('required', $rules, true)
-                && (is_array($value) ? [] === $value : '' === trim((string) $value))
-            ) {
-                $passed = true;
+        $result = [];
+        $this->collectMissingPaths($segments, 0, count($segments), $current, $prefix, $result);
 
-                foreach ($rules as $rule) {
-                    if (!$this->isClosure($rule) && preg_match('/(.*?)\[(.*)\]/', $rule, $match)) {
-                        $rule = $match[1];
-                        $param = $match[2];
+        return $result;
+    }
 
-                        if (!in_array($rule, ['required_with', 'required_without'], true)) {
-                            continue;
-                        }
-
-                        // Check in our rulesets
-                        foreach ($this->ruleSetInstances as $set) {
-                            if (!method_exists($set, $rule)) {
-                                continue;
-                            }
-
-                            $passed = $passed && $set->{$rule}($value, $param, $data);
-
-                            break;
-                        }
-                    }
-                }
-
-                if ($passed) {
-                    return true;
-                }
-            }
-
-            $rules = array_filter($rules, static fn ($rule): bool => $rule instanceof \Closure || 'permit_empty' !== $rule);
+    /**
+     * Recursively walks the data structure, expanding wildcard segments over
+     * all array keys, and appends to $result by reference. Only concrete leaf
+     * paths where the key is genuinely absent are recorded - intermediate
+     * missing segments are silently skipped so `*` never appears in a result.
+     *
+     * @param list<string> $segments
+     * @param int<0, max>  $segmentCount
+     * @param list<string> $result
+     */
+    private function collectMissingPaths(
+        array $segments,
+        int $index,
+        int $segmentCount,
+        mixed $current,
+        string $prefix,
+        array &$result,
+    ): void {
+        if ($index >= $segmentCount) {
+            // Successfully navigated every segment - the path exists in the data.
+            return;
         }
 
-        return $rules;
-    }
+        $segment   = $segments[$index];
+        $nextIndex = $index + 1;
 
-    /**
-     * @param \Closure(null|bool|float|int|list<mixed>|object|string, null|bool|float|int|list<mixed>|object|string, null|string, null|string): (bool|string) $rule
-     */
-    private function isClosure($rule): bool
-    {
-        return $rule instanceof \Closure;
-    }
-
-    /**
-     * Is the array a string list `list<string>`?
-     */
-    private function isStringList(array $array): bool
-    {
-        $expectedKey = 0;
-
-        foreach ($array as $key => $val) {
-            // Note: also covers PHP array key conversion, e.g. '5' and 5.1 both become 5
-            if (!is_int($key)) {
-                return false;
+        if ($segment === '*') {
+            if (! is_array($current)) {
+                return;
             }
 
-            if ($key !== $expectedKey) {
-                return false;
-            }
-            ++$expectedKey;
+            foreach ($current as $key => $value) {
+                $keyPrefix = ($index > 0 ? $prefix . '.' : '') . self::escapePathSegment($key);
 
-            if (!is_string($val)) {
-                return false;
+                // Non-array elements with remaining segments are a structural
+                // mismatch (e.g. scalar siblings) - skip.
+                if (! is_array($value) && $nextIndex < $segmentCount) {
+                    continue;
+                }
+
+                $this->collectMissingPaths($segments, $nextIndex, $segmentCount, $value, $keyPrefix, $result);
             }
+
+            return;
         }
 
-        return true;
+        $newPrefix = ($index > 0 ? $prefix . '.' : '') . self::escapePathSegment($segment);
+
+        if (! is_array($current) || ! array_key_exists($segment, $current)) {
+            // Only record a missing path for the leaf key. When an intermediate
+            // segment is absent there is nothing to validate in that branch,
+            // so skip it to avoid false-positive errors.
+            if ($nextIndex === $segmentCount) {
+                $result[] = $newPrefix;
+            }
+
+            return;
+        }
+
+        $this->collectMissingPaths($segments, $nextIndex, $segmentCount, $current[$segment], $newPrefix, $result);
     }
 
     /**
-     * Retrieves valid placeholder fields.
+     * Resets the class to a blank slate. Should be called whenever
+     * you need to process more than one array.
      */
-    private function retrievePlaceholders(string $rule, array $data): array
+    public function reset(): ValidationInterface
     {
-        preg_match_all('/{(.+?)}/', $rule, $matches);
+        $this->data         = [];
+        $this->validated    = [];
+        $this->rules        = [];
+        $this->errors       = [];
+        $this->customErrors = [];
 
-        return array_intersect($matches[1], array_keys($data));
+        return $this;
     }
 }

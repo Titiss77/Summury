@@ -14,10 +14,10 @@ declare(strict_types=1);
 namespace CodeIgniter\DataCaster\Cast;
 
 /**
- * Class BooleanCast.
- *
  * (PHP) [bool --> bool      ] --> (DB driver) --> (DB column) bool|int(0/1)
  *       [     <-- string|int] <-- (DB driver) <-- (DB column) bool|int(0/1)
+ *
+ * @extends BaseCast<bool, mixed>
  */
 class BooleanCast extends BaseCast
 {
@@ -27,10 +27,10 @@ class BooleanCast extends BaseCast
         ?object $helper = null,
     ): bool {
         // For PostgreSQL
-        if ('t' === $value) {
+        if ($value === 't') {
             return true;
         }
-        if ('f' === $value) {
+        if ($value === 'f') {
             return false;
         }
 

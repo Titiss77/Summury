@@ -17,26 +17,37 @@ use CodeIgniter\CodeIgniter;
 use Config\App;
 
 /**
- * Debug toolbar configuration.
+ * Debug toolbar configuration
  */
 class Config
 {
     /**
      * Return toolbar config values as an array.
+     *
+     * @return array{
+     *   ciVersion: string,
+     *   phpVersion: string,
+     *   phpSAPI: string,
+     *   environment: string,
+     *   baseURL: string,
+     *   timezone: string,
+     *   locale: string,
+     *   cspEnabled: bool,
+     * }
      */
     public static function display(): array
     {
         $config = config(App::class);
 
         return [
-            'ciVersion' => CodeIgniter::CI_VERSION,
-            'phpVersion' => PHP_VERSION,
-            'phpSAPI' => PHP_SAPI,
+            'ciVersion'   => CodeIgniter::CI_VERSION,
+            'phpVersion'  => PHP_VERSION,
+            'phpSAPI'     => PHP_SAPI,
             'environment' => ENVIRONMENT,
-            'baseURL' => $config->baseURL,
-            'timezone' => app_timezone(),
-            'locale' => service('request')->getLocale(),
-            'cspEnabled' => $config->CSPEnabled,
+            'baseURL'     => $config->baseURL,
+            'timezone'    => app_timezone(),
+            'locale'      => service('request')->getLocale(),
+            'cspEnabled'  => $config->CSPEnabled,
         ];
     }
 }

@@ -22,7 +22,7 @@ use CodeIgniter\Security\Exceptions\SecurityException;
 interface SecurityInterface
 {
     /**
-     * CSRF Verify.
+     * CSRF Verify
      *
      * @return $this|false
      *
@@ -56,7 +56,7 @@ interface SecurityInterface
     public function shouldRedirect(): bool;
 
     /**
-     * Sanitize Filename.
+     * Sanitize Filename
      *
      * Tries to sanitize filenames in order to prevent directory traversal attempts
      * and other security threats, which is particularly useful for files that
@@ -65,6 +65,8 @@ interface SecurityInterface
      * If it is acceptable for the user input to include relative paths,
      * e.g. file/in/some/approved/folder.txt, you can set the second optional
      * parameter, $relativePath to TRUE.
+     *
+     * @deprecated 4.6.2 Use `sanitize_filename()` instead
      *
      * @param string $str          Input file name
      * @param bool   $relativePath Whether to preserve paths

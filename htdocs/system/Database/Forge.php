@@ -16,22 +16,25 @@ namespace CodeIgniter\Database;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Exceptions\InvalidArgumentException;
 use CodeIgniter\Exceptions\RuntimeException;
+use Throwable;
 
 /**
  * The Forge class transforms migrations to executable
  * SQL statements.
+ *
+ * @template TDb of BaseConnection
  */
 class Forge
 {
     /**
      * The active database connection.
      *
-     * @var BaseConnection
+     * @var TDb
      */
     protected $db;
 
     /**
-     * List of fields in the form `[name => attributes]`.
+     * List of fields in the form `[name => attributes]`
      *
      * @var array<string, array<string, bool|string>|string>
      */
@@ -47,7 +50,7 @@ class Forge
     /**
      * List of unique keys.
      *
-     * @var array
+     * @var list<int>
      */
     protected $uniqueKeys = [];
 
@@ -61,7 +64,7 @@ class Forge
     /**
      * List of foreign keys.
      *
-     * @var array
+     * @var list<array{field: list<string>, referenceTable: string, referenceField: list<string>, onDelete: string, onUpdate: string, fkName: string}>
      */
     protected $foreignKeys = [];
 
@@ -73,51 +76,51 @@ class Forge
     protected $charset = '';
 
     /**
-     * CREATE DATABASE statement.
+     * CREATE DATABASE statement
      *
      * @var false|string
      */
     protected $createDatabaseStr = 'CREATE DATABASE %s';
 
     /**
-     * CREATE DATABASE IF statement.
+     * CREATE DATABASE IF statement
      *
      * @var string
      */
     protected $createDatabaseIfStr;
 
     /**
-     * CHECK DATABASE EXIST statement.
+     * CHECK DATABASE EXIST statement
      *
      * @var string
      */
     protected $checkDatabaseExistStr;
 
     /**
-     * DROP DATABASE statement.
+     * DROP DATABASE statement
      *
      * @var false|string
      */
     protected $dropDatabaseStr = 'DROP DATABASE %s';
 
     /**
-     * CREATE TABLE statement.
+     * CREATE TABLE statement
      *
      * @var string
      */
     protected $createTableStr = "%s %s (%s\n)";
 
     /**
-     * CREATE TABLE IF statement.
+     * CREATE TABLE IF statement
      *
      * @var bool|string
      *
-     * @deprecated this is no longer used
+     * @deprecated This is no longer used.
      */
     protected $createTableIfStr = 'CREATE TABLE IF NOT EXISTS';
 
     /**
-     * CREATE TABLE keys flag.
+     * CREATE TABLE keys flag
      *
      * Whether table keys are created from within the
      * CREATE TABLE statement.
@@ -127,28 +130,28 @@ class Forge
     protected $createTableKeys = false;
 
     /**
-     * DROP TABLE IF EXISTS statement.
+     * DROP TABLE IF EXISTS statement
      *
      * @var bool|string
      */
     protected $dropTableIfStr = 'DROP TABLE IF EXISTS';
 
     /**
-     * RENAME TABLE statement.
+     * RENAME TABLE statement
      *
      * @var false|string
      */
     protected $renameTableStr = 'ALTER TABLE %s RENAME TO %s';
 
     /**
-     * UNSIGNED support.
+     * UNSIGNED support
      *
-     * @var array|bool
+     * @var array<array-key, string>|bool
      */
     protected $unsigned = true;
 
     /**
-     * NULL value representation in CREATE/ALTER TABLE statements.
+     * NULL value representation in CREATE/ALTER TABLE statements
      *
      * @var string
      *
@@ -157,35 +160,37 @@ class Forge
     protected $null = 'NULL';
 
     /**
-     * DEFAULT value representation in CREATE/ALTER TABLE statements.
+     * DEFAULT value representation in CREATE/ALTER TABLE statements
      *
      * @var false|string
      */
     protected $default = ' DEFAULT ';
 
     /**
-     * DROP CONSTRAINT statement.
+     * DROP CONSTRAINT statement
      *
      * @var string
      */
     protected $dropConstraintStr;
 
     /**
-     * DROP INDEX statement.
+     * DROP INDEX statement
      *
      * @var string
      */
     protected $dropIndexStr = 'DROP INDEX %s ON %s';
 
     /**
-     * Foreign Key Allowed Actions.
+     * Foreign Key Allowed Actions
      *
-     * @var array
+     * @var list<string>
      */
     protected $fkAllowActions = ['CASCADE', 'SET NULL', 'NO ACTION', 'RESTRICT', 'SET DEFAULT'];
 
     /**
      * Constructor.
+     *
+     * @param TDb $db
      */
     public function __construct(BaseConnection $db)
     {
@@ -203,7 +208,7 @@ class Forge
     }
 
     /**
-     * Create database.
+     * Create database
      *
      * @param bool $ifNotExists Whether to add IF NOT EXISTS condition
      *
@@ -211,7 +216,7 @@ class Forge
      */
     public function createDatabase(string $dbName, bool $ifNotExists = false): bool
     {
-        if ($ifNotExists && null === $this->createDatabaseIfStr) {
+        if ($ifNotExists && $this->createDatabaseIfStr === null) {
             if ($this->databaseExists($dbName)) {
                 return true;
             }
@@ -219,7 +224,7 @@ class Forge
             $ifNotExists = false;
         }
 
-        if (false === $this->createDatabaseStr) {
+        if ($this->createDatabaseStr === false) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -228,7 +233,7 @@ class Forge
         }
 
         try {
-            if (!$this->db->query(
+            if (! $this->db->query(
                 sprintf(
                     $ifNotExists ? $this->createDatabaseIfStr : $this->createDatabaseStr,
                     $this->db->escapeIdentifier($dbName),
@@ -245,12 +250,12 @@ class Forge
                 // @codeCoverageIgnoreEnd
             }
 
-            if (!empty($this->db->dataCache['db_names'])) {
+            if (($this->db->dataCache['db_names'] ?? []) !== []) {
                 $this->db->dataCache['db_names'][] = $dbName;
             }
 
             return true;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('Unable to create the specified database.', 0, $e);
             }
@@ -260,13 +265,13 @@ class Forge
     }
 
     /**
-     * Drop database.
+     * Determine if a database exists
      *
      * @throws DatabaseException
      */
-    public function dropDatabase(string $dbName): bool
+    private function databaseExists(string $dbName): bool
     {
-        if (false === $this->dropDatabaseStr) {
+        if ($this->checkDatabaseExistStr === null) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -274,7 +279,25 @@ class Forge
             return false;
         }
 
-        if (!$this->db->query(
+        return $this->db->query($this->checkDatabaseExistStr, $dbName)->getRow() !== null;
+    }
+
+    /**
+     * Drop database
+     *
+     * @throws DatabaseException
+     */
+    public function dropDatabase(string $dbName): bool
+    {
+        if ($this->dropDatabaseStr === false) {
+            if ($this->db->DBDebug) {
+                throw new DatabaseException('This feature is not available for the database you are using.');
+            }
+
+            return false;
+        }
+
+        if (! $this->db->query(
             sprintf($this->dropDatabaseStr, $this->db->escapeIdentifier($dbName)),
         )) {
             if ($this->db->DBDebug) {
@@ -284,13 +307,13 @@ class Forge
             return false;
         }
 
-        if (!empty($this->db->dataCache['db_names'])) {
+        if (($this->db->dataCache['db_names'] ?? []) !== []) {
             $key = array_search(
                 strtolower($dbName),
                 array_map(strtolower(...), $this->db->dataCache['db_names']),
                 true,
             );
-            if (false !== $key) {
+            if ($key !== false) {
                 unset($this->db->dataCache['db_names'][$key]);
             }
         }
@@ -299,9 +322,9 @@ class Forge
     }
 
     /**
-     * Add Key.
+     * Add Key
      *
-     * @param array|string $key
+     * @param list<string>|string $key
      *
      * @return Forge
      */
@@ -321,9 +344,9 @@ class Forge
     }
 
     /**
-     * Add Primary Key.
+     * Add Primary Key
      *
-     * @param array|string $key
+     * @param list<string>|string $key
      *
      * @return Forge
      */
@@ -333,9 +356,9 @@ class Forge
     }
 
     /**
-     * Add Unique Key.
+     * Add Unique Key
      *
-     * @param array|string $key
+     * @param list<string>|string $key
      *
      * @return Forge
      */
@@ -345,26 +368,26 @@ class Forge
     }
 
     /**
-     * Add Field.
+     * Add Field
      *
-     * @param array<string, array|string>|string $fields Field array or Field string
+     * @param array<array-key, array<string, mixed>|string>|string $fields Field array or Field string
      *
      * @return Forge
      */
     public function addField($fields)
     {
         if (is_string($fields)) {
-            if ('id' === $fields) {
+            if ($fields === 'id') {
                 $this->addField([
                     'id' => [
-                        'type' => 'INT',
-                        'constraint' => 9,
+                        'type'           => 'INT',
+                        'constraint'     => 9,
                         'auto_increment' => true,
                     ],
                 ]);
                 $this->addKey('id', true);
             } else {
-                if (!str_contains($fields, ' ')) {
+                if (! str_contains($fields, ' ')) {
                     throw new InvalidArgumentException('Field information is required for that operation.');
                 }
 
@@ -393,7 +416,7 @@ class Forge
     }
 
     /**
-     * Add Foreign Key.
+     * Add Foreign Key
      *
      * @param list<string>|string $fieldName
      * @param list<string>|string $tableField
@@ -408,30 +431,30 @@ class Forge
         string $onDelete = '',
         string $fkName = '',
     ): Forge {
-        $fieldName = (array) $fieldName;
+        $fieldName  = (array) $fieldName;
         $tableField = (array) $tableField;
 
         $this->foreignKeys[] = [
-            'field' => $fieldName,
+            'field'          => $fieldName,
             'referenceTable' => $tableName,
             'referenceField' => $tableField,
-            'onDelete' => strtoupper($onDelete),
-            'onUpdate' => strtoupper($onUpdate),
-            'fkName' => $fkName,
+            'onDelete'       => strtoupper($onDelete),
+            'onUpdate'       => strtoupper($onUpdate),
+            'fkName'         => $fkName,
         ];
 
         return $this;
     }
 
     /**
-     * Drop Key.
+     * Drop Key
      *
      * @throws DatabaseException
      */
     public function dropKey(string $table, string $keyName, bool $prefixKeyName = true): bool
     {
-        $keyName = $this->db->escapeIdentifiers(($prefixKeyName ? $this->db->DBPrefix : '').$keyName);
-        $table = $this->db->escapeIdentifiers($this->db->DBPrefix.$table);
+        $keyName = $this->db->escapeIdentifiers(($prefixKeyName ? $this->db->DBPrefix : '') . $keyName);
+        $table   = $this->db->escapeIdentifiers($this->db->DBPrefix . $table);
 
         $dropKeyAsConstraint = $this->dropKeyAsConstraint($table, $keyName);
 
@@ -449,7 +472,7 @@ class Forge
             );
         }
 
-        if ('' === $sql) {
+        if ($sql === '') {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -461,14 +484,36 @@ class Forge
     }
 
     /**
-     * Drop Primary Key.
+     * Checks if key needs to be dropped as a constraint.
+     */
+    protected function dropKeyAsConstraint(string $table, string $constraintName): bool
+    {
+        $sql = $this->_dropKeyAsConstraint($table, $constraintName);
+
+        if ($sql === '') {
+            return false;
+        }
+
+        return $this->db->query($sql)->getResultArray() !== [];
+    }
+
+    /**
+     * Constructs sql to check if key is a constraint.
+     */
+    protected function _dropKeyAsConstraint(string $table, string $constraintName): string
+    {
+        return '';
+    }
+
+    /**
+     * Drop Primary Key
      */
     public function dropPrimaryKey(string $table, string $keyName = ''): bool
     {
         $sql = sprintf(
             'ALTER TABLE %s DROP CONSTRAINT %s',
-            $this->db->escapeIdentifiers($this->db->DBPrefix.$table),
-            ('' === $keyName) ? $this->db->escapeIdentifiers('pk_'.$this->db->DBPrefix.$table) : $this->db->escapeIdentifiers($keyName),
+            $this->db->escapeIdentifiers($this->db->DBPrefix . $table),
+            ($keyName === '') ? $this->db->escapeIdentifiers('pk_' . $this->db->DBPrefix . $table) : $this->db->escapeIdentifiers($keyName),
         );
 
         return $this->db->query($sql);
@@ -483,11 +528,11 @@ class Forge
     {
         $sql = sprintf(
             (string) $this->dropConstraintStr,
-            $this->db->escapeIdentifiers($this->db->DBPrefix.$table),
+            $this->db->escapeIdentifiers($this->db->DBPrefix . $table),
             $this->db->escapeIdentifiers($foreignName),
         );
 
-        if ('' === $sql) {
+        if ($sql === '') {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -499,7 +544,7 @@ class Forge
     }
 
     /**
-     * @param array $attributes Table attributes
+     * @param array<string, mixed> $attributes Table attributes
      *
      * @return bool
      *
@@ -507,13 +552,13 @@ class Forge
      */
     public function createTable(string $table, bool $ifNotExists = false, array $attributes = [])
     {
-        if ('' === $table) {
+        if ($table === '') {
             throw new InvalidArgumentException('A table name is required for that operation.');
         }
 
-        $table = $this->db->DBPrefix.$table;
+        $table = $this->db->DBPrefix . $table;
 
-        if ([] === $this->fields) {
+        if ($this->fields === []) {
             throw new RuntimeException('Field information is required.');
         }
 
@@ -527,13 +572,13 @@ class Forge
         $sql = $this->_createTable($table, false, $attributes);
 
         if (($result = $this->db->query($sql)) !== false) {
-            if (isset($this->db->dataCache['table_names']) && !in_array($table, $this->db->dataCache['table_names'], true)) {
+            if (isset($this->db->dataCache['table_names']) && ! in_array($table, $this->db->dataCache['table_names'], true)) {
                 $this->db->dataCache['table_names'][] = $table;
             }
 
             // Most databases don't support creating indexes from within the CREATE TABLE statement
-            if ([] !== $this->keys) {
-                for ($i = 0, $sqls = $this->_processIndexes($table), $c = count($sqls); $i < $c; ++$i) {
+            if ($this->keys !== []) {
+                for ($i = 0, $sqls = $this->_processIndexes($table), $c = count($sqls); $i < $c; $i++) {
                     $this->db->query($sqls[$i]);
                 }
             }
@@ -545,13 +590,66 @@ class Forge
     }
 
     /**
+     * @param array<string, mixed> $attributes Table attributes
+     *
+     * @return string SQL string
+     *
+     * @deprecated $ifNotExists is no longer used, and will be removed.
+     */
+    protected function _createTable(string $table, bool $ifNotExists, array $attributes)
+    {
+        $processedFields = $this->_processFields(true);
+
+        for ($i = 0, $c = count($processedFields); $i < $c; $i++) {
+            $processedFields[$i] = ($processedFields[$i]['_literal'] !== false) ? "\n\t" . $processedFields[$i]['_literal']
+                : "\n\t" . $this->_processColumn($processedFields[$i]);
+        }
+
+        $processedFields = implode(',', $processedFields);
+
+        $processedFields .= $this->_processPrimaryKeys($table);
+        $processedFields .= current($this->_processForeignKeys($table));
+
+        if ($this->createTableKeys === true) {
+            $indexes = current($this->_processIndexes($table));
+            if (is_string($indexes)) {
+                $processedFields .= $indexes;
+            }
+        }
+
+        return sprintf(
+            $this->createTableStr . '%s',
+            'CREATE TABLE',
+            $this->db->escapeIdentifiers($table),
+            $processedFields,
+            $this->_createTableAttributes($attributes),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    protected function _createTableAttributes(array $attributes): string
+    {
+        $sql = '';
+
+        foreach (array_keys($attributes) as $key) {
+            if (is_string($key)) {
+                $sql .= ' ' . strtoupper($key) . ' ' . $this->db->escape($attributes[$key]);
+            }
+        }
+
+        return $sql;
+    }
+
+    /**
      * @return bool
      *
      * @throws DatabaseException
      */
     public function dropTable(string $tableName, bool $ifExists = false, bool $cascade = false)
     {
-        if ('' === $tableName) {
+        if ($tableName === '') {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('A table name is required for that operation.');
             }
@@ -559,11 +657,11 @@ class Forge
             return false;
         }
 
-        if ('' !== $this->db->DBPrefix && str_starts_with($tableName, $this->db->DBPrefix)) {
+        if ($this->db->DBPrefix !== '' && str_starts_with($tableName, $this->db->DBPrefix)) {
             $tableName = substr($tableName, strlen($this->db->DBPrefix));
         }
 
-        if (($query = $this->_dropTable($this->db->DBPrefix.$tableName, $ifExists, $cascade)) === true) {
+        if (($query = $this->_dropTable($this->db->DBPrefix . $tableName, $ifExists, $cascade)) === true) {
             return true;
         }
 
@@ -573,19 +671,41 @@ class Forge
 
         $this->db->enableForeignKeyChecks();
 
-        if ($query && !empty($this->db->dataCache['table_names'])) {
+        if ($query && ($this->db->dataCache['table_names'] ?? []) !== []) {
             $key = array_search(
-                strtolower($this->db->DBPrefix.$tableName),
+                strtolower($this->db->DBPrefix . $tableName),
                 array_map(strtolower(...), $this->db->dataCache['table_names']),
                 true,
             );
 
-            if (false !== $key) {
+            if ($key !== false) {
                 unset($this->db->dataCache['table_names'][$key]);
             }
         }
 
         return $query;
+    }
+
+    /**
+     * Generates a platform-specific DROP TABLE string
+     *
+     * @return bool|string
+     */
+    protected function _dropTable(string $table, bool $ifExists, bool $cascade)
+    {
+        $sql = 'DROP TABLE';
+
+        if ($ifExists) {
+            if ($this->dropTableIfStr === false) {
+                if (! $this->db->tableExists($table)) {
+                    return true;
+                }
+            } else {
+                $sql = sprintf($this->dropTableIfStr, $this->db->escapeIdentifiers($table));
+            }
+        }
+
+        return $sql . ' ' . $this->db->escapeIdentifiers($table);
     }
 
     /**
@@ -595,11 +715,11 @@ class Forge
      */
     public function renameTable(string $tableName, string $newTableName)
     {
-        if ('' === $tableName || '' === $newTableName) {
+        if ($tableName === '' || $newTableName === '') {
             throw new InvalidArgumentException('A table name is required for that operation.');
         }
 
-        if (false === $this->renameTableStr) {
+        if ($this->renameTableStr === false) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -609,19 +729,19 @@ class Forge
 
         $result = $this->db->query(sprintf(
             $this->renameTableStr,
-            $this->db->escapeIdentifiers($this->db->DBPrefix.$tableName),
-            $this->db->escapeIdentifiers($this->db->DBPrefix.$newTableName),
+            $this->db->escapeIdentifiers($this->db->DBPrefix . $tableName),
+            $this->db->escapeIdentifiers($this->db->DBPrefix . $newTableName),
         ));
 
-        if ($result && !empty($this->db->dataCache['table_names'])) {
+        if ($result && ($this->db->dataCache['table_names'] ?? []) !== []) {
             $key = array_search(
-                strtolower($this->db->DBPrefix.$tableName),
+                strtolower($this->db->DBPrefix . $tableName),
                 array_map(strtolower(...), $this->db->dataCache['table_names']),
                 true,
             );
 
-            if (false !== $key) {
-                $this->db->dataCache['table_names'][$key] = $this->db->DBPrefix.$newTableName;
+            if ($key !== false) {
+                $this->db->dataCache['table_names'][$key] = $this->db->DBPrefix . $newTableName;
             }
         }
 
@@ -629,7 +749,7 @@ class Forge
     }
 
     /**
-     * @param array<string, array|string>|string $fields Field array or Field string
+     * @param array<array-key, array<string, mixed>|string>|string $fields Field array or Field string
      *
      * @throws DatabaseException
      */
@@ -644,10 +764,10 @@ class Forge
             $this->addField([$name => $fields[$name]]);
         }
 
-        $sqls = $this->_alterTable('ADD', $this->db->DBPrefix.$table, $this->_processFields());
+        $sqls = $this->_alterTable('ADD', $this->db->DBPrefix . $table, $this->_processFields());
         $this->reset();
 
-        if (false === $sqls) {
+        if ($sqls === false) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -656,7 +776,7 @@ class Forge
         }
 
         foreach ($sqls as $sql) {
-            if (false === $this->db->query($sql)) {
+            if ($this->db->query($sql) === false) {
                 return false;
             }
         }
@@ -673,9 +793,9 @@ class Forge
      */
     public function dropColumn(string $table, $columnNames)
     {
-        $sql = $this->_alterTable('DROP', $this->db->DBPrefix.$table, $columnNames);
+        $sql = $this->_alterTable('DROP', $this->db->DBPrefix . $table, $columnNames);
 
-        if (false === $sql) {
+        if ($sql === false) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -687,7 +807,7 @@ class Forge
     }
 
     /**
-     * @param array<string, array|string>|string $fields Field array or Field string
+     * @param array<array-key, array<string, mixed>|string>|string $fields Field array or Field string
      *
      * @throws DatabaseException
      */
@@ -702,14 +822,14 @@ class Forge
             $this->addField([$name => $fields[$name]]);
         }
 
-        if ([] === $this->fields) {
+        if ($this->fields === []) {
             throw new RuntimeException('Field information is required');
         }
 
-        $sqls = $this->_alterTable('CHANGE', $this->db->DBPrefix.$table, $this->_processFields());
+        $sqls = $this->_alterTable('CHANGE', $this->db->DBPrefix . $table, $this->_processFields());
         $this->reset();
 
-        if (false === $sqls) {
+        if ($sqls === false) {
             if ($this->db->DBDebug) {
                 throw new DatabaseException('This feature is not available for the database you are using.');
             }
@@ -719,7 +839,7 @@ class Forge
 
         if (is_array($sqls)) {
             foreach ($sqls as $sql) {
-                if (false === $this->db->query($sql)) {
+                if ($this->db->query($sql) === false) {
                     return false;
                 }
             }
@@ -729,184 +849,35 @@ class Forge
     }
 
     /**
-     * Executes Sql to add indexes without createTable.
-     */
-    public function processIndexes(string $table): bool
-    {
-        $sqls = [];
-        $fk = $this->foreignKeys;
-
-        if ([] === $this->fields) {
-            $fieldData = $this->db->getFieldData($this->db->DBPrefix.$table);
-
-            $this->fields = array_combine(
-                array_map(static fn ($columnName) => $columnName->name, $fieldData),
-                array_fill(0, count($fieldData), []),
-            );
-        }
-
-        $fields = $this->fields;
-
-        if ([] !== $this->keys) {
-            $sqls = $this->_processIndexes($this->db->DBPrefix.$table, true);
-        }
-
-        if ([] !== $this->primaryKeys) {
-            $sqls[] = $this->_processPrimaryKeys($table, true);
-        }
-
-        $this->foreignKeys = $fk;
-        $this->fields = $fields;
-
-        if ([] !== $this->foreignKeys) {
-            $sqls = array_merge($sqls, $this->_processForeignKeys($table, true));
-        }
-
-        foreach ($sqls as $sql) {
-            if (false === $this->db->query($sql)) {
-                return false;
-            }
-        }
-
-        $this->reset();
-
-        return true;
-    }
-
-    /**
-     * Resets table creation vars.
-     */
-    public function reset(): void
-    {
-        $this->fields = $this->keys = $this->uniqueKeys = $this->primaryKeys = $this->foreignKeys = [];
-    }
-
-    /**
-     * Checks if key needs to be dropped as a constraint.
-     */
-    protected function dropKeyAsConstraint(string $table, string $constraintName): bool
-    {
-        $sql = $this->_dropKeyAsConstraint($table, $constraintName);
-
-        if ('' === $sql) {
-            return false;
-        }
-
-        return [] !== $this->db->query($sql)->getResultArray();
-    }
-
-    /**
-     * Constructs sql to check if key is a constraint.
-     */
-    protected function _dropKeyAsConstraint(string $table, string $constraintName): string
-    {
-        return '';
-    }
-
-    /**
-     * @param array $attributes Table attributes
+     * @param 'ADD'|'CHANGE'|'DROP'                          $alterType
+     * @param list<array<string, mixed>>|list<string>|string $processedFields Processed column definitions
+     *                                                                        or column names to DROP
      *
-     * @return string SQL string
-     *
-     * @deprecated $ifNotExists is no longer used, and will be removed
-     */
-    protected function _createTable(string $table, bool $ifNotExists, array $attributes)
-    {
-        $processedFields = $this->_processFields(true);
-
-        for ($i = 0, $c = count($processedFields); $i < $c; ++$i) {
-            $processedFields[$i] = (false !== $processedFields[$i]['_literal']) ? "\n\t".$processedFields[$i]['_literal']
-                : "\n\t".$this->_processColumn($processedFields[$i]);
-        }
-
-        $processedFields = implode(',', $processedFields);
-
-        $processedFields .= $this->_processPrimaryKeys($table);
-        $processedFields .= current($this->_processForeignKeys($table));
-
-        if (true === $this->createTableKeys) {
-            $indexes = current($this->_processIndexes($table));
-            if (is_string($indexes)) {
-                $processedFields .= $indexes;
-            }
-        }
-
-        return sprintf(
-            $this->createTableStr.'%s',
-            'CREATE TABLE',
-            $this->db->escapeIdentifiers($table),
-            $processedFields,
-            $this->_createTableAttributes($attributes),
-        );
-    }
-
-    protected function _createTableAttributes(array $attributes): string
-    {
-        $sql = '';
-
-        foreach (array_keys($attributes) as $key) {
-            if (is_string($key)) {
-                $sql .= ' '.strtoupper($key).' '.$this->db->escape($attributes[$key]);
-            }
-        }
-
-        return $sql;
-    }
-
-    /**
-     * Generates a platform-specific DROP TABLE string.
-     *
-     * @return bool|string
-     */
-    protected function _dropTable(string $table, bool $ifExists, bool $cascade)
-    {
-        $sql = 'DROP TABLE';
-
-        if ($ifExists) {
-            if (false === $this->dropTableIfStr) {
-                if (!$this->db->tableExists($table)) {
-                    return true;
-                }
-            } else {
-                $sql = sprintf($this->dropTableIfStr, $this->db->escapeIdentifiers($table));
-            }
-        }
-
-        return $sql.' '.$this->db->escapeIdentifiers($table);
-    }
-
-    /**
-     * @param 'ADD'|'CHANGE'|'DROP' $alterType
-     * @param array|string          $processedFields Processed column definitions
-     *                                               or column names to DROP
-     *
-     * @return null|false|list<string>|string SQL string
-     *
-     * @phpstan-return ($alterType is 'DROP' ? string : list<string>|false|null)
+     * @return ($alterType is 'DROP' ? string : false|list<string>|null)
      */
     protected function _alterTable(string $alterType, string $table, $processedFields)
     {
-        $sql = 'ALTER TABLE '.$this->db->escapeIdentifiers($table).' ';
+        $sql = 'ALTER TABLE ' . $this->db->escapeIdentifiers($table) . ' ';
 
         // DROP has everything it needs now.
-        if ('DROP' === $alterType) {
+        if ($alterType === 'DROP') {
             $columnNamesToDrop = $processedFields;
 
             if (is_string($columnNamesToDrop)) {
                 $columnNamesToDrop = explode(',', $columnNamesToDrop);
             }
 
-            $columnNamesToDrop = array_map(fn ($field): string => 'DROP COLUMN '.$this->db->escapeIdentifiers(trim($field)), $columnNamesToDrop);
+            $columnNamesToDrop = array_map(fn ($field): string => 'DROP COLUMN ' . $this->db->escapeIdentifiers(trim($field)), $columnNamesToDrop);
 
-            return $sql.implode(', ', $columnNamesToDrop);
+            return $sql . implode(', ', $columnNamesToDrop);
         }
 
-        $sql .= ('ADD' === $alterType) ? 'ADD ' : $alterType.' COLUMN ';
+        $sql .= ($alterType === 'ADD') ? 'ADD ' : $alterType . ' COLUMN ';
 
         $sqls = [];
 
         foreach ($processedFields as $field) {
-            $sqls[] = $sql.(false !== $field['_literal']
+            $sqls[] = $sql . ($field['_literal'] !== false
                 ? $field['_literal']
                 : $this->_processColumn($field));
         }
@@ -916,13 +887,15 @@ class Forge
 
     /**
      * Returns $processedFields array from $this->fields data.
+     *
+     * @return list<array<string, mixed>>
      */
     protected function _processFields(bool $createTable = false): array
     {
         $processedFields = [];
 
         foreach ($this->fields as $name => $attributes) {
-            if (!is_array($attributes)) {
+            if (! is_array($attributes)) {
                 $processedFields[] = ['_literal' => $attributes];
 
                 continue;
@@ -930,7 +903,7 @@ class Forge
 
             $attributes = array_change_key_case($attributes, CASE_UPPER);
 
-            if ($createTable && empty($attributes['TYPE'])) {
+            if ($createTable && ($attributes['TYPE'] ?? '') === '') {
                 continue;
             }
 
@@ -939,23 +912,23 @@ class Forge
             }
 
             $field = [
-                'name' => $name,
-                'new_name' => $attributes['NAME'] ?? null,
-                'type' => $attributes['TYPE'] ?? null,
-                'length' => '',
-                'unsigned' => '',
-                'null' => '',
-                'unique' => '',
-                'default' => '',
+                'name'           => $name,
+                'new_name'       => $attributes['NAME'] ?? null,
+                'type'           => $attributes['TYPE'] ?? null,
+                'length'         => '',
+                'unsigned'       => '',
+                'null'           => '',
+                'unique'         => '',
+                'default'        => '',
                 'auto_increment' => '',
-                '_literal' => false,
+                '_literal'       => false,
             ];
 
             if (isset($attributes['TYPE'])) {
                 $this->_attributeUnsigned($attributes, $field);
             }
 
-            if (false === $createTable) {
+            if ($createTable === false) {
                 if (isset($attributes['AFTER'])) {
                     $field['after'] = $attributes['AFTER'];
                 } elseif (isset($attributes['FIRST'])) {
@@ -966,19 +939,19 @@ class Forge
             $this->_attributeDefault($attributes, $field);
 
             if (isset($attributes['NULL'])) {
-                $nullString = ' '.$this->null;
+                $nullString = ' ' . $this->null;
 
-                if (true === $attributes['NULL']) {
-                    $field['null'] = empty($this->null) ? '' : $nullString;
+                if ($attributes['NULL'] === true) {
+                    $field['null'] = $this->null === '' ? '' : $nullString;
                 } elseif ($attributes['NULL'] === $nullString) {
                     $field['null'] = $nullString;
-                } elseif ('' === $attributes['NULL']) {
+                } elseif ($attributes['NULL'] === '') {
                     $field['null'] = '';
                 } else {
-                    $field['null'] = ' NOT '.$this->null;
+                    $field['null'] = ' NOT ' . $this->null;
                 }
             } elseif ($createTable) {
-                $field['null'] = ' NOT '.$this->null;
+                $field['null'] = ' NOT ' . $this->null;
             }
 
             $this->_attributeAutoIncrement($attributes, $field);
@@ -988,13 +961,13 @@ class Forge
                 $field['comment'] = $this->db->escape($attributes['COMMENT']);
             }
 
-            if (isset($attributes['TYPE']) && !empty($attributes['CONSTRAINT'])) {
+            if (isset($attributes['TYPE'], $attributes['CONSTRAINT']) && ! in_array($attributes['CONSTRAINT'], ['', '0', 0, []], true)) {
                 if (is_array($attributes['CONSTRAINT'])) {
                     $attributes['CONSTRAINT'] = $this->db->escape($attributes['CONSTRAINT']);
                     $attributes['CONSTRAINT'] = implode(',', $attributes['CONSTRAINT']);
                 }
 
-                $field['length'] = '('.$attributes['CONSTRAINT'].')';
+                $field['length'] = '(' . $attributes['CONSTRAINT'] . ')';
             }
 
             $processedFields[] = $field;
@@ -1005,22 +978,28 @@ class Forge
 
     /**
      * Converts $processedField array to field definition string.
+     *
+     * @param array<string, mixed> $processedField
      */
     protected function _processColumn(array $processedField): string
     {
         return $this->db->escapeIdentifiers($processedField['name'])
-            .' '.$processedField['type'].$processedField['length']
-            .$processedField['unsigned']
-            .$processedField['default']
-            .$processedField['null']
-            .$processedField['auto_increment']
-            .$processedField['unique'];
+            . ' ' . $processedField['type'] . $processedField['length']
+            . $processedField['unsigned']
+            . $processedField['default']
+            . $processedField['null']
+            . $processedField['auto_increment']
+            . $processedField['unique'];
     }
 
     /**
      * Performs a data type mapping between different databases.
+     *
+     * @param array<string, mixed> $attributes
+     *
+     * @return void
      */
-    protected function _attributeType(array &$attributes): void
+    protected function _attributeType(array &$attributes)
     {
         // Usually overridden by drivers
     }
@@ -1034,10 +1013,15 @@ class Forge
      *        if $attributes['TYPE'] is found in the array
      *    - array(TYPE => UTYPE) will change $field['type'],
      *        from TYPE to UTYPE in case of a match
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed> $field
+     *
+     * @return void
      */
-    protected function _attributeUnsigned(array &$attributes, array &$field): void
+    protected function _attributeUnsigned(array &$attributes, array &$field)
     {
-        if (empty($attributes['UNSIGNED']) || true !== $attributes['UNSIGNED']) {
+        if (($attributes['UNSIGNED'] ?? false) !== true) {
             return;
         }
 
@@ -1046,13 +1030,13 @@ class Forge
 
         if (is_array($this->unsigned)) {
             foreach (array_keys($this->unsigned) as $key) {
-                if (is_int($key) && 0 === strcasecmp($attributes['TYPE'], $this->unsigned[$key])) {
+                if (is_int($key) && strcasecmp($attributes['TYPE'], $this->unsigned[$key]) === 0) {
                     $field['unsigned'] = ' UNSIGNED';
 
                     return;
                 }
 
-                if (is_string($key) && 0 === strcasecmp($attributes['TYPE'], $key)) {
+                if (is_string($key) && strcasecmp($attributes['TYPE'], $key) === 0) {
                     $field['type'] = $key;
 
                     return;
@@ -1062,40 +1046,58 @@ class Forge
             return;
         }
 
-        $field['unsigned'] = (true === $this->unsigned) ? ' UNSIGNED' : '';
+        $field['unsigned'] = ($this->unsigned === true) ? ' UNSIGNED' : '';
     }
 
-    protected function _attributeDefault(array &$attributes, array &$field): void
+    /**
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed> $field
+     *
+     * @return void
+     */
+    protected function _attributeDefault(array &$attributes, array &$field)
     {
-        if (false === $this->default) {
+        if ($this->default === false) {
             return;
         }
 
         if (array_key_exists('DEFAULT', $attributes)) {
-            if (null === $attributes['DEFAULT']) {
-                $field['default'] = empty($this->null) ? '' : $this->default.$this->null;
+            if ($attributes['DEFAULT'] === null) {
+                $field['default'] = $this->null === '' ? '' : $this->default . $this->null;
 
                 // Override the NULL attribute if that's our default
                 $attributes['NULL'] = true;
-                $field['null'] = empty($this->null) ? '' : ' '.$this->null;
+                $field['null']      = $this->null === '' ? '' : ' ' . $this->null;
             } elseif ($attributes['DEFAULT'] instanceof RawSql) {
-                $field['default'] = $this->default.$attributes['DEFAULT'];
+                $field['default'] = $this->default . $attributes['DEFAULT'];
             } else {
-                $field['default'] = $this->default.$this->db->escape($attributes['DEFAULT']);
+                $field['default'] = $this->default . $this->db->escape($attributes['DEFAULT']);
             }
         }
     }
 
-    protected function _attributeUnique(array &$attributes, array &$field): void
+    /**
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed> $field
+     *
+     * @return void
+     */
+    protected function _attributeUnique(array &$attributes, array &$field)
     {
-        if (!empty($attributes['UNIQUE']) && true === $attributes['UNIQUE']) {
+        if (($attributes['UNIQUE'] ?? false) === true) {
             $field['unique'] = ' UNIQUE';
         }
     }
 
-    protected function _attributeAutoIncrement(array &$attributes, array &$field): void
+    /**
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed> $field
+     *
+     * @return void
+     */
+    protected function _attributeAutoIncrement(array &$attributes, array &$field)
     {
-        if (!empty($attributes['AUTO_INCREMENT']) && true === $attributes['AUTO_INCREMENT']
+        if (($attributes['AUTO_INCREMENT'] ?? false) === true
             && str_contains(strtolower($field['type']), 'int')
         ) {
             $field['auto_increment'] = ' AUTO_INCREMENT';
@@ -1103,7 +1105,7 @@ class Forge
     }
 
     /**
-     * Generates SQL to add primary key.
+     * Generates SQL to add primary key
      *
      * @param bool $asQuery When true returns stand alone SQL, else partial SQL used with CREATE TABLE
      */
@@ -1112,40 +1114,87 @@ class Forge
         $sql = '';
 
         if (isset($this->primaryKeys['fields'])) {
-            for ($i = 0, $c = count($this->primaryKeys['fields']); $i < $c; ++$i) {
-                if (!isset($this->fields[$this->primaryKeys['fields'][$i]])) {
+            for ($i = 0, $c = count($this->primaryKeys['fields']); $i < $c; $i++) {
+                if (! isset($this->fields[$this->primaryKeys['fields'][$i]])) {
                     unset($this->primaryKeys['fields'][$i]);
                 }
             }
         }
 
-        if (isset($this->primaryKeys['fields']) && [] !== $this->primaryKeys['fields']) {
+        if (isset($this->primaryKeys['fields']) && $this->primaryKeys['fields'] !== []) {
             if ($asQuery) {
-                $sql .= 'ALTER TABLE '.$this->db->escapeIdentifiers($this->db->DBPrefix.$table).' ADD ';
+                $sql .= 'ALTER TABLE ' . $this->db->escapeIdentifiers($this->db->DBPrefix . $table) . ' ADD ';
             } else {
                 $sql .= ",\n\t";
             }
-            $sql .= 'CONSTRAINT '.$this->db->escapeIdentifiers('' === $this->primaryKeys['keyName']
-                ? 'pk_'.$table
-                : $this->primaryKeys['keyName'])
-                    .' PRIMARY KEY('.implode(', ', $this->db->escapeIdentifiers($this->primaryKeys['fields'])).')';
+            $sql .= 'CONSTRAINT ' . $this->db->escapeIdentifiers(($this->primaryKeys['keyName'] === '' ?
+                'pk_' . $table :
+                $this->primaryKeys['keyName']))
+                    . ' PRIMARY KEY(' . implode(', ', $this->db->escapeIdentifiers($this->primaryKeys['fields'])) . ')';
         }
 
         return $sql;
     }
 
     /**
-     * Generates SQL to add indexes.
+     * Executes Sql to add indexes without createTable
+     */
+    public function processIndexes(string $table): bool
+    {
+        $sqls = [];
+        $fk   = $this->foreignKeys;
+
+        if ($this->fields === []) {
+            $fieldData = $this->db->getFieldData($this->db->DBPrefix . $table);
+
+            $this->fields = array_combine(
+                array_map(static fn ($columnName) => $columnName->name, $fieldData),
+                array_fill(0, count($fieldData), []),
+            );
+        }
+
+        $fields = $this->fields;
+
+        if ($this->keys !== []) {
+            $sqls = $this->_processIndexes($this->db->DBPrefix . $table, true);
+        }
+
+        if ($this->primaryKeys !== []) {
+            $sqls[] = $this->_processPrimaryKeys($table, true);
+        }
+
+        $this->foreignKeys = $fk;
+        $this->fields      = $fields;
+
+        if ($this->foreignKeys !== []) {
+            $sqls = array_merge($sqls, $this->_processForeignKeys($table, true));
+        }
+
+        foreach ($sqls as $sql) {
+            if ($this->db->query($sql) === false) {
+                return false;
+            }
+        }
+
+        $this->reset();
+
+        return true;
+    }
+
+    /**
+     * Generates SQL to add indexes
      *
      * @param bool $asQuery When true returns stand alone SQL, else partial SQL used with CREATE TABLE
+     *
+     * @return list<string>
      */
     protected function _processIndexes(string $table, bool $asQuery = false): array
     {
         $sqls = [];
 
-        for ($i = 0, $c = count($this->keys); $i < $c; ++$i) {
-            for ($i2 = 0, $c2 = count($this->keys[$i]['fields']); $i2 < $c2; ++$i2) {
-                if (!isset($this->fields[$this->keys[$i]['fields'][$i2]])) {
+        for ($i = 0, $c = count($this->keys); $i < $c; $i++) {
+            for ($i2 = 0, $c2 = count($this->keys[$i]['fields']); $i2 < $c2; $i2++) {
+                if (! isset($this->fields[$this->keys[$i]['fields'][$i2]])) {
                     unset($this->keys[$i]['fields'][$i2]);
                 }
             }
@@ -1154,109 +1203,110 @@ class Forge
                 continue;
             }
 
-            $keyName = $this->db->escapeIdentifiers(('' === $this->keys[$i]['keyName'])
-                ? $table.'_'.implode('_', $this->keys[$i]['fields'])
-                : $this->keys[$i]['keyName']);
+            $keyName = $this->db->escapeIdentifiers(($this->keys[$i]['keyName'] === '') ?
+                $table . '_' . implode('_', $this->keys[$i]['fields']) :
+                $this->keys[$i]['keyName']);
 
             if (in_array($i, $this->uniqueKeys, true)) {
-                if ('SQLite3' === $this->db->DBDriver) {
-                    $sqls[] = 'CREATE UNIQUE INDEX '.$keyName
-                        .' ON '.$this->db->escapeIdentifiers($table)
-                        .' ('.implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])).')';
+                if ($this->db->DBDriver === 'SQLite3') {
+                    $sqls[] = 'CREATE UNIQUE INDEX ' . $keyName
+                        . ' ON ' . $this->db->escapeIdentifiers($table)
+                        . ' (' . implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])) . ')';
                 } else {
-                    $sqls[] = 'ALTER TABLE '.$this->db->escapeIdentifiers($table)
-                        .' ADD CONSTRAINT '.$keyName
-                        .' UNIQUE ('.implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])).')';
+                    $sqls[] = 'ALTER TABLE ' . $this->db->escapeIdentifiers($table)
+                        . ' ADD CONSTRAINT ' . $keyName
+                        . ' UNIQUE (' . implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])) . ')';
                 }
 
                 continue;
             }
 
-            $sqls[] = 'CREATE INDEX '.$keyName
-                .' ON '.$this->db->escapeIdentifiers($table)
-                .' ('.implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])).')';
+            $sqls[] = 'CREATE INDEX ' . $keyName
+                . ' ON ' . $this->db->escapeIdentifiers($table)
+                . ' (' . implode(', ', $this->db->escapeIdentifiers($this->keys[$i]['fields'])) . ')';
         }
 
         return $sqls;
     }
 
     /**
-     * Generates SQL to add foreign keys.
+     * Generates SQL to add foreign keys
      *
      * @param bool $asQuery When true returns stand alone SQL, else partial SQL used with CREATE TABLE
+     *
+     * @return list<string>
      */
     protected function _processForeignKeys(string $table, bool $asQuery = false): array
     {
+        if ($this->foreignKeys === []) {
+            return [''];
+        }
+
         $errorNames = [];
 
         foreach ($this->foreignKeys as $fkeyInfo) {
             foreach ($fkeyInfo['field'] as $fieldName) {
-                if (!isset($this->fields[$fieldName])) {
+                if (! isset($this->fields[$fieldName])) {
                     $errorNames[] = $fieldName;
                 }
             }
         }
 
-        if ([] !== $errorNames) {
+        if ($errorNames !== []) {
             $errorNames = [implode(', ', $errorNames)];
 
             throw new DatabaseException(lang('Database.fieldNotExists', $errorNames));
         }
 
-        $sqls = [''];
+        $sqls     = [''];
+        $isOci8   = $this->db->DBDriver === 'OCI8';
+        $dbPrefix = $this->db->DBPrefix;
+        $fkSuffix = $isOci8 ? '_fk' : '_foreign';
+
+        $prefixSql = $asQuery
+            ? 'ALTER TABLE ' . $this->db->escapeIdentifiers($dbPrefix . $table) . ' ADD '
+            : ",\n\t";
 
         foreach ($this->foreignKeys as $index => $fkey) {
-            if (false === $asQuery) {
-                $index = 0;
-            } else {
-                $sqls[$index] = '';
-            }
-
-            $nameIndex = '' !== $fkey['fkName']
-            ? $fkey['fkName']
-            : $table.'_'.implode('_', $fkey['field']).('OCI8' === $this->db->DBDriver ? '_fk' : '_foreign');
-
-            $nameIndexFilled = $this->db->escapeIdentifiers($nameIndex);
-            $foreignKeyFilled = implode(', ', $this->db->escapeIdentifiers($fkey['field']));
-            $referenceTableFilled = $this->db->escapeIdentifiers($this->db->DBPrefix.$fkey['referenceTable']);
-            $referenceFieldFilled = implode(', ', $this->db->escapeIdentifiers($fkey['referenceField']));
+            $idx = $asQuery ? $index : 0;
 
             if ($asQuery) {
-                $sqls[$index] .= 'ALTER TABLE '.$this->db->escapeIdentifiers($this->db->DBPrefix.$table).' ADD ';
-            } else {
-                $sqls[$index] .= ",\n\t";
+                $sqls[$idx] = '';
             }
 
-            $formatSql = 'CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s(%s)';
-            $sqls[$index] .= sprintf($formatSql, $nameIndexFilled, $foreignKeyFilled, $referenceTableFilled, $referenceFieldFilled);
+            $nameIndex = $fkey['fkName'] !== ''
+                ? $fkey['fkName']
+                : $table . '_' . implode('_', $fkey['field']) . $fkSuffix;
 
-            if (false !== $fkey['onDelete'] && in_array($fkey['onDelete'], $this->fkAllowActions, true)) {
-                $sqls[$index] .= ' ON DELETE '.$fkey['onDelete'];
+            $sql = $prefixSql . sprintf(
+                'CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s(%s)',
+                $this->db->escapeIdentifiers($nameIndex),
+                implode(', ', $this->db->escapeIdentifiers($fkey['field'])),
+                $this->db->escapeIdentifiers($dbPrefix . $fkey['referenceTable']),
+                implode(', ', $this->db->escapeIdentifiers($fkey['referenceField'])),
+            );
+
+            if ($fkey['onDelete'] !== false && in_array($fkey['onDelete'], $this->fkAllowActions, true)) {
+                $sql .= ' ON DELETE ' . $fkey['onDelete'];
             }
 
-            if ('OCI8' !== $this->db->DBDriver && false !== $fkey['onUpdate'] && in_array($fkey['onUpdate'], $this->fkAllowActions, true)) {
-                $sqls[$index] .= ' ON UPDATE '.$fkey['onUpdate'];
+            if (! $isOci8 && $fkey['onUpdate'] !== false && in_array($fkey['onUpdate'], $this->fkAllowActions, true)) {
+                $sql .= ' ON UPDATE ' . $fkey['onUpdate'];
             }
+
+            $sqls[$idx] .= $sql;
         }
 
         return $sqls;
     }
 
     /**
-     * Determine if a database exists.
+     * Resets table creation vars
      *
-     * @throws DatabaseException
+     * @return void
      */
-    private function databaseExists(string $dbName): bool
+    public function reset()
     {
-        if (null === $this->checkDatabaseExistStr) {
-            if ($this->db->DBDebug) {
-                throw new DatabaseException('This feature is not available for the database you are using.');
-            }
-
-            return false;
-        }
-
-        return null !== $this->db->query($this->checkDatabaseExistStr, $dbName)->getRow();
+        $this->fields = $this->keys = $this->uniqueKeys = $this->primaryKeys = $this->foreignKeys = [];
     }
 }

@@ -23,7 +23,14 @@ use CodeIgniter\HTTP\URI;
  */
 class MockCURLRequest extends CURLRequest
 {
+    /**
+     * @var array<int, mixed>
+     */
     public $curl_options;
+
+    /**
+     * @var string
+     */
     protected $output = '';
 
     /**
@@ -39,7 +46,19 @@ class MockCURLRequest extends CURLRequest
     }
 
     /**
-     * for testing purposes only.
+     * @param array<int, mixed> $curlOptions
+     */
+    protected function sendRequest(array $curlOptions = []): string
+    {
+        $this->response = clone $this->responseOrig;
+
+        $this->curl_options = $curlOptions;
+
+        return $this->output;
+    }
+
+    /**
+     * for testing purposes only
      *
      * @return URI
      */
@@ -49,22 +68,12 @@ class MockCURLRequest extends CURLRequest
     }
 
     /**
-     * for testing purposes only.
+     * for testing purposes only
      *
      * @return float
      */
     public function getDelay()
     {
         return $this->delay;
-    }
-
-    protected function sendRequest(array $curlOptions = []): string
-    {
-        $this->response = clone $this->responseOrig;
-
-        // Save so we can access later.
-        $this->curl_options = $curlOptions;
-
-        return $this->output;
     }
 }

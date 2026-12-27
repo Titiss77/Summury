@@ -19,6 +19,7 @@ use CodeIgniter\Exceptions\InvalidArgumentException;
 use CodeIgniter\Exceptions\LogicException;
 use CodeIgniter\I18n\Time;
 use Config\Cookie as CookieConfig;
+use DateTimeInterface;
 
 /**
  * A `Cookie` class represents an immutable HTTP cookie value object.
@@ -39,10 +40,8 @@ use Config\Cookie as CookieConfig;
  * ```
  *
  * @template-implements ArrayAccess<string, bool|int|string>
- *
- * @see CookieTest
  */
-class Cookie implements \ArrayAccess, CloneableCookieInterface
+class Cookie implements ArrayAccess, CloneableCookieInterface
 {
     /**
      * @var string
@@ -98,17 +97,26 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      * Default attributes for a Cookie object. The keys here are the
      * lowercase attribute names. Do not camelCase!
      *
-     * @var array<string, bool|int|string>
+     * @var array{
+     *  prefix: string,
+     *  expires: int,
+     *  path: string,
+     *  domain: string,
+     *  secure: bool,
+     *  httponly: bool,
+     *  samesite: string,
+     *  raw: bool,
+     * }
      */
     private static array $defaults = [
-        'prefix' => '',
-        'expires' => 0,
-        'path' => '/',
-        'domain' => '',
-        'secure' => false,
+        'prefix'   => '',
+        'expires'  => 0,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => false,
         'httponly' => true,
         'samesite' => self::SAMESITE_LAX,
-        'raw' => false,
+        'raw'      => false,
     ];
 
     /**
@@ -118,104 +126,19 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#attributes
      * @see https://tools.ietf.org/html/rfc2616#section-2.2
      */
-    private static string $reservedCharsList = "=,; \t\r\n\v\f()<>@:\\\"/[]?{}";
+    private static string $reservedCharsList = "=,; \t\r\n\v\f\0()<>@:\\\"/[]?{}";
 
     /**
-     * Construct a new Cookie instance.
+     * Prohibited characters in cookie prefix and name per PHP setcookie() constraints.
      *
-     * @param string                         $name    The cookie's name
-     * @param string                         $value   The cookie's value
-     * @param array<string, bool|int|string> $options The cookie's options
-     *
-     * @throws CookieException
+     * @see https://www.php.net/manual/en/function.setcookie.php
      */
-    final public function __construct(string $name, string $value = '', array $options = [])
-    {
-        $options += self::$defaults;
+    private static string $reservedPrefixCharsList = "=,; \t\r\n\v\f\0";
 
-        $options['expires'] = static::convertExpiresTimestamp($options['expires']);
-
-        // If both `Expires` and `Max-Age` are set, `Max-Age` has precedence.
-        if (isset($options['max-age']) && is_numeric($options['max-age'])) {
-            $options['expires'] = Time::now()->getTimestamp() + (int) $options['max-age'];
-            unset($options['max-age']);
-        }
-
-        // to preserve backward compatibility with array-based cookies in previous CI versions
-        $prefix = ('' === $options['prefix']) ? self::$defaults['prefix'] : $options['prefix'];
-        $path = $options['path'] ?: self::$defaults['path'];
-        $domain = $options['domain'] ?: self::$defaults['domain'];
-
-        // empty string SameSite should use the default for browsers
-        $samesite = $options['samesite'] ?: self::$defaults['samesite'];
-
-        $raw = $options['raw'];
-        $secure = $options['secure'];
-        $httponly = $options['httponly'];
-
-        $this->validateName($name, $raw);
-        $this->validatePrefix($prefix, $secure, $path, $domain);
-        $this->validateSameSite($samesite, $secure);
-
-        $this->prefix = $prefix;
-        $this->name = $name;
-        $this->value = $value;
-        $this->expires = static::convertExpiresTimestamp($options['expires']);
-        $this->path = $path;
-        $this->domain = $domain;
-        $this->secure = $secure;
-        $this->httponly = $httponly;
-        $this->samesite = ucfirst(strtolower($samesite));
-        $this->raw = $raw;
-    }
-
-    public function __toString(): string
-    {
-        $cookieHeader = [];
-
-        if ('' === $this->getValue()) {
-            $cookieHeader[] = $this->getPrefixedName().'=deleted';
-            $cookieHeader[] = 'Expires='.gmdate(self::EXPIRES_FORMAT, 0);
-            $cookieHeader[] = 'Max-Age=0';
-        } else {
-            $value = $this->isRaw() ? $this->getValue() : rawurlencode($this->getValue());
-
-            $cookieHeader[] = sprintf('%s=%s', $this->getPrefixedName(), $value);
-
-            if (0 !== $this->getExpiresTimestamp()) {
-                $cookieHeader[] = 'Expires='.$this->getExpiresString();
-                $cookieHeader[] = 'Max-Age='.$this->getMaxAge();
-            }
-        }
-
-        if ('' !== $this->getPath()) {
-            $cookieHeader[] = 'Path='.$this->getPath();
-        }
-
-        if ('' !== $this->getDomain()) {
-            $cookieHeader[] = 'Domain='.$this->getDomain();
-        }
-
-        if ($this->isSecure()) {
-            $cookieHeader[] = 'Secure';
-        }
-
-        if ($this->isHTTPOnly()) {
-            $cookieHeader[] = 'HttpOnly';
-        }
-
-        $samesite = $this->getSameSite();
-
-        if ('' === $samesite) {
-            // modern browsers warn in console logs that an empty SameSite attribute
-            // will be given the `Lax` value
-            $samesite = self::SAMESITE_LAX;
-        }
-
-        $cookieHeader[] = 'SameSite='.ucfirst(strtolower($samesite));
-
-        return implode('; ', $cookieHeader);
-    }
+    /**
+     * @see https://www.php.net/manual/en/function.setrawcookie.php
+     */
+    private static string $reservedValueCharsList = ",; \t\r\n\v\f\0";
 
     /**
      * Set the default attributes to a Cookie instance by injecting
@@ -223,9 +146,27 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      *
      * This method is called from Response::__construct().
      *
-     * @param array<string, bool|int|string>|CookieConfig $config
+     * @param array{
+     *  prefix?: string,
+     *  expires?: int,
+     *  path?: string,
+     *  domain?: string,
+     *  secure?: bool,
+     *  httponly?: bool,
+     *  samesite?: string,
+     *  raw?: bool,
+     * }|CookieConfig $config
      *
-     * @return array<string, mixed> The old defaults array. Useful for resetting.
+     * @return array{
+     *  prefix: string,
+     *  expires: int,
+     *  path: string,
+     *  domain: string,
+     *  secure: bool,
+     *  httponly: bool,
+     *  samesite: string,
+     *  raw: bool,
+     * } The old defaults array. Useful for resetting.
      */
     public static function setDefaults($config = [])
     {
@@ -234,14 +175,14 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
 
         if ($config instanceof CookieConfig) {
             $newDefaults = [
-                'prefix' => $config->prefix,
-                'expires' => $config->expires,
-                'path' => $config->path,
-                'domain' => $config->domain,
-                'secure' => $config->secure,
+                'prefix'   => $config->prefix,
+                'expires'  => $config->expires,
+                'path'     => $config->path,
+                'domain'   => $config->domain,
+                'secure'   => $config->secure,
                 'httponly' => $config->httponly,
                 'samesite' => $config->samesite,
-                'raw' => $config->raw,
+                'raw'      => $config->raw,
             ];
         } elseif (is_array($config)) {
             $newDefaults = $config;
@@ -267,13 +208,13 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      */
     public static function fromHeaderString(string $cookie, bool $raw = false)
     {
-        $data = self::$defaults;
+        $data        = self::$defaults;
         $data['raw'] = $raw;
 
         $parts = preg_split('/\;[\s]*/', $cookie);
-        $part = explode('=', array_shift($parts), 2);
+        $part  = explode('=', array_shift($parts), 2);
 
-        $name = $raw ? $part[0] : urldecode($part[0]);
+        $name  = $raw ? $part[0] : urldecode($part[0]);
         $value = isset($part[1]) ? ($raw ? $part[1] : urldecode($part[1])) : '';
         unset($part);
 
@@ -282,7 +223,7 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
                 [$attr, $val] = explode('=', $part);
             } else {
                 $attr = $part;
-                $val = true;
+                $val  = true;
             }
 
             $data[strtolower($attr)] = $val;
@@ -291,25 +232,99 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return new static($name, $value, $data);
     }
 
+    /**
+     * Construct a new Cookie instance.
+     *
+     * @param string $name  The cookie's name
+     * @param string $value The cookie's value
+     * @param array{
+     *   prefix?: string|null,
+     *   max-age?: int|numeric-string,
+     *   expires?: DateTimeInterface|int|string,
+     *   path?: string|null,
+     *   domain?: string|null,
+     *   secure?: bool,
+     *   httponly?: bool,
+     *   samesite?: string,
+     *   raw?: bool,
+     * } $options The cookie's options
+     *
+     * @throws CookieException
+     */
+    final public function __construct(string $name, string $value = '', array $options = [])
+    {
+        $options += self::$defaults;
+
+        $options['expires'] = static::convertExpiresTimestamp($options['expires']);
+
+        // If both `Expires` and `Max-Age` are set, `Max-Age` has precedence.
+        if (isset($options['max-age']) && is_numeric($options['max-age'])) {
+            $options['expires'] = Time::now()->getTimestamp() + (int) $options['max-age'];
+            unset($options['max-age']);
+        }
+
+        // to preserve backward compatibility with array-based cookies in previous CI versions
+        $prefix = in_array($options['prefix'], [null, ''], true) ? self::$defaults['prefix'] : $options['prefix'];
+        $path   = in_array($options['path'], [null, '', '0'], true) ? self::$defaults['path'] : $options['path'];
+        $domain = in_array($options['domain'], [null, ''], true) ? self::$defaults['domain'] : $options['domain'];
+
+        // empty string SameSite should use the default for browsers
+        $samesite = ($options['samesite'] === '') ? self::$defaults['samesite'] : $options['samesite'];
+
+        $raw      = $options['raw'];
+        $secure   = $options['secure'];
+        $httponly = $options['httponly'];
+
+        $this->validateName($name, $raw);
+        $this->validateValue($value, $raw);
+        $this->validatePath($path);
+        $this->validateDomain($domain);
+        $this->validatePrefix($prefix, $secure, $path, $domain);
+        $this->validateSameSite($samesite, $secure);
+
+        $this->prefix   = $prefix;
+        $this->name     = $name;
+        $this->value    = $value;
+        $this->expires  = static::convertExpiresTimestamp($options['expires']);
+        $this->path     = $path;
+        $this->domain   = $domain;
+        $this->secure   = $secure;
+        $this->httponly = $httponly;
+        $this->samesite = ucfirst(strtolower($samesite));
+        $this->raw      = $raw;
+    }
+
     // =========================================================================
     // GETTERS
     // =========================================================================
 
+    /**
+     * {@inheritDoc}
+     */
     public function getId(): string
     {
         return implode(';', [$this->getPrefixedName(), $this->getPath(), $this->getDomain()]);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getPrefix(): string
     {
         return $this->prefix;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getName(): string
     {
         return $this->name;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getPrefixedName(): string
     {
         $name = $this->getPrefix();
@@ -317,7 +332,7 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         if ($this->isRaw()) {
             $name .= $this->getName();
         } else {
-            $search = str_split(self::$reservedCharsList);
+            $search  = str_split(self::$reservedCharsList);
             $replace = array_map(rawurlencode(...), $search);
 
             $name .= str_replace($search, $replace, $this->getName());
@@ -326,73 +341,109 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $name;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getValue(): string
     {
         return $this->value;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getExpiresTimestamp(): int
     {
         return $this->expires;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getExpiresString(): string
     {
         return gmdate(self::EXPIRES_FORMAT, $this->expires);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function isExpired(): bool
     {
-        return 0 === $this->expires || $this->expires < Time::now()->getTimestamp();
+        return $this->expires === 0 || $this->expires < Time::now()->getTimestamp();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getMaxAge(): int
     {
         $maxAge = $this->expires - Time::now()->getTimestamp();
 
-        return $maxAge >= 0 ? $maxAge : 0;
+        return max($maxAge, 0);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getPath(): string
     {
         return $this->path;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDomain(): string
     {
         return $this->domain;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function isSecure(): bool
     {
         return $this->secure;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function isHTTPOnly(): bool
     {
         return $this->httponly;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getSameSite(): string
     {
         return $this->samesite;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function isRaw(): bool
     {
         return $this->raw;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getOptions(): array
     {
         // This is the order of options in `setcookie`. DO NOT CHANGE.
         return [
-            'expires' => $this->expires,
-            'path' => $this->path,
-            'domain' => $this->domain,
-            'secure' => $this->secure,
+            'expires'  => $this->expires,
+            'path'     => $this->path,
+            'domain'   => $this->domain,
+            'secure'   => $this->secure,
             'httponly' => $this->httponly,
-            'samesite' => $this->samesite ?: ucfirst(self::SAMESITE_LAX),
+            'samesite' => ($this->samesite === '') ? ucfirst(self::SAMESITE_LAX) : $this->samesite,
         ];
     }
 
@@ -400,6 +451,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
     // CLONING
     // =========================================================================
 
+    /**
+     * {@inheritDoc}
+     */
     public function withPrefix(string $prefix = '')
     {
         $this->validatePrefix($prefix, $this->secure, $this->path, $this->domain);
@@ -411,6 +465,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withName(string $name)
     {
         $this->validateName($name, $this->raw);
@@ -422,8 +479,13 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withValue(string $value)
     {
+        $this->validateValue($value, $this->raw);
+
         $cookie = clone $this;
 
         $cookie->value = $value;
@@ -431,6 +493,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withExpires($expires)
     {
         $cookie = clone $this;
@@ -440,6 +505,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withExpired()
     {
         $cookie = clone $this;
@@ -449,9 +517,13 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withPath(?string $path)
     {
-        $path = null !== $path && '' !== $path && '0' !== $path ? $path : self::$defaults['path'];
+        $path = in_array($path, [null, '', '0'], true) ? self::$defaults['path'] : $path;
+        $this->validatePath($path);
         $this->validatePrefix($this->prefix, $this->secure, $path, $this->domain);
 
         $cookie = clone $this;
@@ -461,9 +533,13 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withDomain(?string $domain)
     {
         $domain ??= self::$defaults['domain'];
+        $this->validateDomain($domain);
         $this->validatePrefix($this->prefix, $this->secure, $this->path, $domain);
 
         $cookie = clone $this;
@@ -473,6 +549,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withSecure(bool $secure = true)
     {
         $this->validatePrefix($this->prefix, $secure, $this->path, $this->domain);
@@ -485,6 +564,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withHTTPOnly(bool $httponly = true)
     {
         $cookie = clone $this;
@@ -494,6 +576,9 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withSameSite(string $samesite)
     {
         $this->validateSameSite($samesite, $this->secure);
@@ -505,9 +590,13 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
         return $cookie;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function withRaw(bool $raw = true)
     {
         $this->validateName($this->name, $raw);
+        $this->validateValue($this->value, $raw);
 
         $cookie = clone $this;
 
@@ -527,7 +616,7 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      */
     public function offsetExists($offset): bool
     {
-        return 'expire' === $offset ? true : property_exists($this, $offset);
+        return $offset === 'expire' ? true : property_exists($this, $offset);
     }
 
     /**
@@ -535,24 +624,21 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      *
      * @param string $offset
      *
-     * @return bool|int|string
-     *
      * @throws InvalidArgumentException
      */
-    #[\ReturnTypeWillChange]
-    public function offsetGet($offset)
+    public function offsetGet($offset): bool|int|string
     {
-        if (!$this->offsetExists($offset)) {
+        if (! $this->offsetExists($offset)) {
             throw new InvalidArgumentException(sprintf('Undefined offset "%s".', $offset));
         }
 
-        return 'expire' === $offset ? $this->expires : $this->{$offset};
+        return $offset === 'expire' ? $this->expires : $this->{$offset};
     }
 
     /**
      * Offset to set.
      *
-     * @param string          $offset
+     * @param string|null     $offset
      * @param bool|int|string $value
      *
      * @throws LogicException
@@ -578,40 +664,97 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
     // CONVERTERS
     // =========================================================================
 
+    /**
+     * {@inheritDoc}
+     */
     public function toHeaderString(): string
     {
         return $this->__toString();
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public function __toString(): string
+    {
+        $cookieHeader = [];
+
+        if ($this->getValue() === '') {
+            $cookieHeader[] = $this->getPrefixedName() . '=deleted';
+            $cookieHeader[] = 'Expires=' . gmdate(self::EXPIRES_FORMAT, 0);
+            $cookieHeader[] = 'Max-Age=0';
+        } else {
+            $value = $this->isRaw() ? $this->getValue() : rawurlencode($this->getValue());
+
+            $cookieHeader[] = sprintf('%s=%s', $this->getPrefixedName(), $value);
+
+            if ($this->getExpiresTimestamp() !== 0) {
+                $cookieHeader[] = 'Expires=' . $this->getExpiresString();
+                $cookieHeader[] = 'Max-Age=' . $this->getMaxAge();
+            }
+        }
+
+        if ($this->getPath() !== '') {
+            $cookieHeader[] = 'Path=' . $this->getPath();
+        }
+
+        if ($this->getDomain() !== '') {
+            $cookieHeader[] = 'Domain=' . $this->getDomain();
+        }
+
+        if ($this->isSecure()) {
+            $cookieHeader[] = 'Secure';
+        }
+
+        if ($this->isHTTPOnly()) {
+            $cookieHeader[] = 'HttpOnly';
+        }
+
+        $samesite = $this->getSameSite();
+
+        if ($samesite === '') {
+            // modern browsers warn in console logs that an empty SameSite attribute
+            // will be given the `Lax` value
+            $samesite = self::SAMESITE_LAX;
+        }
+
+        $cookieHeader[] = 'SameSite=' . ucfirst(strtolower($samesite));
+
+        return implode('; ', $cookieHeader);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
-            'value' => $this->value,
+            'name'   => $this->name,
+            'value'  => $this->value,
             'prefix' => $this->prefix,
-            'raw' => $this->raw,
+            'raw'    => $this->raw,
         ] + $this->getOptions();
     }
 
     /**
      * Converts expires time to Unix format.
      *
-     * @param \DateTimeInterface|int|string $expires
+     * @param DateTimeInterface|int|string $expires
      */
     protected static function convertExpiresTimestamp($expires = 0): int
     {
-        if ($expires instanceof \DateTimeInterface) {
+        if ($expires instanceof DateTimeInterface) {
             $expires = $expires->format('U');
         }
 
-        if (!is_string($expires) && !is_int($expires)) {
+        if (! is_string($expires) && ! is_int($expires)) {
             throw CookieException::forInvalidExpiresTime(gettype($expires));
         }
 
-        if (!is_numeric($expires)) {
+        if (! is_numeric($expires)) {
             $expires = strtotime($expires);
 
-            if (false === $expires) {
+            if ($expires === false) {
                 throw CookieException::forInvalidExpiresValue();
             }
         }
@@ -633,27 +776,71 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      */
     protected function validateName(string $name, bool $raw): void
     {
-        if ($raw && false !== strpbrk($name, self::$reservedCharsList)) {
+        if ($raw && strpbrk($name, self::$reservedCharsList) !== false) {
             throw CookieException::forInvalidCookieName($name);
         }
 
-        if ('' === $name) {
+        if ($name === '') {
             throw CookieException::forEmptyCookieName();
         }
     }
 
     /**
-     * Validates the special prefixes if some attribute requirements are met.
+     * Validates the cookie value.
+     *
+     * If `$raw` is true, values should not contain invalid characters
+     * as `setrawcookie()` will reject this.
+     *
+     * @throws CookieException
+     */
+    protected function validateValue(string $value, bool $raw): void
+    {
+        if ($raw && strpbrk($value, self::$reservedValueCharsList) !== false) {
+            throw CookieException::forInvalidCookieValue();
+        }
+    }
+
+    /**
+     * Validates the cookie path per PHP setcookie() constraints.
+     *
+     * @throws CookieException
+     */
+    protected function validatePath(string $path): void
+    {
+        if (strpbrk($path, self::$reservedValueCharsList) !== false) {
+            throw CookieException::forInvalidCookiePath();
+        }
+    }
+
+    /**
+     * Validates the cookie domain per PHP setcookie() constraints.
+     *
+     * @throws CookieException
+     */
+    protected function validateDomain(string $domain): void
+    {
+        if ($domain !== '' && strpbrk($domain, self::$reservedValueCharsList) !== false) {
+            throw CookieException::forInvalidCookieDomain();
+        }
+    }
+
+    /**
+     * Validates the special prefixes if some attribute requirements are met,
+     * and ensures the prefix contains no PHP-prohibited characters.
      *
      * @throws CookieException
      */
     protected function validatePrefix(string $prefix, bool $secure, string $path, string $domain): void
     {
-        if (str_starts_with($prefix, '__Secure-') && !$secure) {
+        if (strpbrk($prefix, self::$reservedPrefixCharsList) !== false) {
+            throw CookieException::forInvalidCookieName($prefix);
+        }
+
+        if (str_starts_with($prefix, '__Secure-') && ! $secure) {
             throw CookieException::forInvalidSecurePrefix();
         }
 
-        if (str_starts_with($prefix, '__Host-') && (!$secure || '' !== $domain || '/' !== $path)) {
+        if (str_starts_with($prefix, '__Host-') && (! $secure || $domain !== '' || $path !== '/')) {
             throw CookieException::forInvalidHostPrefix();
         }
     }
@@ -667,19 +854,19 @@ class Cookie implements \ArrayAccess, CloneableCookieInterface
      */
     protected function validateSameSite(string $samesite, bool $secure): void
     {
-        if ('' === $samesite) {
+        if ($samesite === '') {
             $samesite = self::$defaults['samesite'];
         }
 
-        if ('' === $samesite) {
+        if ($samesite === '') {
             $samesite = self::SAMESITE_LAX;
         }
 
-        if (!in_array(strtolower($samesite), self::ALLOWED_SAMESITE_VALUES, true)) {
+        if (! in_array(ucfirst(strtolower($samesite)), self::ALLOWED_SAMESITE_VALUES, true)) {
             throw CookieException::forInvalidSameSite($samesite);
         }
 
-        if (self::SAMESITE_NONE === strtolower($samesite) && !$secure) {
+        if (ucfirst(strtolower($samesite)) === self::SAMESITE_NONE && ! $secure) {
             throw CookieException::forInvalidSameSiteNone();
         }
     }

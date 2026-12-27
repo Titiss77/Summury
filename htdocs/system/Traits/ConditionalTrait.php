@@ -16,23 +16,19 @@ namespace CodeIgniter\Traits;
 trait ConditionalTrait
 {
     /**
-     * Only runs the query when $condition evaluates to true.
+     * Only runs the query when $condition evaluates to true
      *
      * @template TWhen of mixed
      *
-     * @param null|array|bool|float|int|object|resource|string $condition
-     *
-     * @phpstan-param TWhen                                            $condition
-     * @phpstan-param callable(self, TWhen): mixed                     $callback
-     * @phpstan-param (callable(self): mixed)|null                     $defaultCallback
-     *
-     * @return $this
+     * @param TWhen                        $condition
+     * @param callable(self, TWhen): mixed $callback
+     * @param (callable(self): mixed)|null $defaultCallback
      */
     public function when($condition, callable $callback, ?callable $defaultCallback = null): self
     {
-        if ('' !== $condition && false !== $condition && null !== $condition) {
+        if ((bool) $condition) {
             $callback($this, $condition);
-        } elseif (null !== $defaultCallback) {
+        } elseif ($defaultCallback !== null) {
             $defaultCallback($this);
         }
 
@@ -40,23 +36,19 @@ trait ConditionalTrait
     }
 
     /**
-     * Only runs the query when $condition evaluates to false.
+     * Only runs the query when $condition evaluates to false
      *
      * @template TWhenNot of mixed
      *
-     * @param null|array|bool|float|int|object|resource|string $condition
-     *
-     * @phpstan-param TWhenNot                                         $condition
-     * @phpstan-param callable(self, TWhenNot): mixed                  $callback
-     * @phpstan-param (callable(self): mixed)|null                     $defaultCallback
-     *
-     * @return $this
+     * @param TWhenNot                        $condition
+     * @param callable(self, TWhenNot): mixed $callback
+     * @param (callable(self): mixed)|null    $defaultCallback
      */
     public function whenNot($condition, callable $callback, ?callable $defaultCallback = null): self
     {
-        if ('' === $condition || null === $condition || false === $condition || '0' === $condition) {
+        if (! (bool) $condition) {
             $callback($this, $condition);
-        } elseif (null !== $defaultCallback) {
+        } elseif ($defaultCallback !== null) {
             $defaultCallback($this);
         }
 

@@ -14,16 +14,16 @@ declare(strict_types=1);
 namespace CodeIgniter\Format;
 
 /**
- * Formatter interface.
+ * Formatter interface
  */
 interface FormatterInterface
 {
     /**
      * Takes the given data and formats it.
      *
-     * @param array|object|string $data
+     * @param mixed $data
      *
-     * @return false|string
+     * @return false|non-empty-string
      */
     public function format($data);
 }

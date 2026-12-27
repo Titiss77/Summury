@@ -16,7 +16,7 @@ namespace CodeIgniter\Entity\Cast;
 use CodeIgniter\HTTP\URI;
 
 /**
- * Class URICast.
+ * @extends BaseCast<URI, string|URI>
  */
 class URICast extends BaseCast
 {

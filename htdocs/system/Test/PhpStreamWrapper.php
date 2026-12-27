@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace CodeIgniter\Test;
 
 /**
- * StreamWrapper for php protocol.
+ * StreamWrapper for php protocol
  *
  * This class is used for mocking `php://stdin`.
  *
@@ -23,25 +23,34 @@ namespace CodeIgniter\Test;
 final class PhpStreamWrapper
 {
     /**
-     * @var null|resource
+     * @var resource|null
      */
     public $context;
 
     private static string $content = '';
-    private int $position = 0;
+    private int $position          = 0;
 
-    public static function setContent(string $content): void
+    /**
+     * @return void
+     */
+    public static function setContent(string $content)
     {
         self::$content = $content;
     }
 
-    public static function register(): void
+    /**
+     * @return void
+     */
+    public static function register()
     {
         stream_wrapper_unregister('php');
         stream_wrapper_register('php', self::class);
     }
 
-    public static function restore(): void
+    /**
+     * @return void
+     */
+    public static function restore()
     {
         stream_wrapper_restore('php');
     }
@@ -49,6 +58,14 @@ final class PhpStreamWrapper
     public function stream_open(): bool
     {
         return true;
+    }
+
+    /**
+     * Returns `false`, since the stream has no descriptor.
+     */
+    public function stream_cast(): false
+    {
+        return false;
     }
 
     /**

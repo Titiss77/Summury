@@ -15,20 +15,18 @@ use CodeIgniter\Exceptions\BadFunctionCallException;
 
 // CodeIgniter Number Helpers
 
-if (!function_exists('number_to_size')) {
+if (! function_exists('number_to_size')) {
     /**
-     * Formats a numbers as bytes, based on size, and adds the appropriate suffix.
+     * Formats a numbers as bytes, based on size, and adds the appropriate suffix
      *
-     * @param int|string            $num    Will be cast as int
-     * @param null|non-empty-string $locale [optional]
-     *
-     * @return bool|string
+     * @param float|int|string      $num    Will be cast as int
+     * @param non-empty-string|null $locale [optional]
      */
-    function number_to_size($num, int $precision = 1, ?string $locale = null)
+    function number_to_size($num, int $precision = 1, ?string $locale = null): bool|string
     {
-        // Strip any formatting & ensure numeric input
         try {
-            // @phpstan-ignore-next-line
+            // Strip any formatting & ensure numeric input
+            // @phpstan-ignore binaryOp.invalid
             $num = 0 + str_replace(',', '', (string) $num);
         } catch (ErrorException) {
             // Catch "Warning:  A non-numeric value encountered"
@@ -37,31 +35,31 @@ if (!function_exists('number_to_size')) {
 
         // ignore sub part
         $generalLocale = $locale;
-        if (null !== $locale && '' !== $locale && ($underscorePos = strpos($locale, '_'))) {
+        if ($locale !== null && $locale !== '' && ($underscorePos = strpos($locale, '_'))) {
             $generalLocale = substr($locale, 0, $underscorePos);
         }
 
         if ($num >= 1_000_000_000_000) {
-            $num = round($num / 1_099_511_627_776, $precision);
+            $num  = round($num / 1_099_511_627_776, $precision);
             $unit = lang('Number.terabyteAbbr', [], $generalLocale);
         } elseif ($num >= 1_000_000_000) {
-            $num = round($num / 1_073_741_824, $precision);
+            $num  = round($num / 1_073_741_824, $precision);
             $unit = lang('Number.gigabyteAbbr', [], $generalLocale);
         } elseif ($num >= 1_000_000) {
-            $num = round($num / 1_048_576, $precision);
+            $num  = round($num / 1_048_576, $precision);
             $unit = lang('Number.megabyteAbbr', [], $generalLocale);
         } elseif ($num >= 1000) {
-            $num = round($num / 1024, $precision);
+            $num  = round($num / 1024, $precision);
             $unit = lang('Number.kilobyteAbbr', [], $generalLocale);
         } else {
             $unit = lang('Number.bytes', [], $generalLocale);
         }
 
-        return format_number($num, $precision, $locale, ['after' => ' '.$unit]);
+        return format_number($num, $precision, $locale, ['after' => ' ' . $unit]);
     }
 }
 
-if (!function_exists('number_to_amount')) {
+if (! function_exists('number_to_amount')) {
     /**
      * Converts numbers to a more readable representation
      * when dealing with very large numbers (in the thousands or above),
@@ -74,12 +72,10 @@ if (!function_exists('number_to_amount')) {
      * @see https://simple.wikipedia.org/wiki/Names_for_large_numbers
      *
      * @param int|string            $num       Will be cast as int
-     * @param int                   $precision [optional] The optional number of decimal digits to round to
-     * @param null|non-empty-string $locale    [optional]
-     *
-     * @return bool|string
+     * @param int                   $precision [optional] The optional number of decimal digits to round to.
+     * @param non-empty-string|null $locale    [optional]
      */
-    function number_to_amount($num, int $precision = 0, ?string $locale = null)
+    function number_to_amount($num, int $precision = 0, ?string $locale = null): bool|string
     {
         // Strip any formatting & ensure numeric input
         try {
@@ -94,46 +90,48 @@ if (!function_exists('number_to_amount')) {
 
         // ignore sub part
         $generalLocale = $locale;
-        if (null !== $locale && '' !== $locale && ($underscorePos = strpos($locale, '_'))) {
+        if ($locale !== null && $locale !== '' && ($underscorePos = strpos($locale, '_'))) {
             $generalLocale = substr($locale, 0, $underscorePos);
         }
 
         if ($num >= 1_000_000_000_000_000) {
             $suffix = lang('Number.quadrillion', [], $generalLocale);
-            $num = round($num / 1_000_000_000_000_000, $precision);
+            $num    = round(($num / 1_000_000_000_000_000), $precision);
         } elseif ($num >= 1_000_000_000_000) {
             $suffix = lang('Number.trillion', [], $generalLocale);
-            $num = round($num / 1_000_000_000_000, $precision);
+            $num    = round(($num / 1_000_000_000_000), $precision);
         } elseif ($num >= 1_000_000_000) {
             $suffix = lang('Number.billion', [], $generalLocale);
-            $num = round($num / 1_000_000_000, $precision);
+            $num    = round(($num / 1_000_000_000), $precision);
         } elseif ($num >= 1_000_000) {
             $suffix = lang('Number.million', [], $generalLocale);
-            $num = round($num / 1_000_000, $precision);
+            $num    = round(($num / 1_000_000), $precision);
         } elseif ($num >= 1000) {
             $suffix = lang('Number.thousand', [], $generalLocale);
-            $num = round($num / 1000, $precision);
+            $num    = round(($num / 1000), $precision);
         }
 
         return format_number($num, $precision, $locale, ['after' => $suffix]);
     }
 }
 
-if (!function_exists('number_to_currency')) {
+if (! function_exists('number_to_currency')) {
     function number_to_currency(float $num, string $currency, ?string $locale = null, int $fraction = 0): string
     {
         return format_number($num, 1, $locale, [
-            'type' => NumberFormatter::CURRENCY,
+            'type'     => NumberFormatter::CURRENCY,
             'currency' => $currency,
             'fraction' => $fraction,
         ]);
     }
 }
 
-if (!function_exists('format_number')) {
+if (! function_exists('format_number')) {
     /**
      * A general purpose, locale-aware, number_format method.
      * Used by all of the functions of the number_helper.
+     *
+     * @param array<string, float|int|string|null> $options
      */
     function format_number(float $num, int $precision = 1, ?string $locale = null, array $options = []): string
     {
@@ -147,20 +145,19 @@ if (!function_exists('format_number')) {
         $formatter = new NumberFormatter($locale, $type);
 
         // Try to format it per the locale
-        if (NumberFormatter::CURRENCY === $type) {
+        if ($type === NumberFormatter::CURRENCY) {
             $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, (float) $options['fraction']);
             $output = $formatter->formatCurrency($num, $options['currency']);
         } else {
             // In order to specify a precision, we'll have to modify
             // the pattern used by NumberFormatter.
-            $pattern = '#,##0.'.str_repeat('#', $precision);
+            $pattern = $precision === 0 ? '#,##0' : '#,##0.' . str_repeat('#', $precision);
 
             $formatter->setPattern($pattern);
             $output = $formatter->format($num);
         }
 
-        // This might lead a trailing period if $precision == 0
-        $output = trim($output, '. ');
+        $output = trim($output);
 
         if (intl_is_failure($formatter->getErrorCode())) {
             throw new BadFunctionCallException($formatter->getErrorMessage());
@@ -168,7 +165,7 @@ if (!function_exists('format_number')) {
 
         // Add on any before/after text.
         if (isset($options['before']) && is_string($options['before'])) {
-            $output = $options['before'].$output;
+            $output = $options['before'] . $output;
         }
 
         if (isset($options['after']) && is_string($options['after'])) {
@@ -179,7 +176,7 @@ if (!function_exists('format_number')) {
     }
 }
 
-if (!function_exists('number_to_roman')) {
+if (! function_exists('number_to_roman')) {
     /**
      * Convert a number to a roman numeral.
      *
@@ -188,19 +185,19 @@ if (!function_exists('number_to_roman')) {
     function number_to_roman($num): ?string
     {
         static $map = [
-            'M' => 1000,
+            'M'  => 1000,
             'CM' => 900,
-            'D' => 500,
+            'D'  => 500,
             'CD' => 400,
-            'C' => 100,
+            'C'  => 100,
             'XC' => 90,
-            'L' => 50,
+            'L'  => 50,
             'XL' => 40,
-            'X' => 10,
+            'X'  => 10,
             'IX' => 9,
-            'V' => 5,
+            'V'  => 5,
             'IV' => 4,
-            'I' => 1,
+            'I'  => 1,
         ];
 
         $num = (int) $num;

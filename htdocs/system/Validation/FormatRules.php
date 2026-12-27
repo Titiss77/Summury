@@ -13,21 +13,28 @@ declare(strict_types=1);
 
 namespace CodeIgniter\Validation;
 
+use DateTime;
+
 /**
  * Format validation Rules.
- *
- * @see FormatRulesTest
  */
 class FormatRules
 {
     /**
-     * Alpha.
+     * Possessive quantifiers prevent backtracking over long invalid digit strings.
      *
-     * @param null|string $str
+     * @see https://regex101.com/r/seEthe/2
+     */
+    private const NUMERIC_DECIMAL_PATTERN = '/\A[-+]?(?:\d*+\.)?+\d++\z/';
+
+    /**
+     * Alpha
+     *
+     * @param string|null $str
      */
     public function alpha($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -37,17 +44,17 @@ class FormatRules
     /**
      * Alpha with spaces.
      *
-     * @param null|string $value value
+     * @param string|null $value Value.
      *
-     * @return bool true if alpha with spaces, else false
+     * @return bool True if alpha with spaces, else false.
      */
     public function alpha_space($value = null): bool
     {
-        if (null === $value) {
+        if ($value === null) {
             return true;
         }
 
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             $value = (string) $value;
         }
 
@@ -56,23 +63,23 @@ class FormatRules
     }
 
     /**
-     * Alphanumeric with underscores and dashes.
+     * Alphanumeric with underscores and dashes
      *
      * @see https://regex101.com/r/XfVY3d/1
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function alpha_dash($str = null): bool
     {
-        if (null === $str) {
+        if ($str === null) {
             return false;
         }
 
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        return 1 === preg_match('/\A[a-z0-9_-]+\z/i', $str);
+        return preg_match('/\A[a-z0-9_-]+\z/i', $str) === 1;
     }
 
     /**
@@ -82,7 +89,7 @@ class FormatRules
      * _ underscore, + plus, = equals, | vertical bar, : colon, . period
      * ~ ! # $ % & * - _ + = | : .
      *
-     * @param null|string $str
+     * @param string|null $str
      *
      * @return bool
      *
@@ -90,25 +97,25 @@ class FormatRules
      */
     public function alpha_numeric_punct($str)
     {
-        if (null === $str) {
+        if ($str === null) {
             return false;
         }
 
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        return 1 === preg_match('/\A[A-Z0-9 ~!#$%\&\*\-_+=|:.]+\z/i', $str);
+        return preg_match('/\A[A-Z0-9 ~!#$%\&\*\-_+=|:.]+\z/i', $str) === 1;
     }
 
     /**
-     * Alphanumeric.
+     * Alphanumeric
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function alpha_numeric($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -116,13 +123,13 @@ class FormatRules
     }
 
     /**
-     * Alphanumeric w/ spaces.
+     * Alphanumeric w/ spaces
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function alpha_numeric_space($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -131,12 +138,12 @@ class FormatRules
     }
 
     /**
-     * Any type of string.
+     * Any type of string
      *
      * Note: we specifically do NOT type hint $str here so that
      * it doesn't convert numbers into strings.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function string($str = null): bool
     {
@@ -144,28 +151,27 @@ class FormatRules
     }
 
     /**
-     * Decimal number.
+     * Decimal number
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function decimal($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        // @see https://regex101.com/r/HULifl/2/
-        return (bool) preg_match('/\A[-+]?\d{0,}\.?\d+\z/', $str);
+        return (bool) preg_match(self::NUMERIC_DECIMAL_PATTERN, $str);
     }
 
     /**
-     * String of hexidecimal characters.
+     * String of hexidecimal characters
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function hex($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -173,13 +179,13 @@ class FormatRules
     }
 
     /**
-     * Integer.
+     * Integer
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function integer($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -187,13 +193,13 @@ class FormatRules
     }
 
     /**
-     * Is a Natural number  (0,1,2,3, etc.).
+     * Is a Natural number  (0,1,2,3, etc.)
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function is_natural($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -201,46 +207,45 @@ class FormatRules
     }
 
     /**
-     * Is a Natural number, but not a zero  (1,2,3, etc.).
+     * Is a Natural number, but not a zero  (1,2,3, etc.)
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function is_natural_no_zero($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        return '0' !== $str && ctype_digit($str);
+        return $str !== '0' && ctype_digit($str);
     }
 
     /**
-     * Numeric.
+     * Numeric
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function numeric($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        // @see https://regex101.com/r/bb9wtr/2
-        return (bool) preg_match('/\A[\-+]?\d*\.?\d+\z/', $str);
+        return (bool) preg_match(self::NUMERIC_DECIMAL_PATTERN, $str);
     }
 
     /**
      * Compares value against a regular expression pattern.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function regex_match($str, string $pattern): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        if (!str_starts_with($pattern, '/')) {
+        if (! str_starts_with($pattern, '/')) {
             $pattern = "/{$pattern}/";
         }
 
@@ -253,11 +258,11 @@ class FormatRules
      *
      * @see http://php.net/manual/en/datetimezone.listidentifiers.php
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function timezone($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
@@ -265,56 +270,71 @@ class FormatRules
     }
 
     /**
-     * Valid Base64.
+     * Valid Base64
      *
      * Tests a string for characters outside of the Base64 alphabet
      * as defined by RFC 2045 http://www.faqs.org/rfcs/rfc2045
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function valid_base64($str = null): bool
     {
-        if (null === $str) {
+        if ($str === null) {
             return false;
         }
 
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        return base64_encode(base64_decode($str, true)) === $str;
+        $decoded = base64_decode($str, true);
+
+        if ($decoded === false) {
+            return false;
+        }
+
+        return base64_encode($decoded) === $str;
     }
 
     /**
-     * Valid JSON.
+     * Valid JSON
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function valid_json($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
         json_decode($str);
 
-        return JSON_ERROR_NONE === json_last_error();
+        return json_last_error() === JSON_ERROR_NONE;
     }
 
     /**
-     * Checks for a correctly formatted email address.
+     * Checks for a correctly formatted email address
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function valid_email($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
+        }
+
+        // Bound IDN conversion before processing oversized Unicode input.
+        // Count characters so multibyte addresses over 254 bytes can remain valid.
+        // UTF-8 uses at most four bytes per character: 254 * 4 = 1,016.
+        $length = strlen($str);
+
+        if ($length > 254 && ($length > 1_016 || mb_strlen($str, 'UTF-8') > 254)) {
+            return false;
         }
 
         // @see https://regex101.com/r/wlJG1t/1/
         if (function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46') && preg_match('#\A([^@]+)@(.+)\z#', $str, $matches)) {
-            $str = $matches[1].'@'.idn_to_ascii($matches[2], 0, INTL_IDNA_VARIANT_UTS46);
+            $str = $matches[1] . '@' . idn_to_ascii($matches[2], 0, INTL_IDNA_VARIANT_UTS46);
         }
 
         return (bool) filter_var($str, FILTER_VALIDATE_EMAIL);
@@ -326,22 +346,22 @@ class FormatRules
      * Example:
      *     valid_emails[one@example.com,two@example.com]
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function valid_emails($str = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
         foreach (explode(',', $str) as $email) {
             $email = trim($email);
 
-            if ('' === $email) {
+            if ($email === '') {
                 return false;
             }
 
-            if (false === $this->valid_email($email)) {
+            if ($this->valid_email($email) === false) {
                 return false;
             }
         }
@@ -350,29 +370,29 @@ class FormatRules
     }
 
     /**
-     * Validate an IP address (human readable format or binary string - inet_pton).
+     * Validate an IP address (human readable format or binary string - inet_pton)
      *
-     * @param null|string $ip
-     * @param null|string $which IP protocol: 'ipv4' or 'ipv6'
+     * @param string|null $ip
+     * @param string|null $which IP protocol: 'ipv4' or 'ipv6'
      */
     public function valid_ip($ip = null, ?string $which = null): bool
     {
-        if (!is_string($ip)) {
+        if (! is_string($ip)) {
             $ip = (string) $ip;
         }
 
-        if ('' === $ip) {
+        if ($ip === '') {
             return false;
         }
 
         $option = match (strtolower($which ?? '')) {
-            'ipv4' => FILTER_FLAG_IPV4,
-            'ipv6' => FILTER_FLAG_IPV6,
+            'ipv4'  => FILTER_FLAG_IPV4,
+            'ipv6'  => FILTER_FLAG_IPV6,
             default => 0,
         };
 
-        return false !== filter_var($ip, FILTER_VALIDATE_IP, $option)
-            || (!ctype_print($ip) && false !== filter_var(inet_ntop($ip), FILTER_VALIDATE_IP, $option));
+        return filter_var($ip, FILTER_VALIDATE_IP, $option) !== false
+            || (! ctype_print($ip) && filter_var(inet_ntop($ip), FILTER_VALIDATE_IP, $option) !== false);
     }
 
     /**
@@ -381,90 +401,90 @@ class FormatRules
      * Warning: this rule will pass basic strings like
      * "banana"; use valid_url_strict for a stricter rule.
      *
-     * @param null|string $str
+     * @param string|null $str
      */
     public function valid_url($str = null): bool
     {
-        if (null === $str || '' === $str) {
+        if ($str === null || $str === '') {
             return false;
         }
 
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
         if (preg_match('/\A(?:([^:]*)\:)?\/\/(.+)\z/', $str, $matches)) {
-            if (!in_array($matches[1], ['http', 'https'], true)) {
+            if (! in_array($matches[1], ['http', 'https'], true)) {
                 return false;
             }
 
             $str = $matches[2];
         }
 
-        $str = 'http://'.$str;
+        $str = 'http://' . $str;
 
-        return false !== filter_var($str, FILTER_VALIDATE_URL);
+        return filter_var($str, FILTER_VALIDATE_URL) !== false;
     }
 
     /**
      * Checks a URL to ensure it's formed correctly.
      *
-     * @param null|string $str
-     * @param null|string $validSchemes comma separated list of allowed schemes
+     * @param string|null $str
+     * @param string|null $validSchemes comma separated list of allowed schemes
      */
     public function valid_url_strict($str = null, ?string $validSchemes = null): bool
     {
-        if (null === $str || '' === $str || '0' === $str) {
+        if (in_array($str, [null, '', '0'], true)) {
             return false;
         }
 
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
         // parse_url() may return null and false
-        $scheme = strtolower((string) parse_url($str, PHP_URL_SCHEME));
+        $scheme       = strtolower((string) parse_url($str, PHP_URL_SCHEME));
         $validSchemes = explode(
             ',',
             strtolower($validSchemes ?? 'http,https'),
         );
 
         return in_array($scheme, $validSchemes, true)
-            && false !== filter_var($str, FILTER_VALIDATE_URL);
+            && filter_var($str, FILTER_VALIDATE_URL) !== false;
     }
 
     /**
-     * Checks for a valid date and matches a given date format.
+     * Checks for a valid date and matches a given date format
      *
-     * @param null|string           $str
-     * @param null|non-empty-string $format
+     * @param string|null           $str
+     * @param non-empty-string|null $format
      */
     public function valid_date($str = null, ?string $format = null): bool
     {
-        if (!is_string($str)) {
+        if (! is_string($str)) {
             $str = (string) $str;
         }
 
-        if ('' === $str) {
+        if ($str === '') {
             return false;
         }
 
-        if (null === $format || '' === $format) {
-            return false !== strtotime($str);
+        if ($format === null || $format === '') {
+            return strtotime($str) !== false;
         }
 
-        $date = \DateTime::createFromFormat($format, $str);
-        $errors = \DateTime::getLastErrors();
+        $date   = DateTime::createFromFormat($format, $str);
+        $errors = DateTime::getLastErrors();
 
-        if (false === $date) {
+        if ($date === false) {
             return false;
         }
 
         // PHP 8.2 or later.
-        if (false === $errors) {
+        if ($errors === false) {
             return true;
         }
 
-        return 0 === $errors['warning_count'] && 0 === $errors['error_count'];
+        return $errors['warning_count'] === 0 && $errors['error_count'] === 0;
     }
 }

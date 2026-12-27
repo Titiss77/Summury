@@ -25,35 +25,35 @@ class ModelGenerator extends BaseCommand
     use GeneratorTrait;
 
     /**
-     * The Command's Group.
+     * The Command's Group
      *
      * @var string
      */
     protected $group = 'Generators';
 
     /**
-     * The Command's Name.
+     * The Command's Name
      *
      * @var string
      */
     protected $name = 'make:model';
 
     /**
-     * The Command's Description.
+     * The Command's Description
      *
      * @var string
      */
     protected $description = 'Generates a new model file.';
 
     /**
-     * The Command's Usage.
+     * The Command's Usage
      *
      * @var string
      */
     protected $usage = 'make:model <name> [options]';
 
     /**
-     * The Command's Arguments.
+     * The Command's Arguments
      *
      * @var array<string, string>
      */
@@ -62,27 +62,27 @@ class ModelGenerator extends BaseCommand
     ];
 
     /**
-     * The Command's Options.
+     * The Command's Options
      *
      * @var array<string, string>
      */
     protected $options = [
-        '--table' => 'Supply a table name. Default: "the lowercased plural of the class name".',
-        '--dbgroup' => 'Database group to use. Default: "default".',
-        '--return' => 'Return type, Options: [array, object, entity]. Default: "array".',
+        '--table'     => 'Supply a table name. Default: "the lowercased plural of the class name".',
+        '--dbgroup'   => 'Database group to use. Default: "default".',
+        '--return'    => 'Return type, Options: [array, object, entity]. Default: "array".',
         '--namespace' => 'Set root namespace. Default: "APP_NAMESPACE".',
-        '--suffix' => 'Append the component title to the class name (e.g. User => UserModel).',
-        '--force' => 'Force overwrite existing file.',
+        '--suffix'    => 'Append the component title to the class name (e.g. User => UserModel).',
+        '--force'     => 'Force overwrite existing file.',
     ];
 
     /**
      * Actually execute a command.
      */
-    public function run(array $params): void
+    public function run(array $params)
     {
         $this->component = 'Model';
         $this->directory = 'Models';
-        $this->template = 'model.tpl.php';
+        $this->template  = 'model.tpl.php';
 
         $this->classNameLang = 'CLI.generator.className.model';
         $this->generateClass($params);
@@ -93,39 +93,44 @@ class ModelGenerator extends BaseCommand
      */
     protected function prepare(string $class): string
     {
-        $table = $this->getOption('table');
+        $table   = $this->getOption('table');
         $dbGroup = $this->getOption('dbgroup');
-        $return = $this->getOption('return');
+        $return  = $this->getOption('return');
 
         $baseClass = class_basename($class);
 
-        if (1 === preg_match('/^(\S+)Model$/i', $baseClass, $match)) {
+        if (preg_match('/^(\S+)Model$/i', $baseClass, $match) === 1) {
             $baseClass = $match[1];
         }
 
-        $table = is_string($table) ? $table : plural(strtolower($baseClass));
+        $table  = is_string($table) ? $table : plural(strtolower($baseClass));
         $return = is_string($return) ? $return : 'array';
 
-        if (!in_array($return, ['array', 'object', 'entity'], true)) {
+        if (! in_array($return, ['array', 'object', 'entity'], true)) {
             // @codeCoverageIgnoreStart
             $return = CLI::prompt(lang('CLI.generator.returnType'), ['array', 'object', 'entity'], 'required');
             CLI::newLine();
             // @codeCoverageIgnoreEnd
         }
 
-        if ('entity' === $return) {
-            $return = str_replace('Models', 'Entities', $class);
+        if ($return === 'entity') {
+            // Build the fully-qualified entity class from the model class so
+            // that the generated Entity keeps any sub-namespaces (eg. Admin).
+            $entityClass = str_replace('Models', 'Entities', $class);
 
-            if (1 === preg_match('/^(\S+)Model$/i', $return, $match)) {
-                $return = $match[1];
+            if (preg_match('/^(\S+)Model$/i', $entityClass, $match) === 1) {
+                $entityClass = $match[1];
 
                 if ($this->getOption('suffix')) {
-                    $return .= 'Entity';
+                    $entityClass .= 'Entity';
                 }
             }
 
-            $return = '\\'.trim($return, '\\').'::class';
-            $this->call('make:entity', array_merge([$baseClass], $this->params));
+            // Call the entity generator with the fully-qualified class name so
+            // it ends up under the correct sub-namespace/folder (eg. Admin).
+            $this->call('make:entity', array_merge([trim($entityClass, '\\')], $this->params));
+
+            $return = '\\' . trim($entityClass, '\\') . '::class';
         } else {
             $return = "'{$return}'";
         }

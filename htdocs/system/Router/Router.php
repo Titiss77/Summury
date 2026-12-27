@@ -19,16 +19,19 @@ use CodeIgniter\HTTP\Exceptions\BadRequestException;
 use CodeIgniter\HTTP\Exceptions\RedirectException;
 use CodeIgniter\HTTP\Method;
 use CodeIgniter\HTTP\Request;
+use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
+use CodeIgniter\Router\Attributes\Filter;
+use CodeIgniter\Router\Attributes\RouteAttributeInterface;
 use CodeIgniter\Router\Exceptions\RouterException;
 use Config\App;
 use Config\Feature;
 use Config\Routing;
+use ReflectionClass;
+use Throwable;
 
 /**
  * Request router.
- *
- * @see RouterTest
  */
 class Router implements RouterInterface
 {
@@ -59,14 +62,14 @@ class Router implements RouterInterface
      * Sub-directory that contains the requested controller class.
      * Primarily used by 'autoRoute'.
      *
-     * @var null|string
+     * @var string|null
      */
     protected $directory;
 
     /**
      * The name of the controller class.
      *
-     * @var (\Closure(mixed...): (ResponseInterface|string|void))|string
+     * @var (Closure(mixed...): (ResponseInterface|string|void))|string
      */
     protected $controller;
 
@@ -81,7 +84,7 @@ class Router implements RouterInterface
      * An array of binds that were collected
      * so they can be sent to closure routes.
      *
-     * @var array
+     * @var list<string>
      */
     protected $params = [];
 
@@ -103,14 +106,14 @@ class Router implements RouterInterface
     /**
      * The route that was matched for this request.
      *
-     * @var null|array
+     * @var array{string, (callable(mixed...): (ResponseInterface|string|void))|string}|null
      */
     protected $matchedRoute;
 
     /**
      * The options set for the matched route.
      *
-     * @var null|array
+     * @var array<string, int|string>|null
      */
     protected $matchedRouteOptions;
 
@@ -132,7 +135,14 @@ class Router implements RouterInterface
     protected ?AutoRouterInterface $autoRouter = null;
 
     /**
-     * Permitted URI chars.
+     * Route attributes collected during routing for the current route.
+     *
+     * @var array{class: list<RouteAttributeInterface>, method: list<RouteAttributeInterface>}
+     */
+    protected array $routeAttributes = ['class' => [], 'method' => []];
+
+    /**
+     * Permitted URI chars
      *
      * The default value is `''` (do not check) for backward compatibility.
      */
@@ -145,27 +155,28 @@ class Router implements RouterInterface
     {
         $config = config(App::class);
 
-        if (isset($config->permittedURIChars)) {
-            $this->permittedURIChars = $config->permittedURIChars;
-        }
+        $this->permittedURIChars = $config->permittedURIChars;
 
         $this->collection = $routes;
 
         // These are only for auto-routing
         $this->controller = $this->collection->getDefaultController();
-        $this->method = $this->collection->getDefaultMethod();
+        $this->method     = $this->collection->getDefaultMethod();
 
-        $this->collection->setHTTPVerb('' === $request->getMethod() ? $_SERVER['REQUEST_METHOD'] : $request->getMethod());
+        $this->collection->setHTTPVerb($request->getMethod() === '' ? service('superglobals')->server('REQUEST_METHOD') : $request->getMethod());
 
         $this->translateURIDashes = $this->collection->shouldTranslateURIDashes();
 
         if ($this->collection->shouldAutoRoute()) {
-            $autoRoutesImproved = config(Feature::class)->autoRoutesImproved ?? false;
+            $autoRoutesImproved = config(Feature::class)->autoRoutesImproved;
             if ($autoRoutesImproved) {
                 assert($this->collection instanceof RouteCollection);
 
+                // Resolved on demand to include routes registered after this point,
+                // such as discovered module routes.
+                $collection       = $this->collection;
                 $this->autoRouter = new AutoRouterImproved(
-                    $this->collection->getRegisteredControllers('*'),
+                    static fn (): array => $collection->getRegisteredControllers('*'),
                     $this->collection->getDefaultNamespace(),
                     $this->collection->getDefaultController(),
                     $this->collection->getDefaultMethod(),
@@ -186,9 +197,9 @@ class Router implements RouterInterface
     /**
      * Finds the controller corresponding to the URI.
      *
-     * @param null|string $uri URI path relative to baseURL
+     * @param string|null $uri URI path relative to baseURL
      *
-     * @return (\Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
+     * @return (Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
      *
      * @throws BadRequestException
      * @throws PageNotFoundException
@@ -197,7 +208,7 @@ class Router implements RouterInterface
     public function handle(?string $uri = null)
     {
         // If we cannot find a URI to match against, then set it to root (`/`).
-        if (null === $uri || '' === $uri) {
+        if ($uri === null || $uri === '') {
             $uri = '/';
         }
 
@@ -215,13 +226,15 @@ class Router implements RouterInterface
                 $this->filtersInfo = $this->collection->getFiltersForRoute($this->matchedRoute[0]);
             }
 
+            $this->processRouteAttributes();
+
             return $this->controller;
         }
 
         // Still here? Then we can try to match the URI against
         // Controllers/directories, but the application may not
         // want this, like in the case of API's.
-        if (!$this->collection->shouldAutoRoute()) {
+        if (! $this->collection->shouldAutoRoute()) {
             throw new PageNotFoundException(
                 "Can't find a route for '{$this->collection->getHTTPVerb()}: {$uri}'.",
             );
@@ -229,6 +242,8 @@ class Router implements RouterInterface
 
         // Checks auto routes
         $this->autoRoute($uri);
+
+        $this->processRouteAttributes();
 
         return $this->controllerName();
     }
@@ -240,17 +255,28 @@ class Router implements RouterInterface
      */
     public function getFilters(): array
     {
-        return $this->filtersInfo;
+        $filters = $this->filtersInfo;
+
+        // Check for attribute-based filters
+        foreach ($this->routeAttributes as $attributes) {
+            foreach ($attributes as $attribute) {
+                if ($attribute instanceof Filter) {
+                    $filters = array_merge($filters, $attribute->getFilters());
+                }
+            }
+        }
+
+        return $filters;
     }
 
     /**
      * Returns the name of the matched controller or closure.
      *
-     * @return (\Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
+     * @return (Closure(mixed...): (ResponseInterface|string|void))|string Controller classname or Closure
      */
     public function controllerName()
     {
-        return $this->translateURIDashes && !$this->controller instanceof \Closure
+        return $this->translateURIDashes && ! $this->controller instanceof Closure
             ? str_replace('-', '_', $this->controller)
             : $this->controller;
     }
@@ -270,7 +296,7 @@ class Router implements RouterInterface
      * Returns the 404 Override settings from the Collection.
      * If the override is a string, will split to controller/index array.
      *
-     * @return null|array{string, string}|(\Closure(string): (ResponseInterface|string|void))
+     * @return array{string, string}|(Closure(string): (ResponseInterface|string|void))|null
      */
     public function get404Override()
     {
@@ -321,7 +347,7 @@ class Router implements RouterInterface
      * Returns the routing information that was matched for this
      * request, if a route was defined.
      *
-     * @return null|array
+     * @return array{string, (callable(mixed...): (ResponseInterface|string|void))|string}|null
      */
     public function getMatchedRoute()
     {
@@ -329,9 +355,9 @@ class Router implements RouterInterface
     }
 
     /**
-     * Returns all options set for the matched route.
+     * Returns all options set for the matched route
      *
-     * @return null|array
+     * @return array<string, int|string>|null
      */
     public function getMatchedRouteOptions()
     {
@@ -357,7 +383,7 @@ class Router implements RouterInterface
      * Tells the system whether we should translate URI dashes or not
      * in the URI from a dash to an underscore.
      *
-     * @deprecated this method should be removed
+     * @deprecated This method should be removed.
      */
     public function setTranslateURIDashes(bool $val = false): self
     {
@@ -392,36 +418,6 @@ class Router implements RouterInterface
     }
 
     /**
-     * Checks Auto Routes.
-     *
-     * Attempts to match a URI path against Controllers and directories
-     * found in APPPATH/Controllers, to find a matching route.
-     */
-    public function autoRoute(string $uri): void
-    {
-        [$this->directory, $this->controller, $this->method, $this->params]
-            = $this->autoRouter->getRoute($uri, $this->collection->getHTTPVerb());
-    }
-
-    /**
-     * Sets the sub-directory that the controller is in.
-     *
-     * @param bool $validate if true, checks to make sure $dir consists of only PSR4 compliant segments
-     *
-     * @deprecated this method should be removed
-     */
-    public function setDirectory(?string $dir = null, bool $append = false, bool $validate = true): void
-    {
-        if (null === $dir || '' === $dir) {
-            $this->directory = null;
-        }
-
-        if ($this->autoRouter instanceof AutoRouter) {
-            $this->autoRouter->setDirectory($dir, $append, $validate);
-        }
-    }
-
-    /**
      * Checks Defined Routes.
      *
      * Compares the uri string against the routes that the
@@ -430,7 +426,7 @@ class Router implements RouterInterface
      *
      * @param string $uri The URI path to compare against the routes
      *
-     * @return bool whether the route was matched or not
+     * @return bool Whether the route was matched or not.
      *
      * @throws RedirectException
      */
@@ -439,17 +435,17 @@ class Router implements RouterInterface
         $routes = $this->collection->getRoutes($this->collection->getHTTPVerb());
 
         // Don't waste any time
-        if ([] === $routes) {
+        if ($routes === []) {
             return false;
         }
 
-        $uri = '/' === $uri
+        $uri = $uri === '/'
             ? $uri
             : trim($uri, '/ ');
 
         // Loop through the route array looking for wildcards
         foreach ($routes as $routeKey => $handler) {
-            $routeKey = '/' === $routeKey
+            $routeKey = $routeKey === '/'
                 ? $routeKey
                 // $routeKey may be int, because it is an array key,
                 // and the URI `/1` is valid. The leading `/` is removed.
@@ -463,32 +459,18 @@ class Router implements RouterInterface
             }
 
             // Does the RegEx match?
-            if (preg_match('#^'.$routeKey.'$#u', $uri, $matches)) {
-                // Is this route supposed to redirect to another?
-                if ($this->collection->isRedirect($routeKey)) {
-                    // replacing matched route groups with references: post/([0-9]+) -> post/$1
-                    $redirectTo = preg_replace_callback('/(\([^\(]+\))/', static function (): string {
-                        static $i = 1;
-
-                        return '$'.$i++;
-                    }, is_array($handler) ? key($handler) : $handler);
-
-                    throw new RedirectException(
-                        preg_replace('#\A'.$routeKey.'\z#u', $redirectTo, $uri),
-                        $this->collection->getRedirectCode($routeKey),
-                    );
-                }
+            if (preg_match('#^' . $routeKey . '$#u', $uri, $matches)) {
                 // Store our locale so CodeIgniter object can
                 // assign it to the Request.
                 if (str_contains($matchedKey, '{locale}')) {
                     preg_match(
-                        '#^'.str_replace('{locale}', '(?<locale>[^/]+)', $matchedKey).'$#u',
+                        '#^' . str_replace('{locale}', '(?<locale>[^/]+)', $matchedKey) . '$#u',
                         $uri,
                         $matched,
                     );
 
                     if ($this->collection->shouldUseSupportedLocalesOnly()
-                        && !in_array($matched['locale'], config(App::class)->supportedLocales, true)) {
+                        && ! in_array($matched['locale'], config(App::class)->supportedLocales, true)) {
                         // Throw exception to prevent the autorouter, if enabled,
                         // from trying to find a route
                         throw PageNotFoundException::forLocaleNotSupported($matched['locale']);
@@ -498,10 +480,28 @@ class Router implements RouterInterface
                     unset($matched);
                 }
 
+                if ($this->collection->isRedirect($matchedKey)) {
+                    // replacing matched route groups with references: post/([0-9]+) -> post/$1
+                    $redirectTo = preg_replace_callback('/(\([^\(]+\))/', static function (): string {
+                        static $i = 1;
+
+                        return '$' . $i++;
+                    }, is_array($handler) ? key($handler) : $handler);
+
+                    if (str_contains($matchedKey, '{locale}')) {
+                        $redirectTo = str_replace('{locale}', $this->detectedLocale, $redirectTo);
+                    }
+
+                    throw new RedirectException(
+                        preg_replace('#\A' . $routeKey . '\z#u', $redirectTo, $uri),
+                        $this->collection->getRedirectCode($matchedKey),
+                    );
+                }
+
                 // Are we using Closures? If so, then we need
                 // to collect the params into an array
                 // so it can be passed to the controller method later.
-                if (!is_string($handler) && is_callable($handler)) {
+                if (! is_string($handler) && is_callable($handler)) {
                     $this->controller = $handler;
 
                     // Remove the original string from the matches array
@@ -517,7 +517,7 @@ class Router implements RouterInterface
                 if (str_contains($handler, '::')) {
                     [$controller, $methodAndParams] = explode('::', $handler);
                 } else {
-                    $controller = $handler;
+                    $controller      = $handler;
                     $methodAndParams = '';
                 }
 
@@ -532,14 +532,14 @@ class Router implements RouterInterface
                         throw RouterException::forDynamicController($handler);
                     }
 
-                    if (false === config(Routing::class)->multipleSegmentsOneParam) {
+                    if (config(Routing::class)->multipleSegmentsOneParam === false) {
                         // Using back-references
-                        $segments = explode('/', preg_replace('#\A'.$routeKey.'\z#u', $handler, $uri));
+                        $segments = explode('/', preg_replace('#\A' . $routeKey . '\z#u', $handler, $uri));
                     } else {
                         if (str_contains($methodAndParams, '/')) {
                             [$method, $handlerParams] = explode('/', $methodAndParams, 2);
-                            $params = explode('/', $handlerParams);
-                            $handlerSegments = array_merge([$controller.'::'.$method], $params);
+                            $params                   = explode('/', $handlerParams);
+                            $handlerSegments          = array_merge([$controller . '::' . $method], $params);
                         } else {
                             $handlerSegments = [$handler];
                         }
@@ -566,11 +566,45 @@ class Router implements RouterInterface
     }
 
     /**
-     * Scans the controller directory, attempting to locate a controller matching the supplied uri $segments.
+     * Replace string `$n` with `$matches[n]` value.
      *
-     * @param array $segments URI segments
+     * @param list<string> $matches
+     */
+    private function replaceBackReferences(string $input, array $matches): string
+    {
+        $pattern = '/\$(0|[1-9][0-9]*)/u';
+
+        return preg_replace_callback(
+            $pattern,
+            static function ($match) use ($matches) {
+                $index = (int) $match[1];
+
+                return $matches[$index] ?? '';
+            },
+            $input,
+        );
+    }
+
+    /**
+     * Checks Auto Routes.
      *
-     * @return array returns an array of remaining uri segments that don't map onto a directory
+     * Attempts to match a URI path against Controllers and directories
+     * found in APPPATH/Controllers, to find a matching route.
+     *
+     * @return void
+     */
+    public function autoRoute(string $uri)
+    {
+        [$this->directory, $this->controller, $this->method, $this->params]
+            = $this->autoRouter->getRoute($uri, $this->collection->getHTTPVerb());
+    }
+
+    /**
+     * Scans the controller directory, attempting to locate a controller matching the supplied uri $segments
+     *
+     * @param list<string> $segments URI segments
+     *
+     * @return list<string> Returns an array of remaining uri segments that don't map onto a directory
      *
      * @deprecated this function name does not properly describe its behavior so it has been deprecated
      *
@@ -582,17 +616,17 @@ class Router implements RouterInterface
     }
 
     /**
-     * Scans the controller directory, attempting to locate a controller matching the supplied uri $segments.
+     * Scans the controller directory, attempting to locate a controller matching the supplied uri $segments
      *
-     * @param array $segments URI segments
+     * @param list<string> $segments URI segments
      *
-     * @return array returns an array of remaining uri segments that don't map onto a directory
+     * @return list<string> Returns an array of remaining uri segments that don't map onto a directory
      *
      * @deprecated Not used. Moved to AutoRouter class.
      */
     protected function scanControllers(array $segments): array
     {
-        $segments = array_filter($segments, static fn ($segment): bool => '' !== $segment);
+        $segments = array_filter($segments, static fn ($segment): bool => $segment !== '');
         // numerically reindex the array, removing gaps
         $segments = array_values($segments);
 
@@ -606,16 +640,16 @@ class Router implements RouterInterface
         $c = count($segments);
 
         while ($c-- > 0) {
-            $segmentConvert = ucfirst(true === $this->translateURIDashes ? str_replace('-', '_', $segments[0]) : $segments[0]);
+            $segmentConvert = ucfirst($this->translateURIDashes === true ? str_replace('-', '_', $segments[0]) : $segments[0]);
             // as soon as we encounter any segment that is not PSR-4 compliant, stop searching
-            if (!$this->isValidSegment($segmentConvert)) {
+            if (! $this->isValidSegment($segmentConvert)) {
                 return $segments;
             }
 
-            $test = APPPATH.'Controllers/'.$this->directory.$segmentConvert;
+            $test = APPPATH . 'Controllers/' . $this->directory . $segmentConvert;
 
             // as long as each segment is *not* a controller file but does match a directory, add it to $this->directory
-            if (!is_file($test.'.php') && is_dir($test)) {
+            if (! is_file($test . '.php') && is_dir($test)) {
                 $this->setDirectory($segmentConvert, true, false);
                 array_shift($segments);
 
@@ -630,27 +664,61 @@ class Router implements RouterInterface
     }
 
     /**
-     * Set request route.
+     * Sets the sub-directory that the controller is in.
+     *
+     * @param bool $validate if true, checks to make sure $dir consists of only PSR4 compliant segments
+     *
+     * @return void
+     *
+     * @deprecated This method should be removed.
+     */
+    public function setDirectory(?string $dir = null, bool $append = false, bool $validate = true)
+    {
+        if ($dir === null || $dir === '') {
+            $this->directory = null;
+        }
+
+        if ($this->autoRouter instanceof AutoRouter) {
+            $this->autoRouter->setDirectory($dir, $append, $validate);
+        }
+    }
+
+    /**
+     * Returns true if the supplied $segment string represents a valid PSR-4 compliant namespace/directory segment
+     *
+     * regex comes from https://www.php.net/manual/en/language.variables.basics.php
+     *
+     * @deprecated Moved to AutoRouter class.
+     */
+    private function isValidSegment(string $segment): bool
+    {
+        return (bool) preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $segment);
+    }
+
+    /**
+     * Set request route
      *
      * Takes an array of URI segments as input and sets the class/method
      * to be called.
      *
-     * @param array $segments URI segments
+     * @param list<string> $segments URI segments
+     *
+     * @return void
      */
-    protected function setRequest(array $segments = []): void
+    protected function setRequest(array $segments = [])
     {
         // If we don't have any segments - use the default controller;
-        if ([] === $segments) {
+        if ($segments === []) {
             return;
         }
 
-        [$controller, $method] = array_pad(explode('::', $segments[0]), 2, null);
+        [$controller, $method] = explode('::', $segments[0], 2) + [null, null];
 
         $this->controller = $controller;
 
         // $this->method already contains the default method name,
         // so don't overwrite it with emptiness.
-        if (!empty($method)) {
+        if ($method !== null && $method !== '') {
             $this->method = $method;
         }
 
@@ -662,17 +730,19 @@ class Router implements RouterInterface
     /**
      * Sets the default controller based on the info set in the RouteCollection.
      *
-     * @deprecated this was an unnecessary method, so it is no longer used
+     * @deprecated This was an unnecessary method, so it is no longer used.
+     *
+     * @return void
      */
-    protected function setDefaultController(): void
+    protected function setDefaultController()
     {
-        if (empty($this->controller)) {
+        if (! is_string($this->controller) || $this->controller === '') {
             throw RouterException::forMissingDefaultRoute();
         }
 
         sscanf($this->controller, '%[^/]/%s', $class, $this->method);
 
-        if (!is_file(APPPATH.'Controllers/'.$this->directory.ucfirst($class).'.php')) {
+        if (! is_file(APPPATH . 'Controllers/' . $this->directory . ucfirst($class) . '.php')) {
             return;
         }
 
@@ -682,7 +752,7 @@ class Router implements RouterInterface
     }
 
     /**
-     * @param callable|string $handler
+     * @param (callable(mixed...): (ResponseInterface|string|void))|string $handler
      */
     protected function setMatchedRoute(string $route, $handler): void
     {
@@ -692,48 +762,169 @@ class Router implements RouterInterface
     }
 
     /**
-     * Replace string `$n` with `$matches[n]` value.
-     */
-    private function replaceBackReferences(string $input, array $matches): string
-    {
-        $pattern = '/\$([1-'.count($matches).'])/u';
-
-        return preg_replace_callback(
-            $pattern,
-            static function ($match) use ($matches) {
-                $index = (int) $match[1];
-
-                return $matches[$index] ?? '';
-            },
-            $input,
-        );
-    }
-
-    /**
-     * Returns true if the supplied $segment string represents a valid PSR-4 compliant namespace/directory segment.
-     *
-     * regex comes from https://www.php.net/manual/en/language.variables.basics.php
-     *
-     * @deprecated moved to AutoRouter class
-     */
-    private function isValidSegment(string $segment): bool
-    {
-        return (bool) preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $segment);
-    }
-
-    /**
-     * Checks disallowed characters.
+     * Checks disallowed characters
      */
     private function checkDisallowedChars(string $uri): void
     {
         foreach (explode('/', $uri) as $segment) {
-            if ('' !== $segment && '' !== $this->permittedURIChars
-                && 1 !== preg_match('/\A['.$this->permittedURIChars.']+\z/iu', $segment)
+            if ($segment !== '' && $this->permittedURIChars !== ''
+                && preg_match('/\A[' . $this->permittedURIChars . ']+\z/iu', $segment) !== 1
             ) {
                 throw new BadRequestException(
-                    'The URI you submitted has disallowed characters: "'.$segment.'"',
+                    'The URI you submitted has disallowed characters: "' . $segment . '"',
                 );
             }
         }
+    }
+
+    /**
+     * Extracts PHP attributes from the resolved controller and method.
+     */
+    private function processRouteAttributes(): void
+    {
+        $this->routeAttributes = ['class' => [], 'method' => []];
+
+        // Skip if controller attributes are disabled in config
+        if (config('routing')->useControllerAttributes === false) {
+            return;
+        }
+
+        // Skip if controller is a Closure
+        if ($this->controller instanceof Closure) {
+            return;
+        }
+
+        if (! class_exists($this->controller)) {
+            return;
+        }
+
+        $reflectionClass = new ReflectionClass($this->controller);
+
+        // Process class-level attributes
+        foreach ($reflectionClass->getAttributes() as $attribute) {
+            try {
+                $instance = $attribute->newInstance();
+
+                if ($instance instanceof RouteAttributeInterface) {
+                    $this->routeAttributes['class'][] = $instance;
+                }
+            } catch (Throwable $e) {
+                $this->logRouteAttributeInstantiationFailure($attribute->getName(), $this->controller, null, $e);
+            }
+        }
+
+        if ($this->method === '' || $this->method === null) {
+            return;
+        }
+
+        // Process method-level attributes
+        if ($reflectionClass->hasMethod($this->method)) {
+            $reflectionMethod = $reflectionClass->getMethod($this->method);
+
+            foreach ($reflectionMethod->getAttributes() as $attribute) {
+                try {
+                    $instance = $attribute->newInstance();
+
+                    if ($instance instanceof RouteAttributeInterface) {
+                        $this->routeAttributes['method'][] = $instance;
+                    }
+                } catch (Throwable $e) {
+                    $this->logRouteAttributeInstantiationFailure($attribute->getName(), $this->controller, $this->method, $e);
+                }
+            }
+        }
+    }
+
+    /**
+     * Logs an attribute instantiation failure with the resolved route context.
+     *
+     * @param string      $attributeName Fully qualified attribute class name.
+     * @param string      $controller    Resolved controller class name.
+     * @param string|null $method        Resolved controller method name, if applicable.
+     */
+    private function logRouteAttributeInstantiationFailure(
+        string $attributeName,
+        string $controller,
+        ?string $method,
+        Throwable $e,
+    ): void {
+        $location = $controller;
+
+        if ($method !== null && $method !== '') {
+            $location .= '::' . $method . '()';
+        }
+
+        log_message(
+            'error',
+            'Failed to instantiate route attribute "{attribute}" on "{location}": {message}',
+            [
+                'attribute' => $attributeName,
+                'location'  => $location,
+                'message'   => $e->getMessage(),
+            ],
+        );
+    }
+
+    /**
+     * Execute beforeController() on all route attributes.
+     * Called by CodeIgniter before controller execution.
+     */
+    public function executeBeforeAttributes(RequestInterface $request): RequestInterface|ResponseInterface|null
+    {
+        // Process class-level attributes first, then method-level
+        foreach (['class', 'method'] as $level) {
+            foreach ($this->routeAttributes[$level] as $attribute) {
+                if (! $attribute instanceof RouteAttributeInterface) {
+                    continue;
+                }
+
+                $result = $attribute->before($request);
+
+                // If attribute returns a Response, short-circuit
+                if ($result instanceof ResponseInterface) {
+                    return $result;
+                }
+
+                // If attribute returns a Request, use it
+                if ($result instanceof RequestInterface) {
+                    $request = $result;
+                }
+            }
+        }
+
+        return $request;
+    }
+
+    /**
+     * Execute afterController() on all route attributes.
+     * Called by CodeIgniter after controller execution.
+     */
+    public function executeAfterAttributes(RequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        // Process in reverse order: method-level first, then class-level
+        foreach (array_reverse(['class', 'method']) as $level) {
+            foreach ($this->routeAttributes[$level] as $attribute) {
+                if ($attribute instanceof RouteAttributeInterface) {
+                    $result = $attribute->after($request, $response);
+
+                    if ($result instanceof ResponseInterface) {
+                        $response = $result;
+                    }
+                }
+            }
+        }
+
+        return $response;
+    }
+
+    /**
+     * Returns the route attributes collected during routing
+     * for the current route.
+     *
+     * @return array{class: list<RouteAttributeInterface>, method: list<RouteAttributeInterface>}
+     */
+    public function getRouteAttributes(): array
+    {
+        return $this->routeAttributes;
     }
 }

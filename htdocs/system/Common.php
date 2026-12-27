@@ -44,7 +44,7 @@ use Laminas\Escaper\Escaper;
 
 // Services Convenience Functions
 
-if (!function_exists('app_timezone')) {
+if (! function_exists('app_timezone')) {
     /**
      * Returns the timezone the application has been set to display
      * dates in. This might be different than the timezone set
@@ -59,7 +59,7 @@ if (!function_exists('app_timezone')) {
     }
 }
 
-if (!function_exists('cache')) {
+if (! function_exists('cache')) {
     /**
      * A convenience method that provides access to the Cache
      * object. If no parameter is provided, will return the object,
@@ -69,16 +69,14 @@ if (!function_exists('cache')) {
      *    cache()->save('foo', 'bar');
      *    $foo = cache('bar');
      *
-     * @return null|array|bool|CacheInterface|float|int|object|string
-     *
-     * @phpstan-return ($key is null ? CacheInterface : array|bool|float|int|object|string|null)
+     * @return ($key is null ? CacheInterface : mixed)
      */
     function cache(?string $key = null)
     {
         $cache = service('cache');
 
         // No params - return cache object
-        if (null === $key) {
+        if ($key === null) {
             return $cache;
         }
 
@@ -87,7 +85,7 @@ if (!function_exists('cache')) {
     }
 }
 
-if (!function_exists('clean_path')) {
+if (! function_exists('clean_path')) {
     /**
      * A convenience method to clean paths for
      * a nicer looking output. Useful for exception
@@ -97,23 +95,24 @@ if (!function_exists('clean_path')) {
     {
         // Resolve relative paths
         try {
-            $path = realpath($path) ?: $path;
+            $realPath = realpath($path);
+            $path     = $realPath === false ? $path : $realPath;
         } catch (ErrorException|ValueError) {
-            $path = 'error file path: '.urlencode($path);
+            $path = 'error file path: ' . urlencode($path);
         }
 
         return match (true) {
-            str_starts_with($path, APPPATH) => 'APPPATH'.DIRECTORY_SEPARATOR.substr($path, strlen(APPPATH)),
-            str_starts_with($path, SYSTEMPATH) => 'SYSTEMPATH'.DIRECTORY_SEPARATOR.substr($path, strlen(SYSTEMPATH)),
-            str_starts_with($path, FCPATH) => 'FCPATH'.DIRECTORY_SEPARATOR.substr($path, strlen(FCPATH)),
-            defined('VENDORPATH') && str_starts_with($path, VENDORPATH) => 'VENDORPATH'.DIRECTORY_SEPARATOR.substr($path, strlen(VENDORPATH)),
-            str_starts_with($path, ROOTPATH) => 'ROOTPATH'.DIRECTORY_SEPARATOR.substr($path, strlen(ROOTPATH)),
-            default => $path,
+            str_starts_with($path, APPPATH)                             => 'APPPATH' . DIRECTORY_SEPARATOR . substr($path, strlen(APPPATH)),
+            str_starts_with($path, SYSTEMPATH)                          => 'SYSTEMPATH' . DIRECTORY_SEPARATOR . substr($path, strlen(SYSTEMPATH)),
+            str_starts_with($path, FCPATH)                              => 'FCPATH' . DIRECTORY_SEPARATOR . substr($path, strlen(FCPATH)),
+            defined('VENDORPATH') && str_starts_with($path, VENDORPATH) => 'VENDORPATH' . DIRECTORY_SEPARATOR . substr($path, strlen(VENDORPATH)),
+            str_starts_with($path, ROOTPATH)                            => 'ROOTPATH' . DIRECTORY_SEPARATOR . substr($path, strlen(ROOTPATH)),
+            default                                                     => $path,
         };
     }
 }
 
-if (!function_exists('command')) {
+if (! function_exists('command')) {
     /**
      * Runs a single command.
      * Input expected in a single string as would
@@ -125,14 +124,14 @@ if (!function_exists('command')) {
      */
     function command(string $command)
     {
-        $regexString = '([^\s]+?)(?:\s|(?<!\\\)"|(?<!\\\)\'|$)';
-        $regexQuoted = '(?:"([^"\\\]*(?:\\\.[^"\\\]*)*)"|\'([^\'\\\]*(?:\\\.[^\'\\\]*)*)\')';
+        $regexString = '([^\s]+?)(?:\s|(?<!\\\\)"|(?<!\\\\)\'|$)';
+        $regexQuoted = '(?:"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"|\'([^\'\\\\]*(?:\\\\.[^\'\\\\]*)*)\')';
 
-        $args = [];
+        $args   = [];
         $length = strlen($command);
         $cursor = 0;
 
-        /*
+        /**
          * Adopted from Symfony's `StringInput::tokenize()` with few changes.
          *
          * @see https://github.com/symfony/symfony/blob/master/src/Symfony/Component/Console/Input/StringInput.php
@@ -140,9 +139,9 @@ if (!function_exists('command')) {
         while ($cursor < $length) {
             if (preg_match('/\s+/A', $command, $match, 0, $cursor)) {
                 // nothing to do
-            } elseif (preg_match('/'.$regexQuoted.'/A', $command, $match, 0, $cursor)) {
+            } elseif (preg_match('/' . $regexQuoted . '/A', $command, $match, 0, $cursor)) {
                 $args[] = stripcslashes(substr($match[0], 1, strlen($match[0]) - 2));
-            } elseif (preg_match('/'.$regexString.'/A', $command, $match, 0, $cursor)) {
+            } elseif (preg_match('/' . $regexString . '/A', $command, $match, 0, $cursor)) {
                 $args[] = stripcslashes($match[1]);
             } else {
                 // @codeCoverageIgnoreStart
@@ -156,13 +155,13 @@ if (!function_exists('command')) {
             $cursor += strlen($match[0]);
         }
 
-        /** @var array<int|string, null|string> */
-        $params = [];
-        $command = array_shift($args);
+        /** @var array<array-key, string|null> */
+        $params      = [];
+        $command     = array_shift($args);
         $optionValue = false;
 
         foreach ($args as $i => $arg) {
-            if (0 !== mb_strpos($arg, '-')) {
+            if (mb_strpos($arg, '-') !== 0) {
                 if ($optionValue) {
                     // if this was an option value, it was already
                     // included in the previous iteration
@@ -176,35 +175,45 @@ if (!function_exists('command')) {
                 continue;
             }
 
-            $arg = ltrim($arg, '-');
+            $arg   = ltrim($arg, '-');
             $value = null;
 
-            if (isset($args[$i + 1]) && 0 !== mb_strpos($args[$i + 1], '-')) {
-                $value = $args[$i + 1];
+            if (isset($args[$i + 1]) && mb_strpos($args[$i + 1], '-') !== 0) {
+                $value       = $args[$i + 1];
                 $optionValue = true;
             }
 
             $params[$arg] = $value;
         }
 
-        ob_start();
-        service('commands')->run($command, $params);
+        $bufferLevel = ob_get_level();
 
-        return ob_get_clean();
+        try {
+            ob_start();
+            service('commands')->run($command, $params);
+
+            if (ob_get_level() <= $bufferLevel) {
+                return false;
+            }
+
+            return ob_get_contents();
+        } finally {
+            while (ob_get_level() > $bufferLevel) {
+                ob_end_clean();
+            }
+        }
     }
 }
 
-if (!function_exists('config')) {
+if (! function_exists('config')) {
     /**
-     * More simple way of getting config instances from Factories.
+     * More simple way of getting config instances from Factories
      *
      * @template ConfigTemplate of BaseConfig
      *
      * @param class-string<ConfigTemplate>|string $name
      *
-     * @return null|ConfigTemplate
-     *
-     * @phpstan-return ($name is class-string<ConfigTemplate> ? ConfigTemplate : object|null)
+     * @return ($name is class-string<ConfigTemplate> ? ConfigTemplate : object|null)
      */
     function config(string $name, bool $getShared = true)
     {
@@ -216,13 +225,23 @@ if (!function_exists('config')) {
     }
 }
 
-if (!function_exists('cookie')) {
+if (! function_exists('cookie')) {
     /**
      * Simpler way to create a new Cookie instance.
      *
-     * @param string $name    Name of the cookie
-     * @param string $value   Value of the cookie
-     * @param array  $options Array of options to be passed to the cookie
+     * @param string $name  Name of the cookie
+     * @param string $value Value of the cookie
+     * @param array{
+     *     prefix?: string,
+     *     max-age?: int|numeric-string,
+     *     expires?: DateTimeInterface|int|string,
+     *     path?: string,
+     *     domain?: string,
+     *     secure?: bool,
+     *     httponly?: bool,
+     *     samesite?: string,
+     *     raw?: bool
+     * } $options Cookie configuration options
      *
      * @throws CookieException
      */
@@ -232,7 +251,7 @@ if (!function_exists('cookie')) {
     }
 }
 
-if (!function_exists('cookies')) {
+if (! function_exists('cookies')) {
     /**
      * Fetches the global `CookieStore` instance held by `Response`.
      *
@@ -249,7 +268,7 @@ if (!function_exists('cookies')) {
     }
 }
 
-if (!function_exists('csrf_token')) {
+if (! function_exists('csrf_token')) {
     /**
      * Returns the CSRF token name.
      * Can be used in Views when building hidden inputs manually,
@@ -261,7 +280,7 @@ if (!function_exists('csrf_token')) {
     }
 }
 
-if (!function_exists('csrf_header')) {
+if (! function_exists('csrf_header')) {
     /**
      * Returns the CSRF header name.
      * Can be used in Views by adding it to the meta tag
@@ -273,7 +292,7 @@ if (!function_exists('csrf_header')) {
     }
 }
 
-if (!function_exists('csrf_hash')) {
+if (! function_exists('csrf_hash')) {
     /**
      * Returns the current hash value for the CSRF protection.
      * Can be used in Views when building hidden inputs manually,
@@ -285,31 +304,31 @@ if (!function_exists('csrf_hash')) {
     }
 }
 
-if (!function_exists('csrf_field')) {
+if (! function_exists('csrf_field')) {
     /**
      * Generates a hidden input field for use within manually generated forms.
      *
-     * @param null|non-empty-string $id
+     * @param non-empty-string|null $id
      */
     function csrf_field(?string $id = null): string
     {
-        return '<input type="hidden"'.(null !== $id ? ' id="'.esc($id, 'attr').'"' : '').' name="'.csrf_token().'" value="'.csrf_hash().'"'._solidus().'>';
+        return '<input type="hidden"' . ($id !== null ? ' id="' . esc($id, 'attr') . '"' : '') . ' name="' . csrf_token() . '" value="' . csrf_hash() . '"' . _solidus() . '>';
     }
 }
 
-if (!function_exists('csrf_meta')) {
+if (! function_exists('csrf_meta')) {
     /**
      * Generates a meta tag for use within javascript calls.
      *
-     * @param null|non-empty-string $id
+     * @param non-empty-string|null $id
      */
     function csrf_meta(?string $id = null): string
     {
-        return '<meta'.(null !== $id ? ' id="'.esc($id, 'attr').'"' : '').' name="'.csrf_header().'" content="'.csrf_hash().'"'._solidus().'>';
+        return '<meta' . ($id !== null ? ' id="' . esc($id, 'attr') . '"' : '') . ' name="' . csrf_header() . '" content="' . csrf_hash() . '"' . _solidus() . '>';
     }
 }
 
-if (!function_exists('csp_style_nonce')) {
+if (! function_exists('csp_style_nonce')) {
     /**
      * Generates a nonce attribute for style tag.
      */
@@ -317,15 +336,15 @@ if (!function_exists('csp_style_nonce')) {
     {
         $csp = service('csp');
 
-        if (!$csp->enabled()) {
+        if (! $csp->enabled()) {
             return '';
         }
 
-        return 'nonce="'.$csp->getStyleNonce().'"';
+        return 'nonce="' . $csp->getStyleNonce() . '"';
     }
 }
 
-if (!function_exists('csp_script_nonce')) {
+if (! function_exists('csp_script_nonce')) {
     /**
      * Generates a nonce attribute for script tag.
      */
@@ -333,15 +352,15 @@ if (!function_exists('csp_script_nonce')) {
     {
         $csp = service('csp');
 
-        if (!$csp->enabled()) {
+        if (! $csp->enabled()) {
             return '';
         }
 
-        return 'nonce="'.$csp->getScriptNonce().'"';
+        return 'nonce="' . $csp->getScriptNonce() . '"';
     }
 }
 
-if (!function_exists('db_connect')) {
+if (! function_exists('db_connect')) {
     /**
      * Grabs a database connection and returns it to the user.
      *
@@ -356,7 +375,27 @@ if (!function_exists('db_connect')) {
      * If $getShared === false then a new connection instance will be provided,
      * otherwise it will all calls will return the same instance.
      *
-     * @param null|array|ConnectionInterface|string $db
+     * @param array{
+     *     DSN?: string,
+     *     hostname?: string,
+     *     username?: string,
+     *     password?: string,
+     *     database?: string,
+     *     DBDriver?: 'MySQLi'|'OCI8'|'Postgre'|'SQLite3'|'SQLSRV',
+     *     DBPrefix?: string,
+     *     pConnect?: bool,
+     *     DBDebug?: bool,
+     *     charset?: string,
+     *     DBCollat?: string,
+     *     swapPre?: string,
+     *     encrypt?: bool,
+     *     compress?: bool,
+     *     strictOn?: bool,
+     *     failover?: array<string, mixed>,
+     *     port?: int,
+     *     dateFormat?: array<string, string>,
+     *     foreignKeys?: bool
+     * }|ConnectionInterface|string|null $db
      *
      * @return BaseConnection
      */
@@ -366,38 +405,44 @@ if (!function_exists('db_connect')) {
     }
 }
 
-if (!function_exists('env')) {
+if (! function_exists('env')) {
     /**
      * Allows user to retrieve values from the environment
      * variables that have been set. Especially useful for
      * retrieving values set from the .env file for
      * use in config files.
      *
-     * @param null|array<int|string, mixed>|bool|float|int|object|string $default
+     * @param mixed $default
      *
-     * @return null|array<int|string, mixed>|bool|float|int|object|string
+     * @return mixed
      */
     function env(string $key, $default = null)
     {
-        $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
+        $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key); // @phpstan-ignore codeigniter.superglobalsOffsetAccess (reads live $_SERVER, not the snapshot service)
 
         // Not found? Return the default value
-        if (false === $value) {
+        if ($value === false) {
             return $default;
+        }
+
+        // Non-string values (e.g. $_SERVER['argc'] is int, $_SERVER['argv'] is array in CLI)
+        // must be returned as-is to avoid TypeError from strtolower().
+        if (! is_string($value)) {
+            return $value;
         }
 
         // Handle any boolean values
         return match (strtolower($value)) {
-            'true' => true,
+            'true'  => true,
             'false' => false,
             'empty' => '',
-            'null' => null,
+            'null'  => null,
             default => $value,
         };
     }
 }
 
-if (!function_exists('esc')) {
+if (! function_exists('esc')) {
     /**
      * Performs simple auto-escaping of data for security reasons.
      * Might consider making this more complex at a later date.
@@ -406,14 +451,13 @@ if (!function_exists('esc')) {
      * If $data is an array, then it loops over it, escaping each
      * 'value' of the key/value pairs.
      *
-     * @param array|string $data
-     * @param null|string  $encoding Current encoding for escaping.
-     *                               If not UTF-8, we convert strings from this encoding
-     *                               pre-escaping and back to this encoding post-escaping.
+     * @param array<array-key, array<array-key, mixed>|string>|string $data
+     * @param 'attr'|'css'|'html'|'js'|'raw'|'url'                    $context
+     * @param string|null                                             $encoding Current encoding for escaping.
+     *                                                                          If not UTF-8, we convert strings from this encoding
+     *                                                                          pre-escaping and back to this encoding post-escaping.
      *
-     * @phpstan-param 'html'|'js'|'css'|'url'|'attr'|'raw' $context
-     *
-     * @return array|string
+     * @return ($data is string ? string : array<array-key, array<array-key, mixed>|string>)
      *
      * @throws InvalidArgumentException
      */
@@ -424,40 +468,38 @@ if (!function_exists('esc')) {
         // Provide a way to NOT escape data since
         // this could be called automatically by
         // the View library.
-        if ('raw' === $context) {
+        if ($context === 'raw') {
             return $data;
         }
 
         if (is_array($data)) {
             foreach ($data as &$value) {
-                $value = esc($value, $context);
+                $value = esc($value, $context, $encoding);
             }
+
+            return $data;
         }
 
         if (is_string($data)) {
-            if (!in_array($context, ['html', 'js', 'css', 'url', 'attr'], true)) {
+            if (! in_array($context, ['html', 'js', 'css', 'url', 'attr'], true)) {
                 throw new InvalidArgumentException('Invalid escape context provided.');
             }
 
-            $method = 'attr' === $context ? 'escapeHtmlAttr' : 'escape'.ucfirst($context);
+            $method = $context === 'attr' ? 'escapeHtmlAttr' : 'escape' . ucfirst($context);
 
-            static $escaper;
-            if (!$escaper) {
-                $escaper = new Escaper($encoding);
-            }
+            static $escapers = [];
+            $cacheKey        = strtolower($encoding ?? 'utf-8');
 
-            if (null !== $encoding && $escaper->getEncoding() !== $encoding) {
-                $escaper = new Escaper($encoding);
-            }
+            $escapers[$cacheKey] ??= new Escaper($encoding);
 
-            $data = $escaper->{$method}($data);
+            $data = $escapers[$cacheKey]->{$method}($data);
         }
 
         return $data;
     }
 }
 
-if (!function_exists('force_https')) {
+if (! function_exists('force_https')) {
     /**
      * Used to force a page to be accessed in via HTTPS.
      * Uses a standard redirect, plus will set the HSTS header
@@ -466,8 +508,8 @@ if (!function_exists('force_https')) {
      *
      * @see https://en.wikipedia.org/wiki/HTTP_Strict_Transport_Security
      *
-     * @param int $duration how long should the SSL header be set for? (in seconds)
-     *                      Defaults to 1 year
+     * @param int $duration How long should the SSL header be set for? (in seconds)
+     *                      Defaults to 1 year.
      *
      * @throws HTTPException
      * @throws RedirectException
@@ -479,42 +521,41 @@ if (!function_exists('force_https')) {
     ): void {
         $request ??= service('request');
 
-        if (!$request instanceof IncomingRequest) {
+        if (! $request instanceof IncomingRequest) {
             return;
         }
 
         $response ??= service('response');
 
         if ((ENVIRONMENT !== 'testing' && (is_cli() || $request->isSecure()))
-            || 'test' === $request->getServer('HTTPS')
+            || $request->getServer('HTTPS') === 'test'
         ) {
             return; // @codeCoverageIgnore
         }
 
         // If the session status is active, we should regenerate
         // the session ID for safety sake.
-        if (ENVIRONMENT !== 'testing' && PHP_SESSION_ACTIVE === session_status()) {
+        if (ENVIRONMENT !== 'testing' && session_status() === PHP_SESSION_ACTIVE) {
             service('session')->regenerate(); // @codeCoverageIgnore
         }
 
         $uri = $request->getUri()->withScheme('https');
 
         // Set an HSTS header
-        $response->setHeader('Strict-Transport-Security', 'max-age='.$duration)
+        $response->setHeader('Strict-Transport-Security', 'max-age=' . $duration)
             ->redirect((string) $uri)
             ->setStatusCode(307)
             ->setBody('')
             ->getCookieStore()
-            ->clear()
-        ;
+            ->clear();
 
         throw new RedirectException($response);
     }
 }
 
-if (!function_exists('function_usable')) {
+if (! function_exists('function_usable')) {
     /**
-     * Function usable.
+     * Function usable
      *
      * Executes a function_exists() check, and if the Suhosin PHP
      * extension is loaded - checks whether the function that is
@@ -536,7 +577,7 @@ if (!function_exists('function_usable')) {
      * @param string $functionName Function to check for
      *
      * @return bool TRUE if the function exists and is safe to call,
-     *              FALSE otherwise
+     *              FALSE otherwise.
      *
      * @codeCoverageIgnore This is too exotic
      */
@@ -545,18 +586,16 @@ if (!function_exists('function_usable')) {
         static $_suhosin_func_blacklist;
 
         if (function_exists($functionName)) {
-            if (!isset($_suhosin_func_blacklist)) {
-                $_suhosin_func_blacklist = extension_loaded('suhosin') ? explode(',', trim(ini_get('suhosin.executor.func.blacklist'))) : [];
-            }
+            $_suhosin_func_blacklist ??= extension_loaded('suhosin') ? explode(',', trim(ini_get('suhosin.executor.func.blacklist'))) : [];
 
-            return !in_array($functionName, $_suhosin_func_blacklist, true);
+            return ! in_array($functionName, $_suhosin_func_blacklist, true);
         }
 
         return false;
     }
 }
 
-if (!function_exists('helper')) {
+if (! function_exists('helper')) {
     /**
      * Loads a helper file into memory. Supports namespaced helpers,
      * both in and out of the 'Helpers' directory of a namespaced directory.
@@ -566,7 +605,7 @@ if (!function_exists('helper')) {
      *   2. {namespace}/Helpers
      *   3. system/Helpers
      *
-     * @param array|string $filenames
+     * @param list<string>|string $filenames
      *
      * @throws FileNotFoundException
      */
@@ -576,7 +615,7 @@ if (!function_exists('helper')) {
 
         $loader = service('locator');
 
-        if (!is_array($filenames)) {
+        if (! is_array($filenames)) {
             $filenames = [$filenames];
         }
 
@@ -586,11 +625,11 @@ if (!function_exists('helper')) {
         foreach ($filenames as $filename) {
             // Store our system and application helper
             // versions so that we can control the load ordering.
-            $systemHelper = '';
-            $appHelper = '';
+            $systemHelper  = '';
+            $appHelper     = '';
             $localIncludes = [];
 
-            if (!str_contains($filename, '_helper')) {
+            if (! str_contains($filename, '_helper')) {
                 $filename .= '_helper';
             }
 
@@ -604,40 +643,40 @@ if (!function_exists('helper')) {
             if (str_contains($filename, '\\')) {
                 $path = $loader->locateFile($filename, 'Helpers');
 
-                if (false === $path) {
+                if ($path === false) {
                     throw FileNotFoundException::forFileNotFound($filename);
                 }
 
                 $includes[] = $path;
-                $loaded[] = $filename;
+                $loaded[]   = $filename;
             } else {
                 // No namespaces, so search in all available locations
-                $paths = $loader->search('Helpers/'.$filename);
+                $paths = $loader->search('Helpers/' . $filename);
 
                 foreach ($paths as $path) {
-                    if (str_starts_with($path, APPPATH.'Helpers'.DIRECTORY_SEPARATOR)) {
+                    if (str_starts_with($path, APPPATH . 'Helpers' . DIRECTORY_SEPARATOR)) {
                         $appHelper = $path;
-                    } elseif (str_starts_with($path, SYSTEMPATH.'Helpers'.DIRECTORY_SEPARATOR)) {
+                    } elseif (str_starts_with($path, SYSTEMPATH . 'Helpers' . DIRECTORY_SEPARATOR)) {
                         $systemHelper = $path;
                     } else {
                         $localIncludes[] = $path;
-                        $loaded[] = $filename;
+                        $loaded[]        = $filename;
                     }
                 }
 
                 // App-level helpers should override all others
-                if ('' !== $appHelper) {
+                if ($appHelper !== '') {
                     $includes[] = $appHelper;
-                    $loaded[] = $filename;
+                    $loaded[]   = $filename;
                 }
 
                 // All namespaced files get added in next
                 $includes = [...$includes, ...$localIncludes];
 
                 // And the system default one should be added in last.
-                if ('' !== $systemHelper) {
+                if ($systemHelper !== '') {
                     $includes[] = $systemHelper;
-                    $loaded[] = $filename;
+                    $loaded[]   = $filename;
                 }
             }
         }
@@ -649,7 +688,7 @@ if (!function_exists('helper')) {
     }
 }
 
-if (!function_exists('is_cli')) {
+if (! function_exists('is_cli')) {
     /**
      * Check if PHP was invoked from the command line.
      *
@@ -663,13 +702,13 @@ if (!function_exists('is_cli')) {
 
         // PHP_SAPI could be 'cgi-fcgi', 'fpm-fcgi'.
         // See https://github.com/codeigniter4/CodeIgniter4/pull/5393
-        return !isset($_SERVER['REMOTE_ADDR']) && !isset($_SERVER['REQUEST_METHOD']);
+        return ! isset($_SERVER['REMOTE_ADDR']) && ! isset($_SERVER['REQUEST_METHOD']); // @phpstan-ignore codeigniter.superglobalsOffsetAccess (reads live $_SERVER, not the snapshot service), codeigniter.superglobalsOffsetAccess (reads live $_SERVER, not the snapshot service)
     }
 }
 
-if (!function_exists('is_really_writable')) {
+if (! function_exists('is_really_writable')) {
     /**
-     * Tests for file writability.
+     * Tests for file writability
      *
      * is_writable() returns TRUE on Windows servers when you really can't write to
      * the file, based on the read-only attribute. is_writable() is also unreliable
@@ -684,7 +723,7 @@ if (!function_exists('is_really_writable')) {
     function is_really_writable(string $file): bool
     {
         // If we're on a Unix server we call is_writable
-        if (!is_windows()) {
+        if (! is_windows()) {
             return is_writable($file);
         }
 
@@ -692,19 +731,19 @@ if (!function_exists('is_really_writable')) {
          * write a file then read it. Bah...
          */
         if (is_dir($file)) {
-            $file = rtrim($file, '/').'/'.bin2hex(random_bytes(16));
+            $file = rtrim($file, '/') . '/' . bin2hex(random_bytes(16));
             if (($fp = @fopen($file, 'ab')) === false) {
                 return false;
             }
 
             fclose($fp);
-            @chmod($file, 0o777);
+            @chmod($file, 0777);
             @unlink($file);
 
             return true;
         }
 
-        if (!is_file($file) || ($fp = @fopen($file, 'ab')) === false) {
+        if (! is_file($file) || ($fp = @fopen($file, 'ab')) === false) {
             return false;
         }
 
@@ -714,7 +753,7 @@ if (!function_exists('is_really_writable')) {
     }
 }
 
-if (!function_exists('is_windows')) {
+if (! function_exists('is_windows')) {
     /**
      * Detect if platform is running in Windows.
      */
@@ -722,7 +761,7 @@ if (!function_exists('is_windows')) {
     {
         static $mocked;
 
-        if (1 === func_num_args()) {
+        if (func_num_args() === 1) {
             $mocked = $mock;
         }
 
@@ -730,10 +769,12 @@ if (!function_exists('is_windows')) {
     }
 }
 
-if (!function_exists('lang')) {
+if (! function_exists('lang')) {
     /**
      * A convenience method to translate a string or array of them and format
      * the result with the intl extension's MessageFormatter.
+     *
+     * @param array<array-key, float|int|string> $args
      *
      * @return list<string>|string
      */
@@ -745,13 +786,13 @@ if (!function_exists('lang')) {
         // Get active locale
         $activeLocale = $language->getLocale();
 
-        if ('' !== (string) $locale && $locale !== $activeLocale) {
+        if ((string) $locale !== '' && $locale !== $activeLocale) {
             $language->setLocale($locale);
         }
 
         $lines = $language->getLine($line, $args);
 
-        if ('' !== (string) $locale && $locale !== $activeLocale) {
+        if ((string) $locale !== '' && $locale !== $activeLocale) {
             // Reset to active locale
             $language->setLocale($activeLocale);
         }
@@ -760,7 +801,7 @@ if (!function_exists('lang')) {
     }
 }
 
-if (!function_exists('log_message')) {
+if (! function_exists('log_message')) {
     /**
      * A convenience/compatibility method for logging events through
      * the Log system.
@@ -774,6 +815,8 @@ if (!function_exists('log_message')) {
      *  - notice
      *  - info
      *  - debug
+     *
+     * @param array<string, mixed> $context
      */
     function log_message(string $level, string $message, array $context = []): void
     {
@@ -792,17 +835,15 @@ if (!function_exists('log_message')) {
     }
 }
 
-if (!function_exists('model')) {
+if (! function_exists('model')) {
     /**
-     * More simple way of getting model instances from Factories.
+     * More simple way of getting model instances from Factories
      *
      * @template ModelTemplate of Model
      *
      * @param class-string<ModelTemplate>|string $name
      *
-     * @return null|ModelTemplate
-     *
-     * @phpstan-return ($name is class-string<ModelTemplate> ? ModelTemplate : object|null)
+     * @return ($name is class-string<ModelTemplate> ? ModelTemplate : object|null)
      */
     function model(string $name, bool $getShared = true, ?ConnectionInterface &$conn = null)
     {
@@ -810,22 +851,20 @@ if (!function_exists('model')) {
     }
 }
 
-if (!function_exists('old')) {
+if (! function_exists('old')) {
     /**
      * Provides access to "old input" that was set in the session
      * during a redirect()->withInput().
      *
-     * @param null|string  $default
-     * @param false|string $escape
+     * @param string|null                                $default
+     * @param 'attr'|'css'|'html'|'js'|'raw'|'url'|false $escape
      *
-     * @phpstan-param false|'attr'|'css'|'html'|'js'|'raw'|'url' $escape
-     *
-     * @return null|array|string
+     * @return array<array-key, mixed>|string|null
      */
     function old(string $key, $default = null, $escape = 'html')
     {
         // Ensure the session is loaded
-        if (PHP_SESSION_NONE === session_status() && ENVIRONMENT !== 'testing') {
+        if (session_status() === PHP_SESSION_NONE && ENVIRONMENT !== 'testing') {
             session(); // @codeCoverageIgnore
         }
 
@@ -835,15 +874,15 @@ if (!function_exists('old')) {
 
         // Return the default value if nothing
         // found in the old input.
-        if (null === $value) {
+        if ($value === null) {
             return $default;
         }
 
-        return false === $escape ? $value : esc($value, $escape);
+        return $escape === false ? $value : esc($value, $escape);
     }
 }
 
-if (!function_exists('redirect')) {
+if (! function_exists('redirect')) {
     /**
      * Convenience method that works with the current global $request and
      * $router instances to redirect using named/reverse-routed routes
@@ -851,13 +890,13 @@ if (!function_exists('redirect')) {
      *
      * If more control is needed, you must use $response->redirect explicitly.
      *
-     * @param null|non-empty-string $route Route name or Controller::method
+     * @param non-empty-string|null $route Route name or Controller::method
      */
     function redirect(?string $route = null): RedirectResponse
     {
         $response = service('redirectresponse');
 
-        if ('' !== (string) $route) {
+        if ((string) $route !== '') {
             return $response->route($route);
         }
 
@@ -865,11 +904,11 @@ if (!function_exists('redirect')) {
     }
 }
 
-if (!function_exists('_solidus')) {
+if (! function_exists('_solidus')) {
     /**
-     * Generates the solidus character (`/`) depending on the HTML5 compatibility flag in `Config\DocTypes`.
+     * Generates the solidus character (`/`) depending on the HTML5 compatibility flag in `Config\DocTypes`
      *
-     * @param null|DocTypes $docTypesConfig New config. For testing purpose only.
+     * @param DocTypes|null $docTypesConfig New config. For testing purpose only.
      *
      * @internal
      */
@@ -891,9 +930,9 @@ if (!function_exists('_solidus')) {
     }
 }
 
-if (!function_exists('remove_invisible_characters')) {
+if (! function_exists('remove_invisible_characters')) {
     /**
-     * Remove Invisible Characters.
+     * Remove Invisible Characters
      *
      * This prevents sandwiching null characters
      * between ascii characters, like Java\0script.
@@ -919,7 +958,58 @@ if (!function_exists('remove_invisible_characters')) {
     }
 }
 
-if (!function_exists('request')) {
+if (! function_exists('render_backtrace')) {
+    /**
+     * Renders a backtrace in a nice string format.
+     *
+     * @param list<array{
+     *  file?: string,
+     *  line?: int,
+     *  class?: string,
+     *  type?: string,
+     *  function: string,
+     *  args?: list<mixed>
+     * }> $backtrace
+     */
+    function render_backtrace(array $backtrace): string
+    {
+        $backtraces = [];
+
+        foreach ($backtrace as $index => $trace) {
+            $frame = $trace + ['file' => '[internal function]', 'line' => 0, 'class' => '', 'type' => '', 'args' => []];
+
+            if ($frame['file'] !== '[internal function]') {
+                $frame['file'] = sprintf('%s(%s)', $frame['file'], $frame['line']);
+            }
+
+            unset($frame['line']);
+            $idx = $index;
+            $idx = str_pad((string) ++$idx, 2, ' ', STR_PAD_LEFT);
+
+            $args = implode(', ', array_map(static fn ($value): string => match (true) {
+                is_object($value)   => sprintf('Object(%s)', $value::class),
+                is_array($value)    => $value !== [] ? '[...]' : '[]',
+                $value === null     => 'null',
+                is_resource($value) => sprintf('resource (%s)', get_resource_type($value)),
+                default             => var_export($value, true),
+            }, $frame['args']));
+
+            $backtraces[] = sprintf(
+                '%s %s: %s%s%s(%s)',
+                $idx,
+                clean_path($frame['file']),
+                $frame['class'],
+                $frame['type'],
+                $frame['function'],
+                $args,
+            );
+        }
+
+        return implode("\n", $backtraces);
+    }
+}
+
+if (! function_exists('request')) {
     /**
      * Returns the shared Request.
      *
@@ -931,7 +1021,7 @@ if (!function_exists('request')) {
     }
 }
 
-if (!function_exists('response')) {
+if (! function_exists('response')) {
     /**
      * Returns the shared Response.
      */
@@ -941,7 +1031,7 @@ if (!function_exists('response')) {
     }
 }
 
-if (!function_exists('route_to')) {
+if (! function_exists('route_to')) {
     /**
      * Given a route name or controller/method string and any params,
      * will attempt to build the relative URL to the
@@ -954,7 +1044,7 @@ if (!function_exists('route_to')) {
      * @param int|string ...$params One or more parameters to be passed to the route.
      *                              The last parameter allows you to set the locale.
      *
-     * @return false|string the route (URI path relative to baseURL) or false if not found
+     * @return false|string The route (URI path relative to baseURL) or false if not found.
      */
     function route_to(string $method, ...$params)
     {
@@ -962,7 +1052,7 @@ if (!function_exists('route_to')) {
     }
 }
 
-if (!function_exists('session')) {
+if (! function_exists('session')) {
     /**
      * A convenience method for accessing the session instance,
      * or an item that has been set in the session.
@@ -971,9 +1061,7 @@ if (!function_exists('session')) {
      *    session()->set('foo', 'bar');
      *    $foo = session('bar');
      *
-     * @return null|array|bool|float|int|object|Session|string
-     *
-     * @phpstan-return ($val is null ? Session : array|bool|float|int|object|string|null)
+     * @return ($val is null ? Session : mixed)
      */
     function session(?string $val = null)
     {
@@ -988,7 +1076,7 @@ if (!function_exists('session')) {
     }
 }
 
-if (!function_exists('service')) {
+if (! function_exists('service')) {
     /**
      * Allows cleaner access to the Services Config file.
      * Always returns a SHARED instance of the class, so
@@ -999,11 +1087,11 @@ if (!function_exists('service')) {
      *  - $timer = service('timer')
      *  - $timer = \CodeIgniter\Config\Services::timer();
      *
-     * @param null|array|bool|float|int|object|string ...$params
+     * @param mixed ...$params
      */
     function service(string $name, ...$params): ?object
     {
-        if ([] === $params) {
+        if ($params === []) {
             return Services::get($name);
         }
 
@@ -1011,33 +1099,33 @@ if (!function_exists('service')) {
     }
 }
 
-if (!function_exists('single_service')) {
+if (! function_exists('single_service')) {
     /**
      * Always returns a new instance of the class.
      *
-     * @param null|array|bool|float|int|object|string ...$params
+     * @param mixed ...$params
      */
     function single_service(string $name, ...$params): ?object
     {
         $service = Services::serviceExists($name);
 
-        if (null === $service) {
+        if ($service === null) {
             // The service is not defined anywhere so just return.
             return null;
         }
 
         $method = new ReflectionMethod($service, $name);
-        $count = $method->getNumberOfParameters();
+        $count  = $method->getNumberOfParameters();
         $mParam = $method->getParameters();
 
-        if (1 === $count) {
+        if ($count === 1) {
             // This service needs only one argument, which is the shared
             // instance flag, so let's wrap up and pass false here.
             return $service::$name(false);
         }
 
         // Fill in the params with the defaults, but stop before the last
-        for ($startIndex = count($params); $startIndex <= $count - 2; ++$startIndex) {
+        for ($startIndex = count($params); $startIndex <= $count - 2; $startIndex++) {
             $params[$startIndex] = $mParam[$startIndex]->getDefaultValue();
         }
 
@@ -1048,28 +1136,28 @@ if (!function_exists('single_service')) {
     }
 }
 
-if (!function_exists('slash_item')) {
+if (! function_exists('slash_item')) {
     // Unlike CI3, this function is placed here because
     // it's not a config, or part of a config.
     /**
-     * Fetch a config file item with slash appended (if not empty).
+     * Fetch a config file item with slash appended (if not empty)
      *
      * @param string $item Config item name
      *
-     * @return null|string The configuration item or NULL if
+     * @return string|null The configuration item or NULL if
      *                     the item doesn't exist
      */
     function slash_item(string $item): ?string
     {
         $config = config(App::class);
 
-        if (!property_exists($config, $item)) {
+        if (! property_exists($config, $item)) {
             return null;
         }
 
         $configItem = $config->{$item};
 
-        if (!is_scalar($configItem)) {
+        if (! is_scalar($configItem)) {
             throw new RuntimeException(sprintf(
                 'Cannot convert "%s::$%s" of type "%s" to type "string".',
                 App::class,
@@ -1080,46 +1168,46 @@ if (!function_exists('slash_item')) {
 
         $configItem = trim((string) $configItem);
 
-        if ('' === $configItem) {
+        if ($configItem === '') {
             return $configItem;
         }
 
-        return rtrim($configItem, '/').'/';
+        return rtrim($configItem, '/') . '/';
     }
 }
 
-if (!function_exists('stringify_attributes')) {
+if (! function_exists('stringify_attributes')) {
     /**
      * Stringify attributes for use in HTML tags.
      *
      * Helper function used to convert a string, array, or object
      * of attributes to a string.
      *
-     * @param array|object|string $attributes string, array, object that can be cast to array
+     * @param array<array-key, mixed>|object|string $attributes
      */
     function stringify_attributes($attributes, bool $js = false): string
     {
         $atts = '';
 
-        if ('' === $attributes || [] === $attributes || null === $attributes) {
+        if (in_array($attributes, ['', [], null], true)) {
             return $atts;
         }
 
         if (is_string($attributes)) {
-            return ' '.$attributes;
+            return ' ' . $attributes;
         }
 
         $attributes = (array) $attributes;
 
         foreach ($attributes as $key => $val) {
-            $atts .= ($js) ? $key.'='.esc($val, 'js').',' : ' '.$key.'="'.esc($val).'"';
+            $atts .= ($js) ? $key . '=' . esc($val, 'js') . ',' : ' ' . $key . '="' . esc($val) . '"';
         }
 
         return rtrim($atts, ',');
     }
 }
 
-if (!function_exists('timer')) {
+if (! function_exists('timer')) {
     /**
      * A convenience method for working with the timer.
      * If no parameter is passed, it will return the timer instance.
@@ -1127,22 +1215,20 @@ if (!function_exists('timer')) {
      * returns its return value if any.
      * Otherwise will start or stop the timer intelligently.
      *
-     * @param null|non-empty-string    $name
-     * @param null|(callable(): mixed) $callable
+     * @param non-empty-string|null    $name
+     * @param (callable(): mixed)|null $callable
      *
-     * @return mixed|Timer
-     *
-     * @phpstan-return ($name is null ? Timer : ($callable is (callable(): mixed) ? mixed : Timer))
+     * @return ($name is null ? Timer : ($callable is (callable(): mixed) ? mixed : Timer))
      */
     function timer(?string $name = null, ?callable $callable = null)
     {
         $timer = service('timer');
 
-        if (null === $name) {
+        if ($name === null) {
             return $timer;
         }
 
-        if (null !== $callable) {
+        if ($callable !== null) {
             return $timer->record($name, $callable);
         }
 
@@ -1154,7 +1240,7 @@ if (!function_exists('timer')) {
     }
 }
 
-if (!function_exists('view')) {
+if (! function_exists('view')) {
     /**
      * Grabs the current RendererInterface-compatible class
      * and tells it to render the specified view. Simply provides
@@ -1164,13 +1250,14 @@ if (!function_exists('view')) {
      * NOTE: Does not provide any escaping of the data, so that must
      * all be handled manually by the developer.
      *
-     * @param array $options options for saveData or third-party extensions
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options Options for saveData or third-party extensions.
      */
     function view(string $name, array $data = [], array $options = []): string
     {
         $renderer = service('renderer');
 
-        $config = config(View::class);
+        $config   = config(View::class);
         $saveData = $config->saveData;
 
         if (array_key_exists('saveData', $options)) {
@@ -1182,34 +1269,33 @@ if (!function_exists('view')) {
     }
 }
 
-if (!function_exists('view_cell')) {
+if (! function_exists('view_cell')) {
     /**
      * View cells are used within views to insert HTML chunks that are managed
      * by other classes.
      *
-     * @param null|array|string $params
+     * @param array<array-key, mixed>|string|null $params
      *
      * @throws ReflectionException
      */
     function view_cell(string $library, $params = null, int $ttl = 0, ?string $cacheName = null): string
     {
         return service('viewcell')
-            ->render($library, $params, $ttl, $cacheName)
-        ;
+            ->render($library, $params, $ttl, $cacheName);
     }
 }
 
-/*
+/**
  * These helpers come from Laravel so will not be
  * re-tested and can be ignored safely.
  *
  * @see https://github.com/laravel/framework/blob/8.x/src/Illuminate/Support/helpers.php
  */
-if (!function_exists('class_basename')) {
+if (! function_exists('class_basename')) {
     /**
      * Get the class "basename" of the given object / class.
      *
-     * @param object|string $class
+     * @param class-string|object $class
      *
      * @return string
      *
@@ -1223,13 +1309,13 @@ if (!function_exists('class_basename')) {
     }
 }
 
-if (!function_exists('class_uses_recursive')) {
+if (! function_exists('class_uses_recursive')) {
     /**
      * Returns all traits used by a class, its parent classes and trait of their traits.
      *
-     * @param object|string $class
+     * @param class-string|object $class
      *
-     * @return array
+     * @return array<class-string, class-string>
      *
      * @codeCoverageIgnore
      */
@@ -1249,19 +1335,23 @@ if (!function_exists('class_uses_recursive')) {
     }
 }
 
-if (!function_exists('trait_uses_recursive')) {
+if (! function_exists('trait_uses_recursive')) {
     /**
      * Returns all traits used by a trait and its traits.
      *
-     * @param string $trait
+     * @param class-string $trait
      *
-     * @return array
+     * @return array<class-string, class-string>
      *
      * @codeCoverageIgnore
      */
     function trait_uses_recursive($trait)
     {
-        $traits = class_uses($trait) ?: [];
+        $traits = class_uses($trait);
+
+        if ($traits === false) {
+            return [];
+        }
 
         foreach ($traits as $trait) {
             $traits += trait_uses_recursive($trait);

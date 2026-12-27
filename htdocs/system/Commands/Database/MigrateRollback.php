@@ -15,7 +15,9 @@ namespace CodeIgniter\Commands\Database;
 
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
+use CodeIgniter\CLI\SignalTrait;
 use CodeIgniter\Database\MigrationRunner;
+use Throwable;
 
 /**
  * Runs all of the migrations in reverse order, until they have
@@ -23,6 +25,8 @@ use CodeIgniter\Database\MigrationRunner;
  */
 class MigrateRollback extends BaseCommand
 {
+    use SignalTrait;
+
     /**
      * The group the command is lumped under
      * when listing commands.
@@ -32,28 +36,28 @@ class MigrateRollback extends BaseCommand
     protected $group = 'Database';
 
     /**
-     * The Command's name.
+     * The Command's name
      *
      * @var string
      */
     protected $name = 'migrate:rollback';
 
     /**
-     * the Command's short description.
+     * the Command's short description
      *
      * @var string
      */
     protected $description = 'Runs the "down" method for all migrations in the last batch.';
 
     /**
-     * the Command's usage.
+     * the Command's usage
      *
      * @var string
      */
     protected $usage = 'migrate:rollback [options]';
 
     /**
-     * the Command's Options.
+     * the Command's Options
      *
      * @var array<string, string>
      */
@@ -72,7 +76,7 @@ class MigrateRollback extends BaseCommand
             // @codeCoverageIgnoreStart
             $force = array_key_exists('f', $params) || CLI::getOption('f');
 
-            if (!$force && 'n' === CLI::prompt(lang('Migrations.rollBackConfirm'), ['y', 'n'])) {
+            if (! $force && CLI::prompt(lang('Migrations.rollBackConfirm'), ['y', 'n']) === 'n') {
                 return null;
             }
             // @codeCoverageIgnoreEnd
@@ -85,8 +89,8 @@ class MigrateRollback extends BaseCommand
             $batch = $params['b'] ?? CLI::getOption('b') ?? $runner->getLastBatch() - 1;
 
             if (is_string($batch)) {
-                if (!ctype_digit($batch)) {
-                    CLI::error('Invalid batch number: '.$batch, 'light_gray', 'red');
+                if (! ctype_digit($batch)) {
+                    CLI::error('Invalid batch number: ' . $batch, 'light_gray', 'red');
                     CLI::newLine();
 
                     return EXIT_ERROR;
@@ -95,11 +99,13 @@ class MigrateRollback extends BaseCommand
                 $batch = (int) $batch;
             }
 
-            CLI::write(lang('Migrations.rollingBack').' '.$batch, 'yellow');
+            CLI::write(lang('Migrations.rollingBack') . ' ' . $batch, 'yellow');
 
-            if (!$runner->regress($batch)) {
-                CLI::error(lang('Migrations.generalFault'), 'light_gray', 'red'); // @codeCoverageIgnore
-            }
+            $this->withSignalsBlocked(static function () use ($runner, $batch): void {
+                if (! $runner->regress($batch)) {
+                    CLI::error(lang('Migrations.generalFault'), 'light_gray', 'red'); // @codeCoverageIgnore
+                }
+            });
 
             $messages = $runner->getCliMessages();
 
@@ -110,7 +116,7 @@ class MigrateRollback extends BaseCommand
             CLI::write('Done rolling back migrations.', 'green');
 
             // @codeCoverageIgnoreStart
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->showError($e);
             // @codeCoverageIgnoreEnd
         }
