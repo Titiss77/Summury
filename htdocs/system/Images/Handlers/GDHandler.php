@@ -160,7 +160,7 @@ class GDHandler extends BaseHandler
                 throw ImageException::forInvalidImageCreate();
         }
 
-        imagedestroy($this->resource);
+        $this->resource = null;
 
         chmod($target, $this->filePermissions);
 
@@ -205,9 +205,6 @@ class GDHandler extends BaseHandler
 
         // Rotate it!
         $destImg = imagerotate($srcImg, $angle, $white);
-
-        // Kill the file handles
-        imagedestroy($srcImg);
 
         $this->resource = $destImg;
 
@@ -306,7 +303,6 @@ class GDHandler extends BaseHandler
 
         $copy($dest, $src, 0, 0, (int) $this->xAxis, (int) $this->yAxis, $this->width, $this->height, $origWidth, $origHeight);
 
-        imagedestroy($src);
         $this->resource = $dest;
 
         return $this;
