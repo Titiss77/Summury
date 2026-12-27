@@ -235,7 +235,6 @@ class GDHandler extends BaseHandler
         imagecopy($dest, $srcImg, 0, 0, 0, 0, $this->width, $this->height);
 
         // Kill the file handles
-        imagedestroy($srcImg);
 
         $this->resource = $dest;
 
