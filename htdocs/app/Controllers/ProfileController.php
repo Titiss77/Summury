@@ -523,6 +523,12 @@ class ProfileController extends BaseController
                 throw new \RuntimeException('Échec de la suppression des révisions.');
             }
 
+            // Supprime les favoris personnels avant la suppression du compte.
+            if ($db->tableExists('user_favorites')
+                && !$db->table('user_favorites')->where('user_id', $userId)->delete()) {
+                throw new \\RuntimeException('Échec de la suppression des favoris.');
+            }
+
             // Nettoie les abonnements si le système communautaire est installé.
             if ($db->tableExists('community_follows')) {
                 if (!$db->table('community_follows')
