@@ -87,3 +87,25 @@ test('l’historique ignore les cartes mortes et enregistre une consultation val
     const recent=JSON.parse(window.localStorage.getItem('summury_recent_cards_v1'));
     assert.equal(recent.length,1); assert.equal(recent[0].id,'101');
 });
+
+test('une carte ajoutée avant sa ligne de statut est améliorée dès que celle-ci arrive',async()=>{
+    const {document}=createDashboard();
+    const card=document.querySelector('[data-id="101"]');
+    card.querySelector('.card-status-row').remove();
+    card.dataset.summuryEnhanced='';
+    // Simule une carte AJAX dont la ligne d’actions arrive après la carte.
+    const row=document.createElement('div');
+    row.className='card-status-row';
+    card.appendChild(row);
+    await tick(); await tick();
+    assert.equal(row.querySelectorAll('[data-favorite-toggle]').length,1);
+});
+
+test('les clés de filtre restent uniques même si un titre contient le suffixe technique',async()=>{
+    const {document}=createDashboard();
+    document.querySelectorAll('.subcategory-title')[0].textContent='Action';
+    document.querySelectorAll('.subcategory-title')[1].textContent='Action::1';
+    await tick(); await tick();
+    const keys=[...document.querySelectorAll('.subcategory-filter-chip')].map(button=>button.dataset.filterKey).filter(key=>key!=='all');
+    assert.equal(new Set(keys).size,2);
+});
