@@ -1037,6 +1037,10 @@ class ItemController extends BaseController
                 if (!(new ItemRevisionModel())->where('original_item_id', $id)->delete()) {
                     throw new \RuntimeException('Échec de la suppression des révisions associées.');
                 }
+                if ($db->tableExists('user_favorites')
+                    && !$db->table('user_favorites')->where('item_id', $id)->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des favoris associés.');
+                }
                 if (!$this->model->delete($id, true)) {
                     throw new \RuntimeException('Échec de la suppression définitive de la carte.');
                 }
