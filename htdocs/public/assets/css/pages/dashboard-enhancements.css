@@ -1,0 +1,29 @@
+/* Améliorations progressives de navigation et des cartes Summury */
+.header-title { display:flex; align-items:center; gap:.65rem; }
+.category-count { display:inline-flex; align-items:center; justify-content:center; min-width:1.55rem; height:1.55rem; padding:0 .4rem; border-radius:999px; background:var(--surface-2,rgba(127,127,127,.14)); color:var(--text-muted); font-size:.72rem; font-weight:700; letter-spacing:0; text-transform:none; }
+.division-title .category-count { margin-left:auto; }
+.subcategory-title .category-count { margin-left:.55rem; vertical-align:middle; }
+.subcategory-filter-nav { display:flex; gap:.5rem; overflow-x:auto; padding:.15rem .1rem .75rem; margin-bottom:.35rem; scrollbar-width:thin; }
+.subcategory-filter-chip, .card-tools-button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; flex:0 0 auto; border:1px solid var(--border-color); border-radius:999px; padding:.45rem .8rem; color:var(--text-main); background:var(--surface-1,transparent); font:inherit; font-size:.82rem; cursor:pointer; transition:background .18s ease,border-color .18s ease,color .18s ease; }
+.subcategory-filter-chip:hover, .card-tools-button:hover { border-color:var(--primary); }
+.subcategory-filter-chip[aria-pressed="true"], .card-tools-button[aria-pressed="true"] { background:var(--primary-bg,var(--surface-2)); border-color:var(--primary); color:var(--text-main); }
+.subcategory-filter-count { color:var(--text-muted); font-size:.72rem; }
+.summury-card-tools { display:flex; flex-direction:column; gap:.65rem; margin:0 0 1rem; }
+.summury-card-tools-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.recent-cards-panel { display:flex; flex-wrap:wrap; gap:.5rem; padding:.75rem; border:1px solid var(--border-color); border-radius:var(--radius-md,12px); background:var(--surface-1,transparent); }
+.recent-cards-panel[hidden] { display:none; }
+.recent-cards-panel a { color:var(--text-main); font-size:.85rem; text-decoration:none; padding:.25rem .45rem; border-radius:6px; }
+.recent-cards-panel a:hover { background:var(--surface-2,rgba(127,127,127,.12)); }
+.card-tools-empty { color:var(--text-muted); font-size:.85rem; }
+.card-status-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.card-favorite-toggle { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:2rem; height:2rem; padding:0; border:1px solid var(--border-color); border-radius:50%; color:var(--text-muted); background:var(--surface-1,transparent); font-size:1.15rem; line-height:1; cursor:pointer; }
+.card-favorite-toggle.is-favorite { color:var(--warning,var(--primary)); border-color:var(--warning,var(--primary)); }
+.searchable-card.is-not-favorite { display:none !important; }
+@media (max-width:640px) {
+    .subcategory-filter-nav { margin-right:-.25rem; }
+    .subcategory-filter-chip { padding:.42rem .68rem; }
+    .summury-card-tools { margin-bottom:.75rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+    .subcategory-filter-chip, .card-tools-button { transition:none; }
+}
