@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const source = readFileSync(join(__dirname, '../public/assets/js/dashboard-enhancements.js'), 'utf8');
 
-function createDashboard() {
+function createDashboard(isLoggedIn = true) {
     const dom = new JSDOM(`<!doctype html><html><body><main class="container">
       <section class="header-section"><h2 class="header-title">Films</h2>
       <div class="division-body" id="division-1" data-division-id="1">
@@ -21,13 +21,13 @@ function createDashboard() {
       </div></section></main></body></html>`, {url:'https://summury.test/',runScripts:'outside-only',pretendToBeVisual:true});
     const {window}=dom;
     const dbFavorites = new Set();
-    window.siteConfig = { isLoggedIn: true, baseUrl: 'https://summury.test/', csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'initial-token' };
+    window.siteConfig = { isLoggedIn, baseUrl: 'https://summury.test/', csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'initial-token' };
     window.fetch = async (url, options = {}) => {
         const method = options.method || 'GET';
         const jsonResponse = data => ({ ok: true, status: 200, headers: { get: name => name.toLowerCase() === 'content-type' ? 'application/json' : null }, json: async () => data });
         if (url.endsWith('/csrf-token')) return jsonResponse({ success: true, csrf_token: 'fresh-token' });
         if (url.endsWith('/favorites') && method === 'GET') return jsonResponse({ success: true, favorites: [...dbFavorites].map(Number) });
-        const favoriteMatch = url.match(/\\/favorites\\/(\\d+)$/);
+        const favoriteMatch = url.match(/\/favorites\/([0-9]+)$/);
         if (favoriteMatch && method === 'POST') {
             const payload = JSON.parse(options.body);
             if (payload.favorite) dbFavorites.add(favoriteMatch[1]); else dbFavorites.delete(favoriteMatch[1]);
@@ -128,4 +128,11 @@ test('les clés de filtre restent uniques même si un titre contient le suffixe 
     await tick(); await tick();
     const keys=[...document.querySelectorAll('.subcategory-filter-chip')].map(button=>button.dataset.filterKey).filter(key=>key!=='all');
     assert.equal(new Set(keys).size,2);
+});
+
+test('les visiteurs ne reçoivent aucun contrôle de favoris',async()=>{
+    const {document}=createDashboard(false);
+    await flush();
+    assert.equal(document.querySelector('[data-favorite-toggle]'),null);
+    assert.equal(document.querySelector('[data-favorites-filter]'),null);
 });
