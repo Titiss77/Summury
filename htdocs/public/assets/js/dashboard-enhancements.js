@@ -42,6 +42,17 @@
         return link ? link.href : '';
     }
 
+    function getSubcategoryFilterKey(wrapper) {
+        const title = wrapper?.querySelector('.subcategory-title');
+        if (!title) return 'autres-cartes';
+        const cleanTitle = title.cloneNode(true);
+        cleanTitle.querySelectorAll('.category-count').forEach(badge => badge.remove());
+        return cleanTitle.textContent.trim()
+            .toLocaleLowerCase('fr')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+
     function renderRecent(container) {
         const recent = getRecent().filter(item => item && item.url && item.title);
         container.replaceChildren();
@@ -96,6 +107,9 @@
             if (typeof window.applyCardFilters === 'function') {
                 window.applyCardFilters();
             }
+            if (typeof window.CardApp?.renderCommandResults === 'function') {
+                window.CardApp.renderCommandResults();
+            }
         });
         row.appendChild(button);
         updateFavoriteButton(button, getFavorites().includes(String(card.dataset.id || '')));
@@ -146,8 +160,8 @@
         if (!division || division.dataset.subcategoryFiltersReady === '1') return;
         const wrappers = Array.from(division.querySelectorAll(':scope > .subcategory-wrapper'));
         const divisionId = String(division.dataset.divisionId || division.id || '');
-        wrappers.forEach((wrapper, index) => {
-            wrapper.dataset.quickFilterKey = String(index);
+        wrappers.forEach((wrapper) => {
+            wrapper.dataset.quickFilterKey = getSubcategoryFilterKey(wrapper);
         });
         if (wrappers.length < 2) {
             delete quickFilterState.subcategories[divisionId];
@@ -182,16 +196,19 @@
                 if (typeof window.applyCardFilters === 'function') {
                     window.applyCardFilters();
                 }
+                if (typeof window.CardApp?.renderCommandResults === 'function') {
+                    window.CardApp.renderCommandResults();
+                }
             });
             button.dataset.filterKey = key;
             nav.appendChild(button);
         }
 
         addFilter('Toutes', 'all', wrappers.reduce((sum, wrapper) => sum + wrapper.querySelectorAll('.searchable-card').length, 0));
-        wrappers.forEach((wrapper, index) => {
+        wrappers.forEach((wrapper) => {
             const title = wrapper.querySelector('.subcategory-title');
             const label = title?.textContent?.trim() || 'Autres cartes';
-            addFilter(label, String(index), wrapper.querySelectorAll('.searchable-card').length);
+            addFilter(label, getSubcategoryFilterKey(wrapper), wrapper.querySelectorAll('.searchable-card').length);
         });
 
         division.insertBefore(nav, division.firstChild);
@@ -229,6 +246,9 @@
             if (typeof window.applyCardFilters === 'function') {
                 window.applyCardFilters();
             }
+            if (typeof window.CardApp?.renderCommandResults === 'function') {
+                window.CardApp.renderCommandResults();
+            }
         });
 
         const recentToggle = document.createElement('button');
@@ -263,7 +283,8 @@
         const activeSubcategory = quickFilterState.subcategories[divisionId];
         if (activeSubcategory && activeSubcategory !== 'all') {
             const wrapper = card.closest('.subcategory-wrapper');
-            if (wrapper?.dataset.quickFilterKey !== activeSubcategory) {
+            const key = wrapper?.dataset.quickFilterKey || getSubcategoryFilterKey(wrapper);
+            if (key !== activeSubcategory) {
                 return false;
             }
         }
