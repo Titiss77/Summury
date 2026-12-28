@@ -474,7 +474,10 @@ window.CardApp = (function () {
             const matched = cards.filter((card) => {
                 const title = normalizeSearchValue(card.querySelector('.card-title')?.textContent || '');
                 const description = normalizeSearchValue(card.querySelector('.card-desc')?.textContent || '');
-                return (title.includes(query) || description.includes(query)) &&
+                const quickMatch = typeof window.__summuryQuickFilterMatches !== 'function' ||
+                    window.__summuryQuickFilterMatches(card);
+                return quickMatch &&
+                    (title.includes(query) || description.includes(query)) &&
                     (!status || card.dataset.status === status) &&
                     (!category || card.dataset.category === category);
             });
