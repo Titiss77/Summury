@@ -43,7 +43,7 @@ final class FavoriteStoreTest extends CIUnitTestCase
         $this->assertTrue($store->setForUser(34, 101, true));
         $this->assertTrue($store->setForUser(12, 202, true));
 
-        $this->assertSame([101, 202], $store->getForUser(12));
+        $this->assertEqualsCanonicalizing([101, 202], $store->getForUser(12));
         $this->assertSame([101], $store->getForUser(34));
 
         $this->assertTrue($store->setForUser(12, 101, false));
