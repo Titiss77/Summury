@@ -10,8 +10,6 @@ class CreateUserFavorites extends Migration
 {
     public function up(): void
     {
-        $this->repairMigrationsPrimaryKey();
-
         $this->forge->addField([
             'user_id' => [
                 'type' => 'INT',
@@ -38,15 +36,4 @@ class CreateUserFavorites extends Migration
         $this->forge->dropTable('user_favorites', true);
     }
 
-    /**
-     * Corrige les anciennes installations où migrations.id n'était pas AUTO_INCREMENT.
-     */
-    private function repairMigrationsPrimaryKey(): void
-    {
-        if (!$this->db->tableExists('migrations')) {
-            return;
-        }
-
-        $this->db->query('ALTER TABLE migrations MODIFY id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT');
-    }
 }
