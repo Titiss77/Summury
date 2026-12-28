@@ -145,15 +145,18 @@
     function enhanceDivision(division) {
         if (!division || division.dataset.subcategoryFiltersReady === '1') return;
         const wrappers = Array.from(division.querySelectorAll(':scope > .subcategory-wrapper'));
-        if (wrappers.length < 2) return;
-
-        const nav = document.createElement('div');
-        nav.className = 'subcategory-filter-nav';
-        nav.setAttribute('aria-label', 'Filtrer les sous-catégories');
         const divisionId = String(division.dataset.divisionId || division.id || '');
         wrappers.forEach((wrapper, index) => {
             wrapper.dataset.quickFilterKey = String(index);
         });
+        if (wrappers.length < 2) {
+            delete quickFilterState.subcategories[divisionId];
+            return;
+        }
+
+        const nav = document.createElement('div');
+        nav.className = 'subcategory-filter-nav';
+        nav.setAttribute('aria-label', 'Filtrer les sous-catégories');
         let active = quickFilterState.subcategories[divisionId] || 'all';
 
         function addFilter(label, key, count) {
