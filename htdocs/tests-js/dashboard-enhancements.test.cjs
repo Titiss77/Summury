@@ -98,11 +98,11 @@ test('ce module ne double pas le gestionnaire Ctrl+K du modal',async()=>{
 test('l’historique ignore les cartes mortes et enregistre une consultation valide',async()=>{
     const {window,document}=createDashboard(); await tick();
     const link=document.querySelector('[data-id="101"] .card-link-block');
+    link.addEventListener('click', event => event.preventDefault());
     link.classList.add('card-link-block--dead');
     link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
     assert.equal(window.localStorage.getItem('summury_recent_cards_v1'),null);
     link.classList.remove('card-link-block--dead');
-    link.addEventListener('click', event => event.preventDefault(), {once:true});
     link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
     const recent=JSON.parse(window.localStorage.getItem('summury_recent_cards_v1'));
     assert.equal(recent.length,1); assert.equal(recent[0].id,'101');
