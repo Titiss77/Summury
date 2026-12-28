@@ -20,13 +20,29 @@ function createDashboard() {
           </article></section>
       </div></section></main></body></html>`, {url:'https://summury.test/',runScripts:'outside-only',pretendToBeVisual:true});
     const {window}=dom;
+    const dbFavorites = new Set();
+    window.siteConfig = { isLoggedIn: true, baseUrl: 'https://summury.test/', csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'initial-token' };
+    window.fetch = async (url, options = {}) => {
+        const method = options.method || 'GET';
+        const jsonResponse = data => ({ ok: true, status: 200, headers: { get: name => name.toLowerCase() === 'content-type' ? 'application/json' : null }, json: async () => data });
+        if (url.endsWith('/csrf-token')) return jsonResponse({ success: true, csrf_token: 'fresh-token' });
+        if (url.endsWith('/favorites') && method === 'GET') return jsonResponse({ success: true, favorites: [...dbFavorites].map(Number) });
+        const favoriteMatch = url.match(/\\/favorites\\/(\\d+)$/);
+        if (favoriteMatch && method === 'POST') {
+            const payload = JSON.parse(options.body);
+            if (payload.favorite) dbFavorites.add(favoriteMatch[1]); else dbFavorites.delete(favoriteMatch[1]);
+            return jsonResponse({ success: true, item_id: Number(favoriteMatch[1]), favorite: payload.favorite, csrf_token: 'rotated-token' });
+        }
+        return { ok: false, status: 404, headers: { get: () => 'application/json' }, json: async () => ({ success: false, error: 'Route not found' }) };
+    };
     window.applyCardFilters=()=>window.document.querySelectorAll('.searchable-card').forEach(card=>{
         card.style.display=window.__summuryQuickFilterMatches(card)?'':'none';
     });
     window.eval(source);
-    return {dom,window,document:window.document};
+    return {dom,window,document:window.document,dbFavorites};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+const flush=async()=>{ await tick(); await tick(); await tick(); };
 
 test('compteurs et observateur DOM se stabilisent',async()=>{
     const {window,document}=createDashboard(); await tick(); await tick();
@@ -37,16 +53,19 @@ test('compteurs et observateur DOM se stabilisent',async()=>{
     assert.equal(mutations,0);
 });
 
-test('les favoris persistent et filtrent les cartes',async()=>{
-    const {window,document}=createDashboard(); await tick();
-    const favorite=document.querySelector('[data-favorite-toggle]'); favorite.click();
-    assert.equal(window.localStorage.getItem('summury_favorite_cards_v1'),'["101"]');
+test('les favoris sont synchronisés avec le serveur et filtrent les cartes',async()=>{
+    const {window,document,dbFavorites}=createDashboard(); await flush();
+    const favorite=document.querySelector('[data-favorite-toggle]');
+    assert.ok(favorite); assert.equal(favorite.disabled,false);
+    favorite.click(); await flush();
+    assert.equal(dbFavorites.has('101'),true);
     assert.equal(favorite.getAttribute('aria-pressed'),'true');
+    assert.equal(window.localStorage.getItem('summury_favorite_cards_v1'),null);
     document.querySelector('[data-favorites-filter]').click();
     assert.equal(document.querySelector('[data-id="101"]').style.display,'');
     assert.equal(document.querySelector('[data-id="102"]').style.display,'none');
-    favorite.click();
-    assert.equal(window.localStorage.getItem('summury_favorite_cards_v1'),'[]');
+    favorite.click(); await flush();
+    assert.equal(dbFavorites.has('101'),false);
     assert.equal(document.querySelector('[data-id="101"]').style.display,'none');
 });
 
