@@ -18,6 +18,7 @@ on:
       - feature/dead-link-card-indicator
       - feature/dead-link-title-and-block
       - feature/organisation-navigation-maintenance
+      - feature/favorites-user-database
   pull_request:
     branches:
       - main
