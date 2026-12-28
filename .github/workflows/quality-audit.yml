@@ -17,6 +17,7 @@ on:
       - Audit/migrate-to-php-8.5
       - feature/dead-link-card-indicator
       - feature/dead-link-title-and-block
+      - feature/organisation-navigation-maintenance
   pull_request:
     branches:
       - main
