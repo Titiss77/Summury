@@ -18,7 +18,7 @@
 .card-status-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
 .card-favorite-toggle { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:2rem; height:2rem; padding:0; border:1px solid var(--border-color); border-radius:50%; color:var(--text-muted); background:var(--surface-1,transparent); font-size:1.15rem; line-height:1; cursor:pointer; }
 .card-favorite-toggle.is-favorite { color:var(--warning,var(--primary)); border-color:var(--warning,var(--primary)); }
-.searchable-card.is-not-favorite { display:none !important; }
+
 @media (max-width:640px) {
     .subcategory-filter-nav { margin-right:-.25rem; }
     .subcategory-filter-chip { padding:.42rem .68rem; }
