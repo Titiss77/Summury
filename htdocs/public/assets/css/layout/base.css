@@ -34,7 +34,6 @@ body {
     -webkit-font-smoothing: antialiased;
     transition: background-color var(--transition-smooth),
         color var(--transition-smooth);
-    user-select: none;
 }
 
 a {
