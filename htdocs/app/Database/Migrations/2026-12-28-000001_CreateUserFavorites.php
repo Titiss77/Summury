@@ -35,4 +35,5 @@ class CreateUserFavorites extends Migration
     {
         $this->forge->dropTable('user_favorites', true);
     }
+
 }
