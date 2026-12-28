@@ -193,6 +193,12 @@
 
         division.insertBefore(nav, division.firstChild);
         division.dataset.subcategoryFiltersReady = '1';
+
+        // Les filtres de recherche peuvent avoir été appliqués avant l'ajout
+        // des clés de sous-catégorie : recalculer une fois le balisage prêt.
+        if (typeof window.applyCardFilters === 'function') {
+            window.applyCardFilters();
+        }
     }
 
     function enhanceToolbar(main) {
