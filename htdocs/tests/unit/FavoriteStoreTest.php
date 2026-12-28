@@ -10,7 +10,7 @@ use CodeIgniter\Test\CIUnitTestCase;
  */
 final class FavoriteStoreTest extends CIUnitTestCase
 {
-    private $db;
+    protected $databaseConnection;
 
     protected function setUp(): void
     {
