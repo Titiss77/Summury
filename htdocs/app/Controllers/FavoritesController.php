@@ -89,13 +89,20 @@ class FavoritesController extends BaseController
             ;
 
             if (!$exists) {
-                $inserted = $db->table('user_favorites')->insert([
-                    'user_id' => $userId,
-                    'item_id' => $itemId,
-                    'created_at' => date('Y-m-d H:i:s'),
-                ]);
+                $inserted = false;
+                try {
+                    $inserted = $db->table('user_favorites')->insert([
+                        'user_id' => $userId,
+                        'item_id' => $itemId,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+                } catch (\\Throwable $e) {
+                    // Une contrainte unique peut rejeter une requête concurrente.
+                    log_message('debug', '[Favorites] Insertion concurrente ou refusée: {message}', [
+                        'message' => $e->getMessage(),
+                    ]);
+                }
 
-                // Une requête simultanée peut avoir inséré le même couple.
                 if (!$inserted) {
                     $exists = $db->table('user_favorites')
                         ->where('user_id', $userId)
