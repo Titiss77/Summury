@@ -523,6 +523,20 @@ class ProfileController extends BaseController
                 throw new \RuntimeException('Échec de la suppression des révisions.');
             }
 
+            // Les favoris du compte et ceux qui pointent vers ses cartes privées sont supprimés.
+            if ($db->tableExists('user_favorites')) {
+                $favoriteRows = $db->table('user_favorites')
+                    ->groupStart()
+                    ->where('user_id', $userId)
+                ;
+                if ([] !== $ownedItemIds) {
+                    $favoriteRows->orWhereIn('item_id', $ownedItemIds);
+                }
+                if (!$favoriteRows->groupEnd()->delete()) {
+                    throw new \RuntimeException('Échec de la suppression des favoris du compte.');
+                }
+            }
+
             // Nettoie les abonnements si le système communautaire est installé.
             if ($db->tableExists('community_follows')) {
                 if (!$db->table('community_follows')
