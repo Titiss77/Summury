@@ -125,11 +125,22 @@ class FavoritesController extends BaseController
                 }
             }
         } else {
-            $db->table('user_favorites')
+            $deleted = $db->table('user_favorites')
                 ->where('user_id', $userId)
                 ->where('item_id', $itemId)
                 ->delete()
             ;
+
+            if (false === $deleted) {
+                $error = $db->error();
+                log_message('error', '[Favorites] Échec retrait favori user={user}, item={item}: {message}', [
+                    'user' => $userId,
+                    'item' => $itemId,
+                    'message' => $error['message'] ?? 'Erreur SQL inconnue',
+                ]);
+
+                return $this->jsonError(500, 'Impossible de retirer ce favori.');
+            }
         }
 
         return $this->response->setJSON([
