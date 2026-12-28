@@ -78,7 +78,13 @@ final class UserFavoritesDatabaseTest extends CIUnitTestCase
         ];
 
         $this->assertTrue($db->table('user_favorites')->insert($row));
-        $this->assertFalse($db->table('user_favorites')->insert($row));
+        $duplicateRejected = false;
+        try {
+            $db->table('user_favorites')->insert($row);
+        } catch (\\Throwable) {
+            $duplicateRejected = true;
+        }
+        $this->assertTrue($duplicateRejected);
         $this->assertSame(1, $db->table('user_favorites')
             ->where('user_id', 303)
             ->where('item_id', 9003)
