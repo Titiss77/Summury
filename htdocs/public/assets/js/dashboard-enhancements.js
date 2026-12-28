@@ -85,9 +85,9 @@
 
     function enhanceCard(card) {
         if (!card || card.dataset.summuryEnhanced === '1') return;
-        card.dataset.summuryEnhanced = '1';
         const row = card.querySelector('.card-status-row');
         if (!row) return;
+        card.dataset.summuryEnhanced = '1';
 
         const button = document.createElement('button');
         button.type = 'button';
@@ -162,17 +162,19 @@
         if (!division) return;
         const wrappers = Array.from(division.querySelectorAll(':scope > .subcategory-wrapper'));
         const divisionId = String(division.dataset.divisionId || division.id || '');
-        const keyCounts = new Map();
+        const usedKeys = new Set();
 
         wrappers.forEach(wrapper => {
             const baseKey = getSubcategoryFilterKey(wrapper) || 'autres-cartes';
-            const occurrence = keyCounts.get(baseKey) || 0;
-            keyCounts.set(baseKey, occurrence + 1);
-            wrapper.dataset.quickFilterKey = occurrence ? baseKey + '::' + occurrence : baseKey;
+            let key = baseKey;
+            let suffix = 1;
+            while (usedKeys.has(key)) key = baseKey + '::' + suffix++;
+            usedKeys.add(key);
+            wrapper.dataset.quickFilterKey = key;
         });
 
         const keys = wrappers.map(wrapper => wrapper.dataset.quickFilterKey);
-        const signature = keys.join('|');
+        const signature = JSON.stringify(keys);
         const existingNav = division.querySelector(':scope > .subcategory-filter-nav');
 
         if (wrappers.length < 2) {
@@ -351,6 +353,9 @@
     window.addEventListener('storage', event => {
         if (event.key !== FAVORITES_KEY && event.key !== null) return;
         favoritesCache = new Set(getFavorites());
+        document.querySelectorAll('[data-favorite-toggle]').forEach(button => {
+            updateFavoriteButton(button, favoritesCache.has(String(button.dataset.cardId || '')));
+        });
         if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
         if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
     });
