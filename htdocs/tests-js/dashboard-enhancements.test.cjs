@@ -1,0 +1,89 @@
+'use strict';
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { JSDOM } = require('jsdom');
+const source = readFileSync(join(__dirname, '../public/assets/js/dashboard-enhancements.js'), 'utf8');
+
+function createDashboard() {
+    const dom = new JSDOM(`<!doctype html><html><body><main class="container">
+      <section class="header-section"><h2 class="header-title">Films</h2></section>
+      <div class="division-body" id="division-1" data-division-id="1">
+        <section class="subcategory-wrapper"><h3 class="subcategory-title">Action</h3>
+          <article class="searchable-card" data-id="101"><h4 class="card-title">Film Action</h4>
+            <div class="card-status-row"></div><a class="card-link-block" href="https://example.test/action">Ouvrir</a>
+          </article></section>
+        <section class="subcategory-wrapper"><h3 class="subcategory-title">Comédie</h3>
+          <article class="searchable-card" data-id="102"><h4 class="card-title">Film Comédie</h4>
+            <div class="card-status-row"></div><a class="card-link-block" href="https://example.test/comedy">Ouvrir</a>
+          </article></section>
+      </div></main></body></html>`, {url:'https://summury.test/',runScripts:'outside-only',pretendToBeVisual:true});
+    const {window}=dom;
+    window.applyCardFilters=()=>window.document.querySelectorAll('.searchable-card').forEach(card=>{
+        card.style.display=window.__summuryQuickFilterMatches(card)?'':'none';
+    });
+    window.eval(source);
+    return {dom,window,document:window.document};
+}
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+
+test('compteurs et observateur DOM se stabilisent',async()=>{
+    const {window,document}=createDashboard(); await tick(); await tick();
+    assert.equal(document.querySelector('.header-title .category-count')?.textContent,'2');
+    assert.equal(document.querySelectorAll('.division-body .subcategory-filter-nav').length,1);
+    let mutations=0; const observer=new window.MutationObserver(records=>mutations+=records.length);
+    observer.observe(document.querySelector('main'),{childList:true,subtree:true}); await tick();
+    assert.equal(mutations,0);
+});
+
+test('les favoris persistent et filtrent les cartes',async()=>{
+    const {window,document}=createDashboard(); await tick();
+    const favorite=document.querySelector('[data-favorite-toggle]'); favorite.click();
+    assert.equal(window.localStorage.getItem('summury_favorite_cards_v1'),'["101"]');
+    assert.equal(favorite.getAttribute('aria-pressed'),'true');
+    document.querySelector('[data-favorites-filter]').click();
+    assert.equal(document.querySelector('[data-id="101"]').style.display,'');
+    assert.equal(document.querySelector('[data-id="102"]').style.display,'none');
+    favorite.click();
+    assert.equal(window.localStorage.getItem('summury_favorite_cards_v1'),'[]');
+    assert.equal(document.querySelector('[data-id="101"]').style.display,'none');
+});
+
+test('un filtre périmé est réinitialisé après renommage',async()=>{
+    const {window,document}=createDashboard(); await tick();
+    [...document.querySelectorAll('.subcategory-filter-chip')].find(button=>button.textContent.includes('Action')).click();
+    assert.equal(document.querySelector('[data-id="102"]').style.display,'none');
+    document.querySelectorAll('.subcategory-title')[0].textContent='Aventure'; await tick(); await tick();
+    assert.equal(window.__summuryQuickFilterState.subcategories['1'],undefined);
+    assert.equal(document.querySelector('[data-id="101"]').style.display,'');
+    assert.equal(document.querySelector('[data-id="102"]').style.display,'');
+    assert.equal(document.querySelector('.subcategory-filter-nav button[aria-pressed="true"]').dataset.filterKey,'all');
+});
+
+test('les noms de sous-catégorie identiques reçoivent des clés distinctes',async()=>{
+    const {document}=createDashboard();
+    document.querySelectorAll('.subcategory-title')[1].textContent='Action'; await tick(); await tick();
+    const keys=[...document.querySelectorAll('.subcategory-filter-chip')].map(button=>button.dataset.filterKey).filter(key=>key!=='all');
+    assert.equal(new Set(keys).size,2);
+});
+
+test('ce module ne double pas le gestionnaire Ctrl+K du modal',async()=>{
+    const {window,document}=createDashboard(); await tick();
+    const trigger=document.createElement('button'); trigger.id='header-search-trigger';
+    let clicks=0; trigger.addEventListener('click',()=>clicks++); document.body.appendChild(trigger);
+    document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
+    assert.equal(clicks,0);
+});
+
+test('l’historique ignore les cartes mortes et enregistre une consultation valide',async()=>{
+    const {window,document}=createDashboard(); await tick();
+    const link=document.querySelector('[data-id="101"] .card-link-block');
+    link.classList.add('card-link-block--dead');
+    link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
+    assert.equal(window.localStorage.getItem('summury_recent_cards_v1'),null);
+    link.classList.remove('card-link-block--dead');
+    link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
+    const recent=JSON.parse(window.localStorage.getItem('summury_recent_cards_v1'));
+    assert.equal(recent.length,1); assert.equal(recent[0].id,'101');
+});
