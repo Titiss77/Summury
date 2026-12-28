@@ -63,17 +63,21 @@ class FavoriteStore
             return true;
         }
 
-        $inserted = $this->db->table('user_favorites')->insert([
-            'user_id' => $userId,
-            'item_id' => $itemId,
-            'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        try {
+            $inserted = $this->db->table('user_favorites')->insert([
+                'user_id' => $userId,
+                'item_id' => $itemId,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\\Throwable $exception) {
+            // Une insertion concurrente peut violer la clé primaire composite.
+            $inserted = false;
+        }
 
         if ($inserted) {
             return true;
         }
 
-        // Une autre requête a éventuellement inséré le même couple entre le SELECT et l'INSERT.
         return $this->db->table('user_favorites')
             ->where('user_id', $userId)
             ->where('item_id', $itemId)
