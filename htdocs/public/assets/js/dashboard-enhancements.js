@@ -197,7 +197,7 @@
             event.preventDefault();
             event.stopPropagation();
             const id = String(card.dataset.id || '');
-            if (!id || !/^\\d+$/.test(id)) return;
+            if (!id || !/^\d+$/.test(id)) return;
             persistFavorite(button, id);
         });
         row.appendChild(button);
