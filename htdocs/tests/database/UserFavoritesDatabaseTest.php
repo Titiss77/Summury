@@ -81,7 +81,7 @@ final class UserFavoritesDatabaseTest extends CIUnitTestCase
         $duplicateRejected = false;
         try {
             $db->table('user_favorites')->insert($row);
-        } catch (\\Throwable) {
+        } catch (\Throwable) {
             $duplicateRejected = true;
         }
         $this->assertTrue($duplicateRejected);
