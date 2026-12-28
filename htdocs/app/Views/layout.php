@@ -128,6 +128,7 @@ use App\Libraries\AvatarCatalog;
         'assets/css/pages/admin-items.css',
         'assets/css/pages/auth.css',
         'assets/css/pages/bug-center.css',
+        'assets/css/pages/dashboard-enhancements.css',
     ];
     $scriptJsVersion = file_exists(FCPATH.'assets/js/script.js') ? filemtime(FCPATH.'assets/js/script.js') : '1';
     $profileJsVersion = file_exists(FCPATH.'assets/js/profile.js') ? filemtime(FCPATH.'assets/js/profile.js') : '1';
@@ -167,6 +168,8 @@ use App\Libraries\AvatarCatalog;
     <script src="<?php echo base_url('assets/js/script.js?v='.$scriptJsVersion); ?>" defer></script>
     <script src="<?php echo base_url('assets/js/profile.js?v='.$profileJsVersion); ?>" defer></script>
     <script src="<?php echo base_url('assets/js/categories-nav.js?v='.$categoriesNavVersion); ?>" defer></script>
+    <?php $dashboardEnhancementsVersion = file_exists(FCPATH.'assets/js/dashboard-enhancements.js') ? filemtime(FCPATH.'assets/js/dashboard-enhancements.js') : '1'; ?>
+    <script src="<?php echo base_url('assets/js/dashboard-enhancements.js?v='.$dashboardEnhancementsVersion); ?>" defer></script>
     <?php
         if ($isFormPage) {
             $mediaAutofillVersion = file_exists(FCPATH.'assets/js/media-autofill.js') ? filemtime(FCPATH.'assets/js/media-autofill.js') : '1';
