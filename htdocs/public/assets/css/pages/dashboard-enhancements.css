@@ -27,3 +27,14 @@
 @media (prefers-reduced-motion:reduce) {
     .subcategory-filter-chip, .card-tools-button { transition:none; }
 }
+
+/* Rapport de maintenance de l'administration */
+.admin-maintenance-summary { margin:1.25rem 0 1.75rem; padding:1.1rem; border:1px solid var(--border-color); border-radius:var(--radius-lg,14px); background:var(--surface-1,transparent); }
+.admin-maintenance-summary h3 { margin:0 0 .45rem; }
+.admin-maintenance-summary h4 { margin:1.1rem 0 .65rem; font-size:1rem; }
+.admin-maintenance-summary > p { color:var(--text-muted); }
+.admin-maintenance-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.65rem; margin:1rem 0; }
+.admin-maintenance-stat { display:flex; flex-direction:column; gap:.2rem; padding:.8rem; border:1px solid var(--border-color); border-radius:var(--radius-md,10px); }
+.admin-maintenance-stat strong { font-size:1.35rem; }
+.admin-maintenance-stat span, .admin-maintenance-note, .admin-maintenance-empty { color:var(--text-muted); font-size:.82rem; }
+.admin-maintenance-url { max-width:560px; overflow-wrap:anywhere; }
