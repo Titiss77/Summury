@@ -45,6 +45,9 @@
             updateFavoriteButton(button, favoritesCache.has(id));
             button.disabled = !favoritesLoaded || pendingFavoriteIds.has(id);
         });
+        document.querySelectorAll('[data-favorites-filter]').forEach(button => {
+            button.disabled = !favoritesLoaded;
+        });
     }
 
     async function loadFavorites() {
