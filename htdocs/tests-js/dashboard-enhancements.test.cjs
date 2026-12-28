@@ -89,7 +89,7 @@ test('l’historique ignore les cartes mortes et enregistre une consultation val
 });
 
 test('une carte ajoutée avant sa ligne de statut est améliorée dès que celle-ci arrive',async()=>{
-    const {document}=createDashboard();
+    const {document}=createDashboard(); await tick(); await tick();
     const card=document.querySelector('[data-id="101"]');
     card.querySelector('.card-status-row').remove();
     card.dataset.summuryEnhanced='';
