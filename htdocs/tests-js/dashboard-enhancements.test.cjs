@@ -8,7 +8,7 @@ const source = readFileSync(join(__dirname, '../public/assets/js/dashboard-enhan
 
 function createDashboard() {
     const dom = new JSDOM(`<!doctype html><html><body><main class="container">
-      <section class="header-section"><h2 class="header-title">Films</h2></section>
+      <section class="header-section"><h2 class="header-title">Films</h2>
       <div class="division-body" id="division-1" data-division-id="1">
         <section class="subcategory-wrapper"><h3 class="subcategory-title">Action</h3>
           <article class="searchable-card" data-id="101"><h4 class="card-title">Film Action</h4>
@@ -18,7 +18,7 @@ function createDashboard() {
           <article class="searchable-card" data-id="102"><h4 class="card-title">Film Comédie</h4>
             <div class="card-status-row"></div><a class="card-link-block" href="https://example.test/comedy">Ouvrir</a>
           </article></section>
-      </div></main></body></html>`, {url:'https://summury.test/',runScripts:'outside-only',pretendToBeVisual:true});
+      </div></section></main></body></html>`, {url:'https://summury.test/',runScripts:'outside-only',pretendToBeVisual:true});
     const {window}=dom;
     window.applyCardFilters=()=>window.document.querySelectorAll('.searchable-card').forEach(card=>{
         card.style.display=window.__summuryQuickFilterMatches(card)?'':'none';
@@ -83,6 +83,7 @@ test('l’historique ignore les cartes mortes et enregistre une consultation val
     link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
     assert.equal(window.localStorage.getItem('summury_recent_cards_v1'),null);
     link.classList.remove('card-link-block--dead');
+    link.addEventListener('click', event => event.preventDefault(), {once:true});
     link.dispatchEvent(new window.MouseEvent('click',{bubbles:true,cancelable:true}));
     const recent=JSON.parse(window.localStorage.getItem('summury_recent_cards_v1'));
     assert.equal(recent.length,1); assert.equal(recent[0].id,'101');
