@@ -562,6 +562,9 @@ window.CardApp = (function () {
             searchInput.value = '';
             if (statusFilter) statusFilter.value = '';
             if (categoryFilter) categoryFilter.value = '';
+            if (typeof window.__summuryResetQuickFilters === 'function') {
+                window.__summuryResetQuickFilters(false);
+            }
             if (typeof window.applyCardFilters === 'function') {
                 window.applyCardFilters();
             }
@@ -700,7 +703,9 @@ window.CardApp = (function () {
             currentCards.forEach((card) => {
                 const title = normalizeSearchValue(card.querySelector('.card-title, .search-target-title')?.textContent || '');
                 const desc = normalizeSearchValue(card.querySelector('.card-desc, .search-target-desc')?.textContent || '');
-                const match =
+                const quickMatch = typeof window.__summuryQuickFilterMatches !== 'function' ||
+                    window.__summuryQuickFilterMatches(card);
+                const match = quickMatch &&
                     (!query || title.includes(query) || desc.includes(query)) &&
                     (!status || card.dataset.status === status) &&
                     (!category || card.dataset.category === category);
@@ -708,7 +713,18 @@ window.CardApp = (function () {
                 if (match) visible++;
             });
 
-            const hasFilter = Boolean(query || status || category);
+            // Les conteneurs suivent le résultat combiné de tous les filtres.
+            scope.querySelectorAll('.subcategory-wrapper').forEach((wrapper) => {
+                const hasVisible = Array.from(wrapper.querySelectorAll('.searchable-card'))
+                    .some((card) => card.style.display !== 'none');
+                wrapper.hidden = !hasVisible;
+            });
+
+            const quickState = window.__summuryQuickFilterState || {};
+            const hasQuickSubcategory = Object.values(quickState.subcategories || {})
+                .some((key) => key && key !== 'all');
+            const hasQuickFilter = Boolean(quickState.favoritesOnly || hasQuickSubcategory);
+            const hasFilter = Boolean(query || status || category || hasQuickFilter);
 
             scope.querySelectorAll('details.division-section, details.subcategory-details').forEach((detail) => {
                 const hasVisible = Array.from(detail.querySelectorAll('.searchable-card')).some((c) => c.style.display !== 'none');
@@ -734,6 +750,8 @@ window.CardApp = (function () {
                     if (searchInput.value.trim()) parts.push(`« ${searchInput.value.trim()} »`);
                     if (status) parts.push(`Statut : ${status}`);
                     if (category) parts.push(`Catégorie : ${category}`);
+                    if (quickState.favoritesOnly) parts.push('Favoris uniquement');
+                    if (hasQuickSubcategory) parts.push('Sous-catégorie filtrée');
                     parts.push(countText);
                     activeSummary.textContent = parts.join(' • ');
                     activeBar.hidden = false;
