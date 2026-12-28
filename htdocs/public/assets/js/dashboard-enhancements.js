@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const FAVORITES_KEY = 'summury_favorite_cards_v1';
+    const isLoggedIn = Boolean(window.siteConfig?.isLoggedIn);
     const RECENT_KEY = 'summury_recent_cards_v1';
     const MAX_RECENT = 8;
     const quickFilterState = window.__summuryQuickFilterState || {
@@ -9,7 +9,9 @@
         subcategories: Object.create(null),
     };
     window.__summuryQuickFilterState = quickFilterState;
-    let favoritesCache = new Set(getFavorites());
+    let favoritesCache = new Set();
+    let favoritesLoaded = !isLoggedIn;
+    const pendingFavoriteIds = new Set();
 
     function readStorage(key, fallback) {
         try {
@@ -24,9 +26,101 @@
         try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
     }
 
-    function getFavorites() {
-        const value = readStorage(FAVORITES_KEY, []);
-        return Array.isArray(value) ? value.map(String) : [];
+    function refreshCsrfToken(payload) {
+        if (!payload?.csrf_token) return;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', payload.csrf_token);
+        if (window.siteConfig) window.siteConfig.csrfToken = payload.csrf_token;
+    }
+
+    function getCsrfHeaders() {
+        const header = window.siteConfig?.csrfHeader || document.querySelector('meta[name="csrf-header"]')?.content;
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || window.siteConfig?.csrfToken;
+        return header && token ? { [header]: token } : {};
+    }
+
+    function updateAllFavoriteButtons() {
+        document.querySelectorAll('[data-favorite-toggle]').forEach(button => {
+            const id = String(button.dataset.cardId || '');
+            updateFavoriteButton(button, favoritesCache.has(id));
+            button.disabled = !favoritesLoaded || pendingFavoriteIds.has(id);
+        });
+    }
+
+    async function loadFavorites() {
+        if (!isLoggedIn || !window.siteConfig?.favoritesUrl) return;
+
+        try {
+            const response = await fetch(window.siteConfig.favoritesUrl, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+            });
+            const payload = await response.json();
+            refreshCsrfToken(payload);
+            if (!response.ok || payload.success !== true || !Array.isArray(payload.favorites)) {
+                throw new Error(payload.message || 'Impossible de charger les favoris.');
+            }
+
+            favoritesCache = new Set(payload.favorites.map(String));
+            favoritesLoaded = true;
+            updateAllFavoriteButtons();
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+            if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
+        } catch (error) {
+            favoritesLoaded = false;
+            updateAllFavoriteButtons();
+            console.error('[Summury] Chargement des favoris impossible.', error);
+        }
+    }
+
+    async function persistFavorite(button, itemId) {
+        if (!favoritesLoaded || pendingFavoriteIds.has(itemId)) return;
+        const next = !favoritesCache.has(itemId);
+        pendingFavoriteIds.add(itemId);
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+
+        try {
+            const response = await fetch(window.siteConfig.favoriteToggleUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    ...getCsrfHeaders(),
+                },
+                body: JSON.stringify({ item_id: Number(itemId), favorite: next }),
+            });
+            const payload = await response.json();
+            refreshCsrfToken(payload);
+            if (!response.ok || payload.success !== true || String(payload.item_id) !== itemId) {
+                throw new Error(payload.message || 'Impossible d’enregistrer ce favori.');
+            }
+
+            if (payload.favorite) favoritesCache.add(itemId);
+            else favoritesCache.delete(itemId);
+            document.querySelectorAll('[data-favorite-toggle]').forEach(toggle => {
+                if (String(toggle.dataset.cardId || '') === itemId) {
+                    updateFavoriteButton(toggle, favoritesCache.has(itemId));
+                }
+            });
+            updateCounts();
+            if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+            if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
+        } catch (error) {
+            console.error('[Summury] Enregistrement du favori impossible.', error);
+            button.title = 'Enregistrement impossible. Réessayez.';
+        } finally {
+            pendingFavoriteIds.delete(itemId);
+            document.querySelectorAll('[data-favorite-toggle]').forEach(toggle => {
+                if (String(toggle.dataset.cardId || '') === itemId) {
+                    toggle.disabled = !favoritesLoaded;
+                    toggle.removeAttribute('aria-busy');
+                }
+            });
+        }
     }
 
     function getRecent() {
@@ -89,6 +183,8 @@
         if (!row) return;
         card.dataset.summuryEnhanced = '1';
 
+        if (!isLoggedIn) return;
+
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'card-favorite-toggle';
@@ -98,23 +194,12 @@
             event.preventDefault();
             event.stopPropagation();
             const id = String(card.dataset.id || '');
-            if (!id) return;
-            const favorites = new Set(getFavorites());
-            const next = !favorites.has(id);
-            if (next) favorites.add(id); else favorites.delete(id);
-            writeStorage(FAVORITES_KEY, Array.from(favorites));
-            favoritesCache = favorites;
-            updateFavoriteButton(button, next);
-            updateCounts();
-            if (typeof window.applyCardFilters === 'function') {
-                window.applyCardFilters();
-            }
-            if (typeof window.CardApp?.renderCommandResults === 'function') {
-                window.CardApp.renderCommandResults();
-            }
+            if (!id || !/^\\d+$/.test(id)) return;
+            persistFavorite(button, id);
         });
         row.appendChild(button);
-        updateFavoriteButton(button, getFavorites().includes(String(card.dataset.id || '')));
+        updateFavoriteButton(button, favoritesCache.has(String(card.dataset.id || '')));
+        button.disabled = !favoritesLoaded;
     }
 
     function updateCounts(root = document) {
@@ -251,23 +336,24 @@
         const actions = document.createElement('div');
         actions.className = 'summury-card-tools-actions';
 
-        const favoritesButton = document.createElement('button');
-        favoritesButton.type = 'button';
-        favoritesButton.className = 'card-tools-button';
-        favoritesButton.dataset.favoritesFilter = '1';
-        favoritesButton.setAttribute('aria-pressed', quickFilterState.favoritesOnly ? 'true' : 'false');
-        favoritesButton.textContent = quickFilterState.favoritesOnly ? '★ Tous les favoris' : '☆ Favoris';
-        favoritesButton.addEventListener('click', () => {
-            quickFilterState.favoritesOnly = !quickFilterState.favoritesOnly;
+        let favoritesButton = null;
+        if (isLoggedIn) {
+            favoritesButton = document.createElement('button');
+            favoritesButton.type = 'button';
+            favoritesButton.className = 'card-tools-button';
+            favoritesButton.dataset.favoritesFilter = '1';
             favoritesButton.setAttribute('aria-pressed', quickFilterState.favoritesOnly ? 'true' : 'false');
             favoritesButton.textContent = quickFilterState.favoritesOnly ? '★ Tous les favoris' : '☆ Favoris';
-            if (typeof window.applyCardFilters === 'function') {
-                window.applyCardFilters();
-            }
-            if (typeof window.CardApp?.renderCommandResults === 'function') {
-                window.CardApp.renderCommandResults();
-            }
-        });
+            favoritesButton.disabled = !favoritesLoaded;
+            favoritesButton.addEventListener('click', () => {
+                if (!favoritesLoaded) return;
+                quickFilterState.favoritesOnly = !quickFilterState.favoritesOnly;
+                favoritesButton.setAttribute('aria-pressed', quickFilterState.favoritesOnly ? 'true' : 'false');
+                favoritesButton.textContent = quickFilterState.favoritesOnly ? '★ Tous les favoris' : '☆ Favoris';
+                if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+                if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
+            });
+        }
 
         const recentToggle = document.createElement('button');
         recentToggle.type = 'button';
@@ -285,7 +371,8 @@
             if (open) renderRecent(recentPanel);
         });
 
-        actions.append(favoritesButton, recentToggle);
+        if (favoritesButton) actions.appendChild(favoritesButton);
+        actions.appendChild(recentToggle);
         toolbar.append(actions, recentPanel);
         headers.parentNode.insertBefore(toolbar, headers);
     }
@@ -350,15 +437,7 @@
         writeStorage(RECENT_KEY, recent.slice(0, MAX_RECENT));
     });
 
-    window.addEventListener('storage', event => {
-        if (event.key !== FAVORITES_KEY && event.key !== null) return;
-        favoritesCache = new Set(getFavorites());
-        document.querySelectorAll('[data-favorite-toggle]').forEach(button => {
-            updateFavoriteButton(button, favoritesCache.has(String(button.dataset.cardId || '')));
-        });
-        if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
-        if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
-    });
+    loadFavorites();
 
     function observe() {
         const main = document.querySelector('main.container');
