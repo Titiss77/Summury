@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\\Controllers\\Admin;
+namespace App\Controllers\Admin;
 
-use App\\Controllers\\BaseController;
-use App\\Models\\AuditLogModel;
+use App\Controllers\BaseController;
+use App\Models\AuditLogModel;
 
 class AuditController extends BaseController
 {
