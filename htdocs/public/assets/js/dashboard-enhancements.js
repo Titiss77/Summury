@@ -118,7 +118,7 @@
                 badge.className = 'category-count';
                 summary.appendChild(badge);
             }
-            badge.textContent = String(count);
+            if (badge.textContent !== String(count)) badge.textContent = String(count);
         });
 
         root.querySelectorAll('.subcategory-wrapper').forEach(wrapper => {
@@ -131,7 +131,7 @@
                 badge.className = 'category-count';
                 title.appendChild(badge);
             }
-            badge.textContent = String(count);
+            if (badge.textContent !== String(count)) badge.textContent = String(count);
         });
     }
 
