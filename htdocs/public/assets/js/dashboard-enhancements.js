@@ -4,6 +4,11 @@
     const FAVORITES_KEY = 'summury_favorite_cards_v1';
     const RECENT_KEY = 'summury_recent_cards_v1';
     const MAX_RECENT = 8;
+    const quickFilterState = window.__summuryQuickFilterState || {
+        favoritesOnly: false,
+        subcategories: Object.create(null),
+    };
+    window.__summuryQuickFilterState = quickFilterState;
 
     function readStorage(key, fallback) {
         try {
@@ -87,8 +92,10 @@
             if (next) favorites.add(id); else favorites.delete(id);
             writeStorage(FAVORITES_KEY, Array.from(favorites));
             updateFavoriteButton(button, next);
-            card.classList.toggle('is-not-favorite', Boolean(window.__summuryFavoritesOnly && !next));
             updateCounts();
+            if (typeof window.applyCardFilters === 'function') {
+                window.applyCardFilters();
+            }
         });
         row.appendChild(button);
         updateFavoriteButton(button, getFavorites().includes(String(card.dataset.id || '')));
@@ -143,7 +150,11 @@
         const nav = document.createElement('div');
         nav.className = 'subcategory-filter-nav';
         nav.setAttribute('aria-label', 'Filtrer les sous-catégories');
-        let active = 'all';
+        const divisionId = String(division.dataset.divisionId || division.id || '');
+        wrappers.forEach((wrapper, index) => {
+            wrapper.dataset.quickFilterKey = String(index);
+        });
+        let active = quickFilterState.subcategories[divisionId] || 'all';
 
         function addFilter(label, key, count) {
             const button = document.createElement('button');
@@ -157,12 +168,17 @@
             button.setAttribute('aria-pressed', key === active ? 'true' : 'false');
             button.addEventListener('click', () => {
                 active = key;
-                wrappers.forEach((wrapper, index) => {
-                    wrapper.hidden = key !== 'all' && String(index) !== key;
-                });
+                if (active === 'all') {
+                    delete quickFilterState.subcategories[divisionId];
+                } else {
+                    quickFilterState.subcategories[divisionId] = active;
+                }
                 nav.querySelectorAll('button').forEach(item => {
                     item.setAttribute('aria-pressed', item.dataset.filterKey === active ? 'true' : 'false');
                 });
+                if (typeof window.applyCardFilters === 'function') {
+                    window.applyCardFilters();
+                }
             });
             button.dataset.filterKey = key;
             nav.appendChild(button);
@@ -194,15 +210,16 @@
         const favoritesButton = document.createElement('button');
         favoritesButton.type = 'button';
         favoritesButton.className = 'card-tools-button';
-        favoritesButton.textContent = '☆ Favoris';
-        favoritesButton.setAttribute('aria-pressed', 'false');
+        favoritesButton.dataset.favoritesFilter = '1';
+        favoritesButton.setAttribute('aria-pressed', quickFilterState.favoritesOnly ? 'true' : 'false');
+        favoritesButton.textContent = quickFilterState.favoritesOnly ? '★ Tous les favoris' : '☆ Favoris';
         favoritesButton.addEventListener('click', () => {
-            const active = window.__summuryFavoritesOnly = !window.__summuryFavoritesOnly;
-            favoritesButton.setAttribute('aria-pressed', active ? 'true' : 'false');
-            favoritesButton.textContent = active ? '★ Tous les favoris' : '☆ Favoris';
-            document.querySelectorAll('.searchable-card').forEach(card => {
-                card.classList.toggle('is-not-favorite', active && !getFavorites().includes(String(card.dataset.id || '')));
-            });
+            quickFilterState.favoritesOnly = !quickFilterState.favoritesOnly;
+            favoritesButton.setAttribute('aria-pressed', quickFilterState.favoritesOnly ? 'true' : 'false');
+            favoritesButton.textContent = quickFilterState.favoritesOnly ? '★ Tous les favoris' : '☆ Favoris';
+            if (typeof window.applyCardFilters === 'function') {
+                window.applyCardFilters();
+            }
         });
 
         const recentToggle = document.createElement('button');
@@ -226,6 +243,44 @@
         headers.parentNode.insertBefore(toolbar, headers);
     }
 
+    window.__summuryQuickFilterMatches = function (card) {
+        if (quickFilterState.favoritesOnly &&
+            !getFavorites().includes(String(card.dataset.id || ''))) {
+            return false;
+        }
+
+        const division = card.closest('.division-body');
+        const divisionId = String(division?.dataset.divisionId || division?.id || '');
+        const activeSubcategory = quickFilterState.subcategories[divisionId];
+        if (activeSubcategory && activeSubcategory !== 'all') {
+            const wrapper = card.closest('.subcategory-wrapper');
+            if (wrapper?.dataset.quickFilterKey !== activeSubcategory) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    window.__summuryResetQuickFilters = function (apply = true) {
+        quickFilterState.favoritesOnly = false;
+        quickFilterState.subcategories = Object.create(null);
+
+        document.querySelectorAll('[data-favorites-filter]').forEach(button => {
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = '☆ Favoris';
+        });
+        document.querySelectorAll('.subcategory-filter-nav').forEach(nav => {
+            nav.querySelectorAll('button').forEach(button => {
+                const active = button.dataset.filterKey === 'all';
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+
+        if (apply && typeof window.applyCardFilters === 'function') {
+            window.applyCardFilters();
+        }
+    };
+
     function enhance(root = document) {
         const main = root.matches?.('main.container') ? root : root.querySelector?.('main.container') || document.querySelector('main.container');
         if (!main) return;
@@ -234,12 +289,6 @@
         main.querySelectorAll('.division-body').forEach(enhanceDivision);
         updateCounts(main);
         enhanceToolbar(main);
-
-        if (window.__summuryFavoritesOnly) {
-            main.querySelectorAll('.searchable-card').forEach(card => {
-                card.classList.toggle('is-not-favorite', !getFavorites().includes(String(card.dataset.id || '')));
-            });
-        }
     }
 
     document.addEventListener('click', event => {
