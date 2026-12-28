@@ -526,7 +526,7 @@ class ProfileController extends BaseController
             // Supprime les favoris personnels avant la suppression du compte.
             if ($db->tableExists('user_favorites')
                 && !$db->table('user_favorites')->where('user_id', $userId)->delete()) {
-                throw new \\RuntimeException('Échec de la suppression des favoris.');
+                throw new \RuntimeException('Échec de la suppression des favoris.');
             }
 
             // Nettoie les abonnements si le système communautaire est installé.
