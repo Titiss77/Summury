@@ -9,6 +9,7 @@
         subcategories: Object.create(null),
     };
     window.__summuryQuickFilterState = quickFilterState;
+    let favoritesCache = new Set(getFavorites());
 
     function readStorage(key, fallback) {
         try {
@@ -102,6 +103,7 @@
             const next = !favorites.has(id);
             if (next) favorites.add(id); else favorites.delete(id);
             writeStorage(FAVORITES_KEY, Array.from(favorites));
+            favoritesCache = favorites;
             updateFavoriteButton(button, next);
             updateCounts();
             if (typeof window.applyCardFilters === 'function') {
@@ -157,27 +159,52 @@
     }
 
     function enhanceDivision(division) {
-        if (!division || division.dataset.subcategoryFiltersReady === '1') return;
+        if (!division) return;
         const wrappers = Array.from(division.querySelectorAll(':scope > .subcategory-wrapper'));
         const divisionId = String(division.dataset.divisionId || division.id || '');
-        wrappers.forEach((wrapper) => {
-            wrapper.dataset.quickFilterKey = getSubcategoryFilterKey(wrapper);
+        const keyCounts = new Map();
+
+        wrappers.forEach(wrapper => {
+            const baseKey = getSubcategoryFilterKey(wrapper) || 'autres-cartes';
+            const occurrence = keyCounts.get(baseKey) || 0;
+            keyCounts.set(baseKey, occurrence + 1);
+            wrapper.dataset.quickFilterKey = occurrence ? baseKey + '::' + occurrence : baseKey;
         });
+
+        const keys = wrappers.map(wrapper => wrapper.dataset.quickFilterKey);
+        const signature = keys.join('|');
+        const existingNav = division.querySelector(':scope > .subcategory-filter-nav');
+
         if (wrappers.length < 2) {
+            existingNav?.remove();
             delete quickFilterState.subcategories[divisionId];
+            delete division.dataset.subcategoryFilterSignature;
+            return;
+        }
+
+        let active = quickFilterState.subcategories[divisionId] || 'all';
+        if (active !== 'all' && !keys.includes(active)) {
+            active = 'all';
+            delete quickFilterState.subcategories[divisionId];
+        }
+
+        if (existingNav && division.dataset.subcategoryFilterSignature === signature) {
+            existingNav.querySelectorAll('button').forEach(button => {
+                button.setAttribute('aria-pressed', button.dataset.filterKey === active ? 'true' : 'false');
+            });
             return;
         }
 
         const nav = document.createElement('div');
         nav.className = 'subcategory-filter-nav';
         nav.setAttribute('aria-label', 'Filtrer les sous-catégories');
-        let active = quickFilterState.subcategories[divisionId] || 'all';
 
         function addFilter(label, key, count) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'subcategory-filter-chip';
-            button.textContent = label;
+            button.dataset.filterKey = key;
+            button.append(document.createTextNode(label));
             const badge = document.createElement('span');
             badge.className = 'subcategory-filter-count';
             badge.textContent = String(count);
@@ -185,40 +212,29 @@
             button.setAttribute('aria-pressed', key === active ? 'true' : 'false');
             button.addEventListener('click', () => {
                 active = key;
-                if (active === 'all') {
-                    delete quickFilterState.subcategories[divisionId];
-                } else {
-                    quickFilterState.subcategories[divisionId] = active;
-                }
+                if (active === 'all') delete quickFilterState.subcategories[divisionId];
+                else quickFilterState.subcategories[divisionId] = active;
                 nav.querySelectorAll('button').forEach(item => {
                     item.setAttribute('aria-pressed', item.dataset.filterKey === active ? 'true' : 'false');
                 });
-                if (typeof window.applyCardFilters === 'function') {
-                    window.applyCardFilters();
-                }
-                if (typeof window.CardApp?.renderCommandResults === 'function') {
-                    window.CardApp.renderCommandResults();
-                }
+                if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+                if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
             });
-            button.dataset.filterKey = key;
             nav.appendChild(button);
         }
 
         addFilter('Toutes', 'all', wrappers.reduce((sum, wrapper) => sum + wrapper.querySelectorAll('.searchable-card').length, 0));
-        wrappers.forEach((wrapper) => {
+        wrappers.forEach(wrapper => {
             const title = wrapper.querySelector('.subcategory-title');
-            const label = title?.textContent?.trim() || 'Autres cartes';
-            addFilter(label, getSubcategoryFilterKey(wrapper), wrapper.querySelectorAll('.searchable-card').length);
+            const cleanTitle = title?.cloneNode(true);
+            cleanTitle?.querySelectorAll('.category-count').forEach(badge => badge.remove());
+            addFilter(cleanTitle?.textContent?.trim() || 'Autres cartes', wrapper.dataset.quickFilterKey, wrapper.querySelectorAll('.searchable-card').length);
         });
 
-        division.insertBefore(nav, division.firstChild);
-        division.dataset.subcategoryFiltersReady = '1';
-
-        // Les filtres de recherche peuvent avoir été appliqués avant l'ajout
-        // des clés de sous-catégorie : recalculer une fois le balisage prêt.
-        if (typeof window.applyCardFilters === 'function') {
-            window.applyCardFilters();
-        }
+        if (existingNav) existingNav.replaceWith(nav);
+        else division.insertBefore(nav, division.firstChild);
+        division.dataset.subcategoryFilterSignature = signature;
+        if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
     }
 
     function enhanceToolbar(main) {
@@ -274,7 +290,7 @@
 
     window.__summuryQuickFilterMatches = function (card) {
         if (quickFilterState.favoritesOnly &&
-            !getFavorites().includes(String(card.dataset.id || ''))) {
+            !favoritesCache.has(String(card.dataset.id || ''))) {
             return false;
         }
 
@@ -332,13 +348,11 @@
         writeStorage(RECENT_KEY, recent.slice(0, MAX_RECENT));
     });
 
-    document.addEventListener('keydown', event => {
-        if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
-        const trigger = document.getElementById('header-search-trigger');
-        if (trigger) {
-            event.preventDefault();
-            trigger.click();
-        }
+    window.addEventListener('storage', event => {
+        if (event.key !== FAVORITES_KEY && event.key !== null) return;
+        favoritesCache = new Set(getFavorites());
+        if (typeof window.applyCardFilters === 'function') window.applyCardFilters();
+        if (typeof window.CardApp?.renderCommandResults === 'function') window.CardApp.renderCommandResults();
     });
 
     function observe() {
