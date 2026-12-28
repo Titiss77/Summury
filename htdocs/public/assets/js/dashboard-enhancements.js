@@ -105,7 +105,7 @@
                 badge.className = 'category-count';
                 title.appendChild(badge);
             }
-            badge.textContent = String(count);
+            if (badge.textContent !== String(count)) badge.textContent = String(count);
         });
 
         root.querySelectorAll('.division-section').forEach(section => {
