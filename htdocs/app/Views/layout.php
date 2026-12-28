@@ -157,6 +157,8 @@ use App\Libraries\AvatarCatalog;
         "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
         "updateThemeUrl": "<?php echo base_url('p/theme'); ?>",
         "isLoggedIn": <?php echo auth()->loggedIn() ? 'true' : 'false'; ?>,
+        "favoritesUrl": "<?php echo base_url('favorites'); ?>",
+        "favoriteToggleUrl": "<?php echo base_url('favorites/toggle'); ?>",
         "csrfHeader": "<?php echo csrf_header(); ?>",
         "csrfToken": "<?php echo csrf_hash(); ?>"
     };
