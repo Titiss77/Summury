@@ -14,6 +14,10 @@ class FavoritesController extends BaseController
     public function index()
     {
         $this->response->noCache();
+        if (!auth()->loggedIn()) {
+            return $this->jsonError(401, 'Connexion requise.');
+        }
+
         $userId = (int) auth()->id();
         $rows = db_connect()->table('user_favorites uf')
             ->select('uf.item_id')
@@ -48,6 +52,10 @@ class FavoritesController extends BaseController
     public function toggle()
     {
         $this->response->noCache();
+        if (!auth()->loggedIn()) {
+            return $this->jsonError(401, 'Connexion requise.');
+        }
+
         $payload = $this->request->getJSON(true);
         if (!is_array($payload)) {
             return $this->jsonError(400, 'Requête invalide.');
