@@ -69,7 +69,7 @@ class FavoriteStore
                 'item_id' => $itemId,
                 'created_at' => date('Y-m-d H:i:s'),
             ]);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             // Une insertion concurrente peut violer la clé primaire composite.
             $inserted = false;
         }
