@@ -96,7 +96,7 @@ class FavoritesController extends BaseController
                         'item_id' => $itemId,
                         'created_at' => date('Y-m-d H:i:s'),
                     ]);
-                } catch (\\Throwable $e) {
+                } catch (\Throwable $e) {
                     // Une contrainte unique peut rejeter une requête concurrente.
                     log_message('debug', '[Favorites] Insertion concurrente ou refusée: {message}', [
                         'message' => $e->getMessage(),
