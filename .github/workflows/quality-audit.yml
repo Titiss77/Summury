@@ -105,6 +105,14 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Installer les dépendances de tests JavaScript
+        working-directory: htdocs
+        run: npm install --no-save --package-lock=false jsdom@26.1.0
+
+      - name: Tester les interactions du tableau de bord dans un DOM réel
+        working-directory: htdocs
+        run: node --test tests-js/dashboard-enhancements.test.cjs
+
       - name: Vérifier la syntaxe JavaScript
         shell: bash
         run: |
