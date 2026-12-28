@@ -88,6 +88,7 @@ class FavoriteController extends BaseController
             ->select('id')
             ->where('id', $itemId)
             ->where('deleted_at IS NULL', null, false)
+            ->where('id_user !=', 0)
             ->groupStart()
             ->where('id_user', $userId)
             ->orGroupStart()
