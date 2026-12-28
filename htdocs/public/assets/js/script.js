@@ -721,8 +721,11 @@ window.CardApp = (function () {
             });
 
             const quickState = window.__summuryQuickFilterState || {};
-            const hasQuickSubcategory = Object.values(quickState.subcategories || {})
-                .some((key) => key && key !== 'all');
+            const hasQuickSubcategory = Array.from(scope.querySelectorAll('.division-body'))
+                .some((division) => {
+                    const key = quickState.subcategories?.[String(division.dataset.divisionId || division.id || '')];
+                    return Boolean(key && key !== 'all');
+                });
             const hasQuickFilter = Boolean(quickState.favoritesOnly || hasQuickSubcategory);
             const hasFilter = Boolean(query || status || category || hasQuickFilter);
 
