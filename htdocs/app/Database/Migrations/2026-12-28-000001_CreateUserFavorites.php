@@ -26,7 +26,7 @@ class CreateUserFavorites extends Migration
                 'null' => false,
             ],
         ]);
-        $this->forge->addKey(['user_id', 'item_id'], true, true, 'pk_user_favorites');
+        $this->forge->addKey(['user_id', 'item_id'], true);
         $this->forge->addKey('item_id', false, false, 'idx_user_favorites_item');
         $this->forge->createTable('user_favorites', true);
     }
