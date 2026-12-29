@@ -51,6 +51,20 @@ final class BugReportPolicyTest extends CIUnitTestCase
         $this->assertFalse(BugReportPolicy::shouldIgnoreHttpError('/undefined', 'GET', 404, $userAgent));
     }
 
+    public function testKeepsReportedMissingApplicationRoutesVisible(): void
+    {
+        foreach ([
+            '/undefined',
+            '/o',
+            '/favorites/toggle',
+            '/p/theme',
+            '/p/avatar',
+            '/favicon.ico',
+        ] as $path) {
+            $this->assertFalse(BugReportPolicy::shouldIgnoreHttpError($path, 'GET', 404), $path);
+        }
+    }
+
     public function testKeepsApplicationRoutesAndNon404Errors(): void
     {
         $this->assertFalse(BugReportPolicy::shouldIgnoreHttpError('/community/profile/42', 'GET', 404));
