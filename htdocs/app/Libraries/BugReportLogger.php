@@ -47,9 +47,28 @@ class BugReportLogger
             // Si Shield ne résout pas la session alors qu'elle contient une identité,
             // garder le signalement anonyme et tracer le problème côté serveur.
             if (null === $userId) {
-                $sessionUser = session(setting('Auth.sessionConfig')['field'] ?? 'user');
-                if (is_array($sessionUser) && !empty($sessionUser['id'])) {
-                    log_message('warning', 'BugReportLogger: session utilisateur présente mais Shield n’a pas résolu le compte pour le signalement automatique.');
+                $sessionField = (string) (setting('Auth.sessionConfig')['field'] ?? 'user');
+                $sessionUser = session()->get($sessionField);
+
+                // Repli strictement serveur : l'identifiant vient de la session
+                // Shield (jamais du JSON navigateur), le compte est revalidé en BDD
+                // et les connexions en attente d'une action restent anonymes.
+                if (
+                    is_array($sessionUser)
+                    && empty($sessionUser['auth_action'])
+                    && !empty($sessionUser['id'])
+                    && ctype_digit((string) $sessionUser['id'])
+                    && db_connect()->tableExists('users')
+                ) {
+                    $sessionUserId = (int) $sessionUser['id'];
+                    $storedUser = model(\\CodeIgniter\\Shield\\Models\\UserModel::class)->findById($sessionUserId);
+                    if (null !== $storedUser && isset($storedUser->id) && (int) $storedUser->id === $sessionUserId) {
+                        $userId = $sessionUserId;
+                    }
+                }
+
+                if (null === $userId && is_array($sessionUser) && !empty($sessionUser['id'])) {
+                    log_message('warning', 'BugReportLogger: session utilisateur présente mais compte non résolu pour le signalement automatique.');
                 }
             }
             $safeDetails = self::sanitizeDetails($details);
