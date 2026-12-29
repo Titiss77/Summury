@@ -18,6 +18,7 @@ $routes->get('bug-report', 'BugReportController::form');
 $routes->post('bug-report', 'BugReportController::submit');
 $routes->post('bug-report/automatic', 'BugReportController::automatic');
 $routes->get('csrf-token', 'ItemController::refreshCsrfToken');
+$routes->get('favicon.ico', static fn () => redirect()->to('favicon.svg'));
 
 // Les appareils Apple testent plusieurs noms conventionnels d’icônes.
 // Rediriger ces anciennes URL vers le favicon existant évite des 404 inutiles.
