@@ -19,6 +19,7 @@ on:
       - feature/dead-link-title-and-block
       - feature/organisation-navigation-maintenance
       - feature/favorites-user-database
+      - fix/messaging-bug-reporting-reliability
   pull_request:
     branches:
       - main
