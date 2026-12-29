@@ -13,12 +13,12 @@ use App\Libraries\AvatarCatalog;
         content="Votre tableau de bord personnel pour centraliser et suivre votre progression sur vos œuvres préférées.">
     <meta property="og:title" content="<?php echo env('SITENAME'); ?>">
     <meta property="og:description" content="Centralisez et suivez votre progression sur vos œuvres préférées.">
-    <meta property="og:image" content="<?php echo base_url('favicon.ico?v=2'); ?>">
+    <meta property="og:image" content="<?php echo base_url('favicon.svg?v=3'); ?>">
     <meta property="og:url" content="<?php echo base_url(); ?>">
     <meta property="og:type" content="website">
 
-    <link rel="icon" type="image/x-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
-    <link rel="apple-touch-icon" href="<?php echo base_url('favicon.ico?v=2'); ?>">
+    <link rel="icon" type="image/svg+xml" href="<?php echo base_url('favicon.svg?v=3'); ?>">
+    <link rel="apple-touch-icon" href="<?php echo base_url('favicon.svg?v=3'); ?>">
 
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
@@ -223,7 +223,7 @@ use App\Libraries\AvatarCatalog;
     <header class="main-header">
         <h1>
             <a href="<?php echo base_url('/'); ?>" class="site-brand-link">
-                <img class="logo-site" src="<?php echo base_url('favicon.ico?v=2'); ?>"
+                <img class="logo-site" src="<?php echo base_url('favicon.svg?v=3'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
         </h1>
@@ -655,7 +655,7 @@ use App\Libraries\AvatarCatalog;
             <div>
                 <h3
                     class="site-footer-brand">
-                    <img src="<?php echo base_url('favicon.ico?v=2'); ?>" alt="Logo" class="logo-footer">
+                    <img src="<?php echo base_url('favicon.svg?v=3'); ?>" alt="Logo" class="logo-footer">
                     <?php echo env('SITENAME'); ?>
                 </h3>
                 <p class="site-footer-description">
