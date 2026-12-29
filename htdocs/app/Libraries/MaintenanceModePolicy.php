@@ -22,6 +22,7 @@ final class MaintenanceModePolicy
         'x',
         'csrf-token',
         'favicon.ico',
+        'favicon.svg',
         'robots.txt',
     ];
 
