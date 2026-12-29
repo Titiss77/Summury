@@ -54,7 +54,7 @@ final class BugReportPolicyTest extends CIUnitTestCase
 
     public function testExceptionConfigurationDoesNotSuppressReal404Reports(): void
     {
-        $config = new \\Config\\Exceptions();
+        $config = new \Config\Exceptions();
 
         $this->assertSame([], $config->ignoreCodes);
     }
