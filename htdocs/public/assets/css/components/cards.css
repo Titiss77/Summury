@@ -173,7 +173,7 @@ details[open].division-section .division-title {
     position: relative;
     font-size: var(--font-size-xs);
     font-weight: 700;
-    margin: 0 0 0.5rem;
+    margin: -15px 0 0.5rem;
     text-align: center;
     background: var(--bg-card);
     padding: 2px 0;
