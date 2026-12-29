@@ -406,25 +406,50 @@ class MessageController extends BaseController
             $db->transBegin();
         }
 
-        $db->table('private_messages')->insert([
+        $messageInserted = $db->table('private_messages')->insert([
             'conversation_id' => $conversationId,
-            'sender_id' => $this->currentUserId(),
+            'sender_id' => $userId,
             'body' => MessageCipher::encrypt('' !== $body ? $body : null),
             'shared_item_snapshot' => MessageCipher::encrypt($snapshotJson),
             'created_at' => $now,
             'read_at' => null,
         ]);
-        $db->table('private_conversations')
+        $newMessageId = (int) $db->insertID();
+
+        if (!$messageInserted || $newMessageId <= 0) {
+            $db->transRollback();
+            log_message('error', '[Messaging] Échec de l’insertion du message dans la conversation {conversation}.', [
+                'conversation' => $conversationId,
+            ]);
+
+            return redirect()->back()->with('error', 'Le message n’a pas pu être enregistré.');
+        }
+
+        $conversationUpdated = $db->table('private_conversations')
             ->where('id', $conversationId)
             ->update(['updated_at' => $now])
         ;
-        $db->transComplete();
 
-        if (!$db->transStatus()) {
+        if (false === $conversationUpdated || !$db->transStatus()) {
+            $db->transRollback();
+            log_message('error', '[Messaging] Échec de mise à jour de la conversation {conversation}.', [
+                'conversation' => $conversationId,
+            ]);
+
             return redirect()->back()->with('error', 'Le message n’a pas pu être envoyé.');
         }
 
-        return redirect()->to('messages/'.$conversationId.'#messages-end');
+        $db->transComplete();
+
+        if (!$db->transStatus()) {
+            log_message('error', '[Messaging] Échec de validation de la transaction pour la conversation {conversation}.', [
+                'conversation' => $conversationId,
+            ]);
+
+            return redirect()->back()->with('error', 'Le message n’a pas pu être envoyé.');
+        }
+
+        return redirect()->to('messages/'.$conversationId.'#message-'.$newMessageId);
     }
 
     /**
@@ -524,12 +549,29 @@ class MessageController extends BaseController
         ];
 
         if (!$itemModel->save($itemData)) {
+            $errors = $itemModel->errors();
             $db->transRollback();
+            log_message('error', '[Messaging] Échec de création de la copie du message {message}: {errors}', [
+                'message' => $messageId,
+                'errors' => json_encode($errors, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
 
             return redirect()->back()->with('error', 'Impossible d’ajouter cette carte à votre collection.');
         }
 
         $newItemId = (int) $itemModel->getInsertID();
+        if ($newItemId <= 0 || !$db->table('item')
+            ->where('id', $newItemId)
+            ->where('id_user', $userId)
+            ->countAllResults()) {
+            $db->transRollback();
+            log_message('error', '[Messaging] La copie du message {message} ne possède pas de carte persistée vérifiable.', [
+                'message' => $messageId,
+            ]);
+
+            return redirect()->back()->with('error', 'La carte n’a pas pu être ajoutée à votre collection.');
+        }
+
         if (!$db->table('private_message_item_copies')->insert([
             'message_id' => $messageId,
             'recipient_id' => $userId,
@@ -547,9 +589,49 @@ class MessageController extends BaseController
             return redirect()->back()->with('error', 'La copie de la carte n’a pas pu être enregistrée.');
         }
 
-        $db->transCommit();
+        if (!$db->transCommit()) {
+            log_message('error', '[Messaging] Échec du commit de la copie du message {message}.', [
+                'message' => $messageId,
+            ]);
 
-        return redirect()->to('messages/'.(int) $message->conversation_id.'#message-'.$messageId)
+            return redirect()->back()->with('error', 'La carte n’a pas pu être enregistrée. Réessayez.');
+        }
+
+        // Vérification après commit : le succès n’est affiché que si la carte et
+        // sa référence de partage existent réellement dans la base.
+        $persistedItem = $db->table('item')
+            ->where('id', $newItemId)
+            ->where('id_user', $userId)
+            ->where('deleted_at IS NULL', null, false)
+            ->countAllResults() === 1;
+        $persistedCopy = $db->table('private_message_item_copies')
+            ->where('message_id', $messageId)
+            ->where('recipient_id', $userId)
+            ->where('item_id', $newItemId)
+            ->countAllResults() === 1;
+
+        if (!$persistedItem || !$persistedCopy) {
+            log_message('critical', '[Messaging] Vérification post-commit échouée pour la copie du message {message}, carte {item}.', [
+                'message' => $messageId,
+                'item' => $newItemId,
+            ]);
+
+            return redirect()->back()->with('error', 'La carte n’a pas pu être confirmée dans votre collection. Contactez l’administration si le problème persiste.');
+        }
+
+        $division = $db->table('division')
+            ->select('id_header')
+            ->where('id', ItemModel::PERSONAL_DIVISION_ID)
+            ->get()
+            ->getRowArray();
+        $headerId = (int) ($division['id_header'] ?? 0);
+
+        // Ouvre directement la rubrique « Personnelles » et ancre la nouvelle carte.
+        $destination = $headerId > 0
+            ? 'c/'.$headerId.'?open='.ItemModel::PERSONAL_DIVISION_ID.'#card-'.$newItemId
+            : 'messages/'.(int) $message->conversation_id.'#message-'.$messageId;
+
+        return redirect()->to($destination)
             ->with('success', 'Carte ajoutée à votre collection personnelle.')
         ;
     }
