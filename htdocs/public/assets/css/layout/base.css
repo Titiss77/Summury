@@ -102,22 +102,19 @@ a:hover {
     width: 34px;
     height: 34px;
     margin-right: 10px;
-    border-radius: 50%;
-    object-fit: cover;
-    filter: grayscale(100%) contrast(1000%) brightness(0);
+    border-radius: 9px;
+    object-fit: contain;
+    filter: none;
+    flex: 0 0 auto;
 }
 
 .logo-footer {
     width: 30px;
     height: 30px;
-    border-radius: 50%;
-    object-fit: cover;
-    filter: grayscale(100%) contrast(1000%) brightness(0);
-}
-
-html[data-mode="dark"] .logo-site,
-html[data-mode="dark"] .logo-footer {
-    filter: grayscale(100%) contrast(1000%) brightness(0) invert(1);
+    border-radius: 8px;
+    object-fit: contain;
+    filter: none;
+    flex: 0 0 auto;
 }
 
 .user-nav {
