@@ -38,7 +38,7 @@
                     <div><span>Date</span><strong><?php echo esc($bug['created_at']); ?></strong></div>
                     <div><span>Dernière occurrence</span><strong><?php echo esc($bug['last_seen_at']); ?></strong></div>
                     <div><span>Page / méthode</span><strong><?php echo esc(trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? '')) ?: 'Non renseignée'); ?></strong></div>
-                    <div><span>Utilisateur</span><strong><?php echo esc($bug['username'] ?? 'Invité'); ?></strong></div>
+                    <div><span>Utilisateur</span><strong><?php echo esc($bug['username'] ?? 'Identité indisponible'); ?></strong></div>
                 </div>
 
                 <?php if (!empty($bug['details'])) {
