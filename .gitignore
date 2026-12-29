@@ -37,3 +37,4 @@ Thumbs.db
 *.sql.gz
 
 /.github
+docs/context_part*.txt
