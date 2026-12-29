@@ -61,7 +61,7 @@ class BugReportLogger
                     && db_connect()->tableExists('users')
                 ) {
                     $sessionUserId = (int) $sessionUser['id'];
-                    $storedUser = model(\\CodeIgniter\\Shield\\Models\\UserModel::class)->findById($sessionUserId);
+                    $storedUser = model(\CodeIgniter\Shield\Models\UserModel::class)->findById($sessionUserId);
                     if (null !== $storedUser && isset($storedUser->id) && (int) $storedUser->id === $sessionUserId) {
                         $userId = $sessionUserId;
                     }
