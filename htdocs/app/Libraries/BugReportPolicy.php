@@ -40,7 +40,7 @@ final class BugReportPolicy
         $knownProbes = [
             '#^/wp(?:-json|[-/])#',
             '#^/(?:\.env(?:\.|$)|\.git(?:/|$))#',
-            '#^/(?:config|env|runtime-config|firebase-config)\.(?:js|json|ya?ml|bak|txt)$#',
+            '#^/(?:config|env|env-config|runtime-config|firebase-config)\.(?:js|json|ya?ml|bak|txt)$#',
             '#^/(?:manifest|asset-manifest)\.json$#',
             '#^/(?:openapi|swagger)(?:\.json|\.ya?ml)?$#',
             '#^/(?:sitemap\.xml|llms\.txt)$#',
