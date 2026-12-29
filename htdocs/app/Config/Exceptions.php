@@ -30,11 +30,11 @@ class Exceptions extends BaseConfig
      * DO NOT LOG STATUS CODES
      * --------------------------------------------------------------------------
      * Any status codes here will NOT be logged if logging is turned on.
-     * By default, only 404 (Page Not Found) exceptions are ignored.
+     * The application bug-report policy filters known scanner probes; real 404s must reach the custom handler.
      *
      * @var list<int>
      */
-    public array $ignoreCodes = [404];
+    public array $ignoreCodes = [];
 
     /**
      * --------------------------------------------------------------------------
