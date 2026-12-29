@@ -503,9 +503,11 @@ class MessageController extends BaseController
             if ($copiedItem && empty($copiedItem->deleted_at)) {
                 $db->transRollback();
 
-                return redirect()->to('messages/'.(int) $message->conversation_id.'#message-'.$messageId)
-                    ->with('message', 'Cette carte est déjà présente dans votre collection.')
-                ;
+                return redirect()->to($this->personalCollectionDestination(
+                    (int) $existingCopy->item_id,
+                    (int) $message->conversation_id,
+                    $messageId
+                ))->with('message', 'Cette carte est déjà présente dans votre collection.');
             }
 
             // Répare une ancienne référence orpheline avant de permettre une nouvelle copie.
@@ -619,21 +621,28 @@ class MessageController extends BaseController
             return redirect()->back()->with('error', 'La carte n’a pas pu être confirmée dans votre collection. Contactez l’administration si le problème persiste.');
         }
 
-        $division = $db->table('division')
+        return redirect()->to($this->personalCollectionDestination(
+            $newItemId,
+            (int) $message->conversation_id,
+            $messageId
+        ))->with('success', 'Carte ajoutée à votre collection personnelle.');
+    }
+
+    /**
+     * Construit une URL qui ouvre la division personnelle et cible la carte copiée.
+     */
+    private function personalCollectionDestination(int $itemId, int $conversationId, int $messageId): string
+    {
+        $division = db_connect()->table('division')
             ->select('id_header')
             ->where('id', ItemModel::PERSONAL_DIVISION_ID)
             ->get()
             ->getRowArray();
         $headerId = (int) ($division['id_header'] ?? 0);
 
-        // Ouvre directement la rubrique « Personnelles » et ancre la nouvelle carte.
-        $destination = $headerId > 0
-            ? 'c/'.$headerId.'?open='.ItemModel::PERSONAL_DIVISION_ID.'#card-'.$newItemId
-            : 'messages/'.(int) $message->conversation_id.'#message-'.$messageId;
-
-        return redirect()->to($destination)
-            ->with('success', 'Carte ajoutée à votre collection personnelle.')
-        ;
+        return $headerId > 0
+            ? 'c/'.$headerId.'?open='.ItemModel::PERSONAL_DIVISION_ID.'#card-'.$itemId
+            : 'messages/'.$conversationId.'#message-'.$messageId;
     }
 
     public function updates(string $conversationId): ResponseInterface
