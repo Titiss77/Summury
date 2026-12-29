@@ -58,7 +58,7 @@ final class MaintenanceModePolicyTest extends CIUnitTestCase
 
     public function testStaticResourcesRemainAvailable(): void
     {
-        foreach (['/assets/app.css', '/uploads/avatar.png', '/favicon.ico', '/robots.txt'] as $path) {
+        foreach (['/assets/app.css', '/uploads/avatar.png', '/favicon.ico', '/favicon.svg', '/robots.txt'] as $path) {
             $this->assertFalse(MaintenanceModePolicy::shouldBlock(true, false, false, $path), $path);
         }
     }
