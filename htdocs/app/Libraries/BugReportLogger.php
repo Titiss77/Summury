@@ -30,7 +30,28 @@ class BugReportLogger
             $url = self::safeUrl($request);
             $method = strtoupper((string) $request->getMethod());
             $browser = substr((string) $request->getServer('HTTP_USER_AGENT'), 0, 500);
-            $userId = function_exists('auth') && auth()->loggedIn() ? (int) auth()->id() : null;
+            // Résoudre l'utilisateur une seule fois : éviter deux lectures distinctes de
+            // l'état Shield (loggedIn() puis id()) pendant la même requête.
+            // Le collecteur automatique est volontairement public pour accepter
+            // aussi les signalements des visiteurs non connectés.
+            $authenticatedUser = function_exists('auth') ? auth()->user() : null;
+            $userId = null;
+            if (null !== $authenticatedUser && isset($authenticatedUser->id)) {
+                $candidateUserId = filter_var($authenticatedUser->id, FILTER_VALIDATE_INT);
+                if (false !== $candidateUserId && $candidateUserId > 0) {
+                    $userId = $candidateUserId;
+                }
+            }
+
+            // Ne jamais faire confiance à un identifiant transmis par le navigateur.
+            // Si Shield ne résout pas la session alors qu'elle contient une identité,
+            // garder le signalement anonyme et tracer le problème côté serveur.
+            if (null === $userId) {
+                $sessionUser = session(setting('Auth.sessionConfig')['field'] ?? 'user');
+                if (is_array($sessionUser) && !empty($sessionUser['id'])) {
+                    log_message('warning', 'BugReportLogger: session utilisateur présente mais Shield n’a pas résolu le compte pour le signalement automatique.');
+                }
+            }
             $safeDetails = self::sanitizeDetails($details);
             $fingerprint = hash('sha256', implode('|', [
                 $type,
