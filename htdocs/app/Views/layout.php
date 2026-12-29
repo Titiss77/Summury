@@ -16,7 +16,7 @@ use App\Libraries\AvatarCatalog;
     <meta property="og:url" content="<?php echo base_url(); ?>">
     <meta property="og:type" content="website">
 
-    <link rel="icon" type="image/svg+xml" href="<?php echo base_url('favicon.svg?v=4'); ?>">
+    <link rel="icon" type="image/svg+xml" href="<?php echo base_url('favicon.svg?v=1'); ?>">
 
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
@@ -221,7 +221,7 @@ use App\Libraries\AvatarCatalog;
     <header class="main-header">
         <h1>
             <a href="<?php echo base_url('/'); ?>" class="site-brand-link">
-                <img class="logo-site" src="<?php echo base_url('favicon.svg?v=4'); ?>"
+                <img class="logo-site" src="<?php echo base_url('favicon.svg?v=1'); ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
         </h1>
@@ -653,7 +653,7 @@ use App\Libraries\AvatarCatalog;
             <div>
                 <h3
                     class="site-footer-brand">
-                    <img src="<?php echo base_url('favicon.svg?v=4'); ?>" alt="Logo" class="logo-footer">
+                    <img src="<?php echo base_url('favicon.svg?v=1'); ?>" alt="Logo" class="logo-footer">
                     <?php echo env('SITENAME'); ?>
                 </h3>
                 <p class="site-footer-description">
