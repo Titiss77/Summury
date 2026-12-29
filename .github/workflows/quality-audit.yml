@@ -20,6 +20,7 @@ on:
       - feature/organisation-navigation-maintenance
       - feature/favorites-user-database
       - fix/messaging-bug-reporting-reliability
+      - fix/favicon-display
   pull_request:
     branches:
       - main
