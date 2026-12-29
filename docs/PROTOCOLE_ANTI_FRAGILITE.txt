@@ -1,0 +1,471 @@
+PROTOCOLE ANTI-FRAGILITE — SUMMURY
+=====================================
+
+Version : 1.0
+Date : 29/12/2026
+Projet : Titiss77/Summury
+Branche de travail initiale : fix/messaging-bug-reporting-reliability
+
+OBJECTIF
+--------
+Construire progressivement une application capable de prévenir les incidents,
+de les détecter rapidement, de limiter leur impact, de récupérer proprement et
+d'apprendre de chaque panne.
+
+L'anti-fragilité n'est pas l'absence de bugs. C'est la capacité à devenir plus
+fiable après les erreurs, les changements et les défaillances.
+
+Ce protocole est conçu pour être exécuté par étapes. Une étape n'est considérée
+comme terminée que lorsque ses critères de sortie sont vérifiés et documentés.
+Ne pas lancer une refonte générale ni modifier plusieurs couches critiques à la
+fois.
+
+REGLES NON NEGOCIABLES
+---------------------
+1. Ne jamais travailler directement sur main.
+2. Une branche = un objectif cohérent et limité.
+3. Ne jamais fusionner une branche si les contrôles obligatoires échouent.
+4. Ne jamais déployer automatiquement un changement non validé.
+5. Toute opération d'écriture doit vérifier son résultat réel avant d'annoncer
+   un succès à l'utilisateur.
+6. Toute modification de schéma doit avoir une migration réversible lorsque
+   cela est techniquement possible.
+7. Toute correction de bug doit ajouter un test de non-régression.
+8. Ne jamais exposer de secrets, mots de passe, cookies, jetons CSRF ou données
+   personnelles dans les logs.
+9. Toute sauvegarde doit faire l'objet de tests de restauration.
+10. En cas de doute sur une migration ou une donnée, privilégier la sauvegarde,
+    l'inspection et un déploiement réversible plutôt qu'une correction directe
+    en production.
+
+PHASE 0 — ETAT DES LIEUX ET GEL DE REFERENCE
+--------------------------------------------
+Objectif : connaître précisément l'état initial avant de modifier le système.
+
+Actions :
+- Identifier la branche de référence, le commit déployé et les environnements.
+- Documenter les versions PHP, CodeIgniter, Shield, Composer, Node et MariaDB.
+- Documenter les extensions PHP requises et les commandes de test disponibles.
+- Inventorier les routes, filtres, contrôleurs, modèles, migrations, tâches
+  planifiées, API externes et traitements asynchrones.
+- Identifier les tables critiques et leurs relations.
+- Recenser les variables d'environnement nécessaires sans copier leur valeur.
+- Documenter la procédure actuelle de déploiement et de retour arrière.
+- Exporter l'état initial des tests, de la CI et du centre de bugs.
+- Vérifier que main correspond bien à un état connu et déployable.
+
+Livrables :
+- Inventaire technique daté.
+- Liste des dépendances et versions.
+- Schéma simplifié des composants et flux.
+- Liste des risques connus et des bugs ouverts.
+
+Critères de sortie :
+- Un développeur peut expliquer comment démarrer, tester, migrer et déployer
+  l'application sans deviner les étapes.
+- Le commit de référence est identifié.
+- Les accès et secrets ne figurent pas dans la documentation.
+
+PHASE 1 — FIABILISER LE SYSTEME DE SIGNALEMENT
+-----------------------------------------------
+Objectif : obtenir des incidents fiables, contextualisés et exploitables.
+
+Actions :
+- Distinguer clairement les erreurs serveur, erreurs navigateur, erreurs HTTP,
+  erreurs réseau, avertissements et événements attendus.
+- Associer chaque incident à un utilisateur uniquement à partir d'une session
+  serveur authentifiée et validée en base.
+- Ne jamais faire confiance à un user_id envoyé par le navigateur.
+- Distinguer les états : visiteur non connecté, compte supprimé, compte connu,
+  identité non résolue.
+- Conserver URL sans query string ni fragments sensibles.
+- Masquer les mots de passe, cookies, jetons, en-têtes d'autorisation, données
+  de formulaires et informations personnelles.
+- Regrouper les occurrences avec une empreinte stable sans fusionner des bugs
+  différents.
+- Conserver première occurrence, dernière occurrence, nombre d'occurrences,
+  version applicative, environnement et identifiant de corrélation.
+- Ajouter une politique documentée pour ignorer les scans robots et ressources
+  externes attendues sans masquer les erreurs réelles de l'application.
+- Vérifier que l'échec du collecteur de bugs ne casse jamais la page visitée.
+- Ajouter des limites anti-abus et protéger l'accès au centre d'administration.
+- Contrôler les erreurs SQL lors de l'insertion et de la mise à jour des bugs.
+
+Tests obligatoires :
+- Visiteur anonyme : incident enregistré sans user_id.
+- Utilisateur connecté : user_id correct et existant en base.
+- Session expirée : aucun utilisateur attribué à tort.
+- Compte supprimé : pas d'association à un autre compte.
+- Connexion en attente d'activation ou d'une action : pas de fausse attribution.
+- Collecteur indisponible : la page reste utilisable.
+- Données sensibles : aucune fuite dans les détails exportés.
+
+Critères de sortie :
+- Chaque identité affichée correspond à une règle explicite.
+- Le système distingue anonymat et identité non résolue.
+- Les tests ci-dessus passent.
+
+PHASE 2 — QUALITE DU CODE ET TESTS AUTOMATISES
+----------------------------------------------
+Objectif : détecter les régressions avant leur arrivée sur le site.
+
+Actions :
+- Stabiliser une commande unique d'installation des dépendances.
+- Définir les versions PHP et Node supportées.
+- Exécuter le lint PHP sur tous les fichiers applicatifs.
+- Exécuter PHPUnit avec une base isolée.
+- Ajouter des tests unitaires pour les politiques métier et les validateurs.
+- Ajouter des tests d'intégration pour les contrôleurs et modèles critiques.
+- Ajouter des tests HTTP sur les routes publiques, privées et administrateur.
+- Ajouter des tests JavaScript sur les interactions importantes.
+- Ajouter des tests DOM réels pour les favoris, cartes, navigation, recherche,
+  messagerie et formulaires.
+- Vérifier les liens internes, routes, méthodes HTTP et codes de réponse.
+- Vérifier la syntaxe et la cohérence CSS/JS.
+- Ajouter progressivement analyse statique PHP et contrôle de style.
+- Mesurer la couverture des zones critiques, sans viser artificiellement 100 %.
+- Toute correction d'un bug existant doit fournir un test qui échoue avant la
+  correction et passe après, lorsque c'est réalisable.
+
+Pipeline CI recommandé :
+1. Checkout et versions fixées.
+2. Installation Composer reproductible.
+3. Vérification des dépendances et vulnérabilités.
+4. Lint PHP.
+5. Analyse statique PHP.
+6. PHPUnit.
+7. Tests d'intégration avec base isolée.
+8. Installation et audit des dépendances JS.
+9. Tests JavaScript et DOM.
+10. Vérifications CSS et assets.
+11. Contrôle des routes et liens.
+12. Construction d'un artefact déployable.
+
+Critères de sortie :
+- La CI s'exécute sur push et pull request.
+- Un échec bloque la fusion.
+- Les logs CI permettent d'identifier le test et la ligne en erreur.
+- Les tests ne dépendent ni de la base de production ni de secrets réels.
+
+PHASE 3 — INTEGRITE DES DONNEES ET TRANSACTIONS
+------------------------------------------------
+Objectif : empêcher les données partielles, incohérentes ou dupliquées.
+
+Actions :
+- Cartographier les relations entre utilisateurs, cartes, divisions, favoris,
+  conversations, messages, copies partagées et signalements.
+- Définir les invariants métier pour chaque entité.
+- Ajouter les clés étrangères et contraintes d'unicité quand elles sont sûres.
+- Ajouter les index nécessaires après analyse des requêtes réelles.
+- Encadrer les opérations multi-tables par des transactions.
+- Vérifier le résultat de chaque INSERT, UPDATE et DELETE.
+- Vérifier le commit et gérer les rollbacks.
+- Rendre les opérations répétées idempotentes quand nécessaire.
+- Empêcher les doubles soumissions et les doubles clics.
+- Utiliser des contraintes SQL pour les invariants que l'application ne doit
+  jamais pouvoir contourner.
+- Prévoir les migrations de données et leur stratégie de retour arrière.
+- Ne jamais supprimer une colonne ou une table sans inventaire des usages.
+- Tester les migrations sur une copie de données représentative.
+
+Zones prioritaires :
+- Création, modification et suppression de cartes.
+- Favoris.
+- Partage et duplication de cartes dans la messagerie.
+- Envoi, lecture et statut des messages.
+- Transfert de propriété et divisions.
+- Comptes, profils et préférences.
+- Corbeille et restauration.
+
+Critères de sortie :
+- Les scénarios interrompus en cours d'exécution ne laissent pas de données
+  partielles.
+- Les doublons sont empêchés au niveau approprié.
+- Les migrations sont testées avant déploiement.
+
+PHASE 4 — SECURITE ET CONTROLE DES ACCES
+-----------------------------------------
+Objectif : empêcher l'accès non autorisé et réduire les conséquences d'une
+entrée malveillante.
+
+Actions :
+- Inventorier les routes et associer à chacune méthode HTTP, authentification,
+  rôle requis, validation et protection CSRF.
+- Vérifier les contrôles d'autorisation dans les contrôleurs, pas uniquement
+  dans l'interface.
+- Vérifier qu'un utilisateur ne peut lire ou modifier les ressources d'un autre.
+- Valider les entrées côté serveur avec listes autorisées et limites de taille.
+- Échapper les sorties HTML et contrôler les contenus Markdown/URLs.
+- Protéger les uploads : type réel, taille, extension, nom, stockage et accès.
+- Vérifier la configuration des cookies de session, HTTPS et en-têtes de sécurité.
+- Vérifier les secrets et fichiers de configuration exclus de Git.
+- Auditer les dépendances Composer et npm.
+- Ajouter des limites de débit sur les actions sensibles.
+- Journaliser les refus d'accès sans enregistrer de secrets.
+- Vérifier les exports et téléchargements contre les accès horizontaux.
+- Tester les parcours de récupération de mot de passe et de suppression de compte.
+
+Tests de sécurité :
+- Utilisateur A tente de lire/modifier une ressource de B.
+- Visiteur tente une route privée.
+- Membre tente une route administrateur.
+- POST sans jeton CSRF valide.
+- Paramètres inattendus, identifiants invalides et valeurs trop longues.
+- URL externes, HTML et scripts injectés.
+- Accès direct à un fichier ou export privé.
+
+Critères de sortie :
+- Les contrôles d'accès sont testés par rôle et propriétaire.
+- Aucun secret n'est versionné.
+- Les vulnérabilités critiques connues sont corrigées ou explicitement bloquées.
+
+PHASE 5 — RESILIENCE AUX PANNES
+-------------------------------
+Objectif : isoler les composants défaillants et préserver les fonctions essentielles.
+
+Actions :
+- Lister les dépendances externes : TMDB, sources d'images, CDN, Cloudflare,
+  services de mail, hébergement, base de données et cache.
+- Définir pour chaque dépendance : délai maximal, nombre de tentatives,
+  temporisation progressive et comportement de repli.
+- Ne pas réessayer automatiquement les opérations non idempotentes.
+- Mettre en cache les données externes stables avec durée explicite.
+- Afficher un état dégradé compréhensible si une API est indisponible.
+- Éviter qu'une API externe bloque l'affichage des cartes déjà enregistrées.
+- Prévoir un timeout pour chaque appel réseau.
+- Ajouter des limites de concurrence et de taille de réponse.
+- Prévoir un comportement maîtrisé si le cache est indisponible.
+- Vérifier les sessions et la base lors d'une indisponibilité temporaire.
+- Séparer les tâches secondaires des requêtes utilisateur quand cela est utile.
+- Ajouter des mécanismes de reprise pour les tâches interrompues.
+- Éviter les boucles de retry et les chargements infinis.
+- Prévoir des messages d'erreur compréhensibles et une possibilité de réessayer.
+
+Exercices de panne :
+- API externe hors service.
+- CDN inaccessible.
+- Cache indisponible.
+- Base de données lente ou momentanément indisponible.
+- Session expirée pendant une action.
+- Requête interrompue au milieu d'une transaction.
+
+Critères de sortie :
+- Une panne secondaire ne rend pas toute l'application inutilisable.
+- Les délais d'attente sont bornés.
+- Les opérations critiques échouées peuvent être reprises sans doublon.
+
+PHASE 6 — OBSERVABILITE ET SURVEILLANCE
+---------------------------------------
+Objectif : savoir ce qui se passe en production sans exposer de données privées.
+
+Actions :
+- Définir des logs structurés avec date, niveau, environnement, route,
+  identifiant de corrélation et résultat.
+- Ajouter un identifiant de corrélation par requête.
+- Centraliser les erreurs PHP et SQL utiles.
+- Suivre les taux d'erreurs HTTP 4xx/5xx, les exceptions et les délais.
+- Surveiller la disponibilité des routes critiques.
+- Surveiller la connexion à la base, l'espace disque et les tâches planifiées.
+- Surveiller les erreurs d'API externes et les expirations de session.
+- Définir des seuils d'alerte utiles, pas des alertes sur chaque bruit de robot.
+- Ajouter un contrôle de santé qui ne révèle aucune information sensible.
+- Vérifier régulièrement que les alertes sont effectivement reçues.
+- Définir une durée de conservation des logs et une purge automatique.
+
+Indicateurs minimaux :
+- Disponibilité du site.
+- Nombre de réponses 5xx.
+- Temps de réponse médian et p95.
+- Taux d'échec des opérations d'écriture.
+- Échecs de connexion base de données.
+- Échecs des tâches planifiées.
+- Incidents ouverts et récurrents.
+- Dernière sauvegarde réussie et dernier test de restauration.
+
+Critères de sortie :
+- Les pannes importantes déclenchent une alerte.
+- Chaque incident majeur peut être relié à une requête.
+- Les logs ne contiennent pas de secrets.
+
+PHASE 7 — SAUVEGARDES ET REPRISE APRES SINISTRE
+------------------------------------------------
+Objectif : pouvoir restaurer les données et le service après une perte ou une
+corruption.
+
+Actions :
+- Définir le périmètre : base, fichiers utilisateurs, configuration, assets,
+  dépôts Git et tâches planifiées.
+- Définir RPO (perte de données maximale acceptable) et RTO (temps maximal de
+  remise en service acceptable).
+- Automatiser les sauvegardes selon les possibilités de l'hébergeur.
+- Stocker une copie séparée de l'environnement de production.
+- Chiffrer les sauvegardes contenant des données personnelles.
+- Limiter l'accès aux sauvegardes.
+- Vérifier automatiquement la date, taille et intégrité des sauvegardes.
+- Tester la restauration dans un environnement isolé.
+- Documenter la procédure de restauration et les dépendances nécessaires.
+- Conserver une sauvegarde avant toute migration risquée.
+
+Critères de sortie :
+- Une restauration complète a été réalisée avec succès.
+- Le temps réel de restauration est mesuré.
+- Les objectifs RPO/RTO sont documentés et réalistes.
+
+PHASE 8 — DEPLOIEMENT ET RETOUR ARRIERE
+---------------------------------------
+Objectif : éviter qu'une mise en production transforme une correction en panne.
+
+Processus obligatoire :
+1. Créer une branche depuis main à jour.
+2. Décrire le problème ou la fonctionnalité.
+3. Ajouter tests et critères d'acceptation.
+4. Développer une modification limitée.
+5. Lancer les contrôles locaux.
+6. Pousser la branche et attendre la CI complète.
+7. Examiner le diff et les migrations.
+8. Tester en environnement de préproduction si disponible.
+9. Vérifier les scénarios utilisateur principaux.
+10. Créer une pull request.
+11. Fusionner uniquement si les contrôles requis sont verts.
+12. Déployer un commit identifié.
+13. Vérifier les routes critiques et les logs après déploiement.
+14. En cas de régression, revenir au commit précédent ou appliquer le rollback
+    documenté.
+15. Enregistrer le résultat et les éventuelles actions correctives.
+
+Règles :
+- Ne pas déployer plusieurs changements indépendants en même temps.
+- Préférer les migrations compatibles avec l'ancienne et la nouvelle version.
+- Ne pas exécuter de migration destructive sans sauvegarde vérifiée.
+- Garder le commit de déploiement identifiable.
+- Vérifier la version réellement exécutée après publication.
+
+Critères de sortie :
+- Chaque déploiement est traçable.
+- Le retour arrière est documenté et testé.
+- La production est vérifiée après chaque mise à jour.
+
+PHASE 9 — REVUE POST-INCIDENT ET AMELIORATION CONTINUE
+-------------------------------------------------------
+Objectif : transformer chaque incident important en amélioration durable.
+
+Pour chaque incident significatif :
+- Décrire les symptômes et l'impact utilisateur.
+- Établir la chronologie.
+- Identifier la cause racine, pas seulement le fichier où l'erreur apparaît.
+- Identifier pourquoi les tests ou alertes ne l'ont pas détecté.
+- Corriger la cause.
+- Ajouter un test de non-régression.
+- Ajouter ou améliorer une alerte si nécessaire.
+- Documenter les mesures de prévention.
+- Attribuer une priorité et une échéance.
+- Vérifier l'absence de régression après déploiement.
+
+Ne pas chercher un responsable individuel. Chercher les conditions techniques
+et organisationnelles qui ont permis l'incident.
+
+Critères de sortie :
+- Chaque incident majeur produit au moins une action préventive vérifiable.
+- Les incidents récurrents diminuent.
+- Les actions correctives sont suivies jusqu'à validation.
+
+ORDRE DE MISE EN OEUVRE RECOMMANDE
+-----------------------------------
+Lot A — Stabilisation immédiate
+- Terminer la correction de l'identification des utilisateurs dans le centre
+  de bugs.
+- Vérifier la CI PHP 8.5 et corriger ses échecs.
+- Ajouter les tests de non-régression des bugs récents.
+- Vérifier les opérations favorites et messagerie.
+- Sauvegarder la base avant toute évolution de schéma.
+
+Lot B — Qualité
+- Compléter les tests unitaires et d'intégration.
+- Bloquer les fusions lorsque la CI échoue.
+- Vérifier les routes, erreurs PHP, JS et CSS.
+- Établir la matrice des permissions.
+
+Lot C — Données et sécurité
+- Vérifier les transactions et contraintes SQL.
+- Tester les accès croisés entre utilisateurs.
+- Auditer sessions, CSRF, uploads, exports et secrets.
+
+Lot D — Résilience
+- Définir les timeouts et replis des API externes.
+- Tester les pannes de cache et base.
+- Éliminer les chargements infinis et les succès mensongers.
+
+Lot E — Exploitation
+- Automatiser les sauvegardes.
+- Tester la restauration.
+- Ajouter surveillance et alertes.
+- Formaliser déploiement et rollback.
+
+RYTHME CONSEILLE
+----------------
+Pour un projet maintenu par une seule personne, réserver environ 2 à 4 heures
+par semaine à ce chantier en plus des corrections fonctionnelles.
+
+Cadence indicative :
+- Semaine 1 : état des lieux, sauvegardes et signalements.
+- Semaines 2-3 : tests et CI bloquante.
+- Semaines 4-5 : intégrité des données et transactions.
+- Semaines 6-7 : sécurité et permissions.
+- Semaines 8-9 : résilience aux pannes.
+- Semaines 10-11 : observabilité, alertes et restauration.
+- Semaine 12 : exercice complet de déploiement et retour arrière.
+
+Ce calendrier est indicatif. La progression dépend des résultats réels, de
+l'hébergement et des possibilités de test. Ne pas considérer une phase terminée
+uniquement parce que le délai est écoulé.
+
+TABLEAU DE SUIVI A TENIR
+------------------------
+Pour chaque action, conserver :
+- Identifiant.
+- Phase.
+- Description.
+- Priorité : critique, haute, moyenne ou basse.
+- Fichiers/composants concernés.
+- Test de validation.
+- Statut : à faire, en cours, bloqué ou terminé.
+- Commit ou pull request.
+- Date de validation.
+- Risques et procédure de retour arrière.
+
+DEFINITION DE "TERMINE"
+-----------------------
+Une tâche est terminée seulement si :
+- le changement est limité et relu ;
+- les tests associés existent ;
+- les tests passent ;
+- la CI complète passe ;
+- les impacts sur les données et la sécurité sont examinés ;
+- la documentation est mise à jour si nécessaire ;
+- le déploiement et son contrôle sont traçables.
+
+INDICATEURS DE MATURITE
+-----------------------
+Niveau 1 — Réactif :
+Les bugs sont corrigés après signalement.
+
+Niveau 2 — Contrôlé :
+Les tests et contrôles automatiques détectent les régressions courantes.
+
+Niveau 3 — Résilient :
+Les pannes secondaires sont isolées, les opérations critiques sont sûres et
+les sauvegardes sont restaurables.
+
+Niveau 4 — Observé :
+Les alertes permettent de détecter les incidents avant les signalements
+utilisateurs.
+
+Niveau 5 — Anti-fragile :
+Chaque incident significatif entraîne une amélioration mesurée des tests,
+de la surveillance, de l'architecture ou des procédures.
+
+La cible n'est pas un score abstrait. La preuve de maturité est la capacité
+à démontrer, par des tests et des exercices, que l'application résiste mieux
+aux changements et récupère plus rapidement après une panne.
+
+FIN DU PROTOCOLE
