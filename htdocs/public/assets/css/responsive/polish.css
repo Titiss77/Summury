@@ -314,7 +314,7 @@
     .division-title {
         min-height: 54px;
         padding: .8rem .9rem;
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .toggle-icon {
@@ -469,7 +469,7 @@
     }
 
     .main-header h1 {
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .user-nav {
@@ -500,7 +500,7 @@
     }
 
     .card-title {
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .card-desc {

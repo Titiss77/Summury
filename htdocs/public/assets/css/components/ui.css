@@ -11,7 +11,7 @@
     padding: 0.55rem 1.15rem;
     border-radius: var(--radius-md);
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     letter-spacing: -0.01em;
     text-decoration: none !important;
     cursor: pointer;
@@ -59,7 +59,7 @@
     margin-left: 6px;
     border-radius: var(--radius-pill);
     padding: 2px 6px;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     transition: all 0.2s;
 }
 
@@ -84,7 +84,7 @@
     padding: 0.5rem 1.1rem;
     border-radius: var(--radius-md);
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     box-shadow: var(--shadow-xs);
 }
 
@@ -169,7 +169,7 @@
     display: block;
     margin-top: 0.35rem;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     line-height: 1.45;
 }
 
@@ -198,7 +198,7 @@
     padding: 0.85rem 1.2rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    font-size: 1rem;
+    font-size: var(--font-size-md);
     font-family: inherit;
     background-color: var(--bg-body);
     color: var(--text-main);
@@ -377,7 +377,7 @@ textarea.form-control {
     display: inline-block;
     padding: 0.35rem 0.8rem;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
 }
 

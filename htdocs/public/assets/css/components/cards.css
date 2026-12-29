@@ -93,7 +93,7 @@ details[open].division-section .division-title {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     color: var(--primary);
     background: var(--primary-light);
     width: 24px;
@@ -169,16 +169,14 @@ details[open].division-section .division-title {
 }
 
 .card-date {
-    display: block;
-    position: static;
-    width: 100%;
-    font-size: 0.75rem;
+    width: 145%;
+    position: relative;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     margin: 0 0 0.5rem;
-    text-align: left;
+    text-align: center;
     background: var(--bg-card);
     padding: 2px 0;
-    border-radius: 4px;
 }
 
 .card-link-block {
@@ -257,7 +255,7 @@ details[open].division-section .division-title {
 .badge {
     padding: 0.35rem 0.8rem;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     cursor: default;
@@ -315,7 +313,7 @@ details[open].division-section .division-title {
     color: var(--success-text);
     padding: 4px 10px;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
 }
 

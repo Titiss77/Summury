@@ -85,7 +85,7 @@
         margin-bottom: 4px;
         border-bottom: 1px solid var(--border-color) !important;
         text-align: left !important;
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .profile-series-table td:nth-child(2)::before {
@@ -165,16 +165,16 @@
 
 @media (max-width: 400px) {
     .main-header h1 {
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .btn-login {
         padding: 0.38rem 0.5rem;
-        font-size: 0.75rem;
+        font-size: var(--font-size-xs);
     }
 
     .btn-register {
         padding: 0.38rem 0.6rem;
-        font-size: 0.75rem;
+        font-size: var(--font-size-xs);
     }
 }

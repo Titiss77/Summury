@@ -123,9 +123,9 @@
 
 .php-css-28y9nb{font-size: 0.8rem; color: var(--text-muted); margin: 0;}
 
-.php-css-1kok0w1{font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;}
+.php-css-1kok0w1{font-size: var(--font-size-xs); color: var(--text-muted); display: block; margin-top: 4px; font-weight: 500;}
 
-.php-css-3s0s19{font-size: 0.75rem; color: var(--success); display: block; margin-top: 4px; font-weight: 500;}
+.php-css-3s0s19{font-size: var(--font-size-xs); color: var(--success); display: block; margin-top: 4px; font-weight: 500;}
 
 .php-css-1bm3fuh{justify-content: space-between;}
 
@@ -145,7 +145,7 @@
 
 .php-css-l10jcj{margin-bottom: 10px;}
 
-.php-css-gn2x8m{background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;}
+.php-css-gn2x8m{background-color: var(--danger-bg); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: var(--font-size-xs); font-weight: bold;}
 
 .php-css-1qkbaty{background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; color: var(--success); font-weight: bold;}
 
@@ -211,7 +211,7 @@
 
 .php-css-y3czag{width: 72px; text-align: center;}
 
-.php-css-1fbctgd{display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.php-css-1fbctgd{display: block; font-size: var(--font-size-xs); color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 
 .php-css-19c10q6{margin: 0; color: var(--text-muted); font-size: 0.9rem;}
 
@@ -347,7 +347,7 @@
 
 .php-css-ml0d8c{display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-color); align-items: center;}
 
-.php-css-f7xef1{font-size: 1rem; padding: 4px 10px;}
+.php-css-f7xef1{font-size: var(--font-size-md); padding: 4px 10px;}
 
 .php-css-1gtir3z{display: flex; justify-content: space-between; padding: 8px 0; align-items: center;}
 

@@ -984,7 +984,7 @@ html[data-mode="dark"] .logo-footer {
     border: none;
     background: transparent;
     color: var(--text-main);
-    font-size: 1rem;
+    font-size: var(--font-size-md);
     font-family: inherit;
     outline: none;
 }
@@ -1166,7 +1166,7 @@ details[open].division-section .division-title {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     color: var(--primary);
     background: var(--primary-light);
     width: 24px;
@@ -1242,7 +1242,7 @@ details[open].division-section .division-title {
 }
 
 .card-date {
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     margin-bottom: 5px;
     position: absolute;
@@ -1330,7 +1330,7 @@ details[open].division-section .division-title {
 .badge {
     padding: 0.35rem 0.8rem;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     cursor: default;
@@ -1388,7 +1388,7 @@ details[open].division-section .division-title {
     color: var(--success-text);
     padding: 4px 10px;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
 }
 
@@ -1399,7 +1399,7 @@ details[open].division-section .division-title {
     background: transparent;
     color: var(--text-muted);
     border: none;
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     cursor: pointer;
     padding: 4px 8px;
@@ -1424,7 +1424,7 @@ details[open].division-section .division-title {
     padding: 0.55rem 1.15rem;
     border-radius: var(--radius-md);
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     letter-spacing: -0.01em;
     text-decoration: none !important;
     cursor: pointer;
@@ -1472,7 +1472,7 @@ details[open].division-section .division-title {
     margin-left: 6px;
     border-radius: var(--radius-pill);
     padding: 2px 6px;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     transition: all 0.2s;
 }
 
@@ -1497,7 +1497,7 @@ details[open].division-section .division-title {
     padding: 0.5rem 1.1rem;
     border-radius: var(--radius-md);
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     box-shadow: var(--shadow-xs);
 }
 
@@ -1582,7 +1582,7 @@ details[open].division-section .division-title {
     display: block;
     margin-top: 0.35rem;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     line-height: 1.45;
 }
 
@@ -1611,7 +1611,7 @@ details[open].division-section .division-title {
     padding: 0.85rem 1.2rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    font-size: 1rem;
+    font-size: var(--font-size-md);
     font-family: inherit;
     background-color: var(--bg-body);
     color: var(--text-main);
@@ -1790,7 +1790,7 @@ textarea.form-control {
     display: inline-block;
     padding: 0.35rem 0.8rem;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
 }
 
@@ -3180,7 +3180,7 @@ html[data-mode="dark"] .status-paused {
     border-radius: var(--radius-pill);
     background-color: var(--danger);
     color: #ffffff;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     line-height: 1;
     flex-shrink: 0;
@@ -3244,7 +3244,7 @@ html[data-mode="dark"] .status-paused {
 }
 
 .profile-dropdown-identity span {
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     color: var(--text-muted);
 }
 
@@ -3274,7 +3274,7 @@ html[data-mode="dark"] .status-paused {
 }
 
 .profile-dropdown-label {
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -3289,7 +3289,7 @@ html[data-mode="dark"] .status-paused {
     padding: 8px 10px;
     border-radius: var(--radius-md);
     color: var(--text-main);
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
     font-weight: 500;
     text-decoration: none;
     transition: var(--transition);
@@ -3314,7 +3314,7 @@ html[data-mode="dark"] .status-paused {
     margin-left: auto;
     background-color: var(--danger);
     color: #ffffff;
-    font-size: 0.7rem;
+    font-size: var(--font-size-xs);
     font-weight: 700;
     padding: 1px 7px;
     border-radius: var(--radius-pill);
@@ -3356,7 +3356,7 @@ html[data-mode="dark"] .status-paused {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
 }
 
 .dropdown-user-avatar.user-avatar-img,
@@ -3364,7 +3364,7 @@ html[data-mode="dark"] .status-paused {
     width: 38px;
     height: 38px;
     border-radius: var(--radius-md);
-    font-size: 1rem;
+    font-size: var(--font-size-md);
 }
 
 .user-avatar-initial {
@@ -3872,7 +3872,7 @@ html[data-mode="dark"] .status-paused {
     }
 
     .division-title {
-        font-size: 1rem;
+        font-size: var(--font-size-md);
         padding: 1rem;
     }
 
@@ -4071,7 +4071,7 @@ html[data-mode="dark"] .status-paused {
         margin-bottom: 4px;
         border-bottom: 1px solid var(--border-color) !important;
         text-align: left !important;
-        font-size: 1rem;
+        font-size: var(--font-size-md);
     }
 
     .profile-series-table td:nth-child(2)::before {
