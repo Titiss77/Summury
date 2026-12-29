@@ -62,7 +62,7 @@ class BugController extends BaseController
             $lines[] = '- **Dernière occurrence :** '.($bug['last_seen_at'] ?? 'Inconnue');
             $lines[] = '- **Occurrences :** '.(int) ($bug['occurrences'] ?? 0);
             $lines[] = '- **Page / méthode :** '.trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? ''));
-            $lines[] = '- **Utilisateur :** '.($bug['username'] ?? 'Invité');
+            $lines[] = '- **Utilisateur :** '.($bug['username'] ?? 'Identité indisponible');
             $lines[] = '- **Navigateur :** '.($bug['browser'] ?? 'Non renseigné');
 
             if (!empty($bug['details'])) {
@@ -114,7 +114,7 @@ class BugController extends BaseController
     private function getBugQuery($db, string $status)
     {
         $query = $db->table('bug_reports br')
-            ->select('br.*, users.username')
+            ->select("br.*, CASE WHEN br.user_id IS NULL THEN 'Visiteur (non connecté)' WHEN users.id IS NULL THEN 'Compte supprimé' ELSE users.username END AS username", false)
             ->join('users', 'users.id = br.user_id', 'left')
             ->orderBy("CASE WHEN br.status = 'open' THEN 0 WHEN br.status = 'in_progress' THEN 1 ELSE 2 END", '', false)
             ->orderBy('br.last_seen_at', 'DESC')
