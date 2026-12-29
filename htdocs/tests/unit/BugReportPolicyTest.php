@@ -21,6 +21,7 @@ final class BugReportPolicyTest extends CIUnitTestCase
             '/env.json',
             '/runtime-config.js',
             '/firebase-config.json',
+            '/env-config.js',
             '/openapi.json',
             '/sitemap.xml',
             '/llms.txt',
@@ -49,6 +50,13 @@ final class BugReportPolicyTest extends CIUnitTestCase
 
         $this->assertFalse(BugReportPolicy::shouldIgnoreHttpError('/', 'HEAD', 404, $userAgent));
         $this->assertFalse(BugReportPolicy::shouldIgnoreHttpError('/undefined', 'GET', 404, $userAgent));
+    }
+
+    public function testExceptionConfigurationDoesNotSuppressReal404Reports(): void
+    {
+        $config = new \\Config\\Exceptions();
+
+        $this->assertSame([], $config->ignoreCodes);
     }
 
     public function testKeepsReportedMissingApplicationRoutesVisible(): void
