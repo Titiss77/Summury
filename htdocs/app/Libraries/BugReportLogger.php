@@ -116,7 +116,7 @@ class BugReportLogger
             // Une panne du collecteur ne doit jamais remplacer l'erreur initiale.
             try {
                 log_message('error', 'BugReportLogger: impossible d’enregistrer un incident : '.$e->getMessage());
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 error_log('BugReportLogger: échec du stockage et de la journalisation du signalement.');
             }
         }
