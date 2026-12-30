@@ -63,6 +63,7 @@ class BugController extends BaseController
             $lines[] = '- **Occurrences :** '.(int) ($bug['occurrences'] ?? 0);
             $lines[] = '- **Page / méthode :** '.trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? ''));
             $lines[] = '- **Utilisateur :** '.($bug['username'] ?? 'Identité indisponible');
+            $lines[] = '- **Adresse IP :** '.(!empty($bug['ip_address']) ? $bug['ip_address'] : 'Non renseignée');
             $lines[] = '- **Navigateur :** '.($bug['browser'] ?? 'Non renseigné');
 
             if (!empty($bug['details'])) {
