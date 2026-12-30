@@ -91,3 +91,67 @@
     .error-button { transition: none; }
     .error-button:hover { transform: none; }
 }
+
+/* L’écran technique reste détaillé en développement, mais adopte la même palette. */
+.error-debug-page {
+    display: block;
+    min-height: 100vh;
+    padding: 0;
+    background: var(--bg-body);
+    color: var(--text-main);
+}
+.error-debug-page .environment {
+    position: static;
+    width: 100%;
+    padding: 9px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: .78rem;
+}
+.error-debug-page .header {
+    margin: 0;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+.error-debug-page .header .container { padding: 28px 20px; }
+.error-debug-page .header h1 {
+    color: var(--text-main);
+    font-family: var(--title-font-family);
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.error-debug-page .header p {
+    margin-top: 12px;
+    color: var(--text-muted);
+    font-size: 1rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.error-debug-page .container { width: min(100% - 32px, 1200px); padding: 18px 0; }
+.error-debug-page .source,
+.error-debug-page pre { max-width: 100%; overflow: auto; }
+.error-debug-page .tabs a:link,
+.error-debug-page .tabs a:visited {
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}
+.error-debug-page .tabs a.active,
+.error-debug-page .tab-content {
+    color: var(--text-main);
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}
+.error-debug-page th { border-color: var(--border-color); }
+.error-debug-page tr:hover td { background: var(--primary-light); }
+.error-debug-page td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+    .error-debug-page .container { width: min(100% - 24px, 1200px); }
+    .error-debug-page .tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+    .error-debug-page .tabs li { display: block; }
+    .error-debug-page .tabs a:link,
+    .error-debug-page .tabs a:visited { border: 1px solid var(--border-color); border-radius: 7px; }
+}
