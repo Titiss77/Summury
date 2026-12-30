@@ -1,0 +1,16 @@
+{
+  "name": "summury-quality-tools",
+  "private": true,
+  "description": "Outils de test et de vérification JavaScript/CSS pour Summury",
+  "engines": {
+    "node": "22.22.1",
+    "npm": "10.9.2"
+  },
+  "scripts": {
+    "test:dom": "node --test tests-js/dashboard-enhancements.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0",
+    "prettier": "3.10.3"
+  }
+}
