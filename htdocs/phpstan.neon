@@ -13,6 +13,9 @@ parameters:
     bootstrapFiles:
         - vendor/autoload.php
 
+    scanDirectories:
+        - app
+
     tmpDir: writable/cache/phpstan
 
     reportUnmatchedIgnoredErrors: true
