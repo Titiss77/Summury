@@ -31,3 +31,5 @@ Thumbs.db
 
 # PHP CS Fixer configuration
 /.php-cs-fixer.php
+
+vendor/
