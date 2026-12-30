@@ -12,7 +12,7 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [x] PHP limité à la ligne 8.5.x dans le workflow ; version CI fixée à PHP 8.5.14.
 - [x] Version Composer 2 explicitement demandée dans la CI.
 - [x] Version Node.js fixée dans la CI (22.22.1).
-- [x] Actions GitHub mises à jour vers des versions de publication précises : checkout 7.0.1, setup-php 2.41.0 et setup-node 7.2.0.
+- [x] Actions GitHub mises à jour vers des versions de publication précises : checkout 7.0.1, setup-php 2.41.0, setup-node 7.2.0 et upload-artifact 7.0.2.
 - [x] Workflow exécuté sur les pushes de toutes les branches et sur les pull requests vers `main`.
 - [x] Concurrence configurée pour annuler les exécutions obsolètes d'une même branche.
 - [x] Délais maximaux de job et permissions minimales du workflow définis.
@@ -21,6 +21,7 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [x] Configuration PHP-CS-Fixer créée avec un périmètre initial limité au sanitizer et à son test, pour éviter de reformater tout le projet sans revue.
 - [x] Dépendances JavaScript de test et de formatage déclarées à versions exactes dans `package.json`.
 - [x] Dependabot configuré pour GitHub Actions, Composer et npm.
+- [x] Rapport PHPUnit JUnit publié comme artefact GitHub Actions.
 - [x] Documentation des prérequis, de l'installation et des commandes de contrôle mise à jour.
 - [x] SQLite en mémoire conservé comme base PHPUnit via `Config\\Database` en environnement `testing`.
 
@@ -38,7 +39,6 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [ ] Étendre progressivement PHPStan au reste de l'application et augmenter son niveau après correction des erreurs existantes.
 - [ ] Étendre progressivement PHP-CS-Fixer au code PHP restant après revue du diff de formatage.
 - [ ] Ajouter des contrôles de liens internes, routes et ressources statiques avec des assertions déterministes.
-- [ ] Produire un rapport de tests/contrôles exploitable en cas d'échec.
 - [ ] Configurer dans GitHub la protection de `main` : pull request obligatoire, contrôle CI requis et interdiction des force-push. Cette configuration de dépôt n'est pas modifiable par un simple commit de code.
 - [ ] Vérifier qu'une PR ne peut pas être fusionnée lorsque le contrôle qualité requis échoue.
 
