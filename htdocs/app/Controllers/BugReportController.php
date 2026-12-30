@@ -17,6 +17,8 @@ class BugReportController extends BaseController
     {
         $rules = [
             'message' => 'required|min_length[10]|max_length[3000]',
+            'steps' => 'permit_empty|max_length[3000]',
+            'expected' => 'permit_empty|max_length[1000]',
         ];
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
@@ -31,7 +33,8 @@ class BugReportController extends BaseController
             'info',
             (string) $this->request->getPost('message'),
             [
-                'page' => (string) $this->request->getPost('page'),
+                // Contexte déclaré par le navigateur, jamais utilisé pour établir l'identité.
+                'reported_page' => (string) $this->request->getPost('page'),
                 'steps' => (string) $this->request->getPost('steps'),
                 'expected' => (string) $this->request->getPost('expected'),
             ],
@@ -51,7 +54,10 @@ class BugReportController extends BaseController
             return $this->response->setStatusCode(429)->setJSON(['success' => false]);
         }
 
-        $payload = $this->request->getJSON(true) ?? [];
+        $payload = $this->request->getJSON(true);
+        if (!is_array($payload)) {
+            return $this->response->setStatusCode(400)->setJSON(['success' => false]);
+        }
 
         // Cloudflare injecte ce script de mesure hors du code applicatif.
         // Son échec de chargement (notamment chez les robots) n'est pas un bug Summury.
@@ -76,11 +82,11 @@ class BugReportController extends BaseController
             $severity,
             $message,
             [
-                'source' => (string) ($payload['source'] ?? ''),
-                'line' => (int) ($payload['line'] ?? 0),
-                'column' => (int) ($payload['column'] ?? 0),
+                'source' => mb_substr((string) ($payload['source'] ?? ''), 0, 2000),
+                'line' => max(0, (int) ($payload['line'] ?? 0)),
+                'column' => max(0, (int) ($payload['column'] ?? 0)),
                 'stack' => mb_substr((string) ($payload['stack'] ?? ''), 0, 6000),
-                'browser_url' => (string) ($payload['page'] ?? ''),
+                'browser_url' => mb_substr((string) ($payload['page'] ?? ''), 0, 2000),
             ],
             $this->request
         );
