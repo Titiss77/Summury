@@ -34,10 +34,12 @@ final class BugReportSanitizerTest extends CIUnitTestCase
         $safe = BugReportSanitizer::sanitizeDetails([
             'source' => 'https://example.test/assets/app.js?token=private#section',
             'browser_url' => '/profile?email=private@example.test',
+            'reported_page' => '/favorites?token=private#top',
         ]);
 
         $this->assertSame('/assets/app.js', $safe['source']);
         $this->assertSame('/profile', $safe['browser_url']);
+        $this->assertSame('/favorites', $safe['reported_page']);
     }
 
     public function testBoundsLongStringValues(): void
