@@ -1,0 +1,18 @@
+parameters:
+    level: 0
+
+    paths:
+        - app/Controllers
+        - app/Libraries
+
+    excludePaths:
+        analyse:
+            - app/Controllers/**/Views/**
+            - app/Controllers/**/Migrations/**
+
+    bootstrapFiles:
+        - vendor/autoload.php
+
+    tmpDir: writable/cache/phpstan
+
+    reportUnmatchedIgnoredErrors: true
