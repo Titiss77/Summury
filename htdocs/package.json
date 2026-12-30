@@ -3,7 +3,7 @@
   "private": true,
   "description": "Outils de test et de vérification JavaScript/CSS pour Summury",
   "engines": {
-    "node": "22.22.1",
+    "node": "22.23.3",
     "npm": ">=10 <11"
   },
   "scripts": {
