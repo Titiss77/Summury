@@ -4,25 +4,28 @@ Application web de gestion de collections et de progression (films, séries, ani
 
 ## Prérequis
 
-- PHP 8.2 ou supérieur ;
-- Composer ;
-- MySQL/MariaDB en production (SQLite est utilisé pour les tests) ;
-- extensions PHP utilisées par le projet : `intl`, `mbstring`, `mysqli`, `curl` et `openssl`.
+- PHP 8.5.x (PHP 8.6 et supérieur sont exclus) ;
+- Composer 2 ;
+- Node.js 22.22.1 et npm pour les contrôles JavaScript/DOM ;
+- MySQL/MariaDB en production (SQLite en mémoire est utilisé pour les tests) ;
+- extensions PHP utilisées par le projet : `intl`, `mbstring`, `mysqli`, `curl`, `openssl` et `pdo_sqlite` pour les tests.
 
 ## Installation locale
 
 1. Cloner le dépôt.
 2. Se placer dans `htdocs/`.
-3. Installer les dépendances : `composer install`.
-4. Copier `.env_default` vers `.env`, puis renseigner l'URL, la base de données et les clés API nécessaires.
-5. Générer une clé de chiffrement dédiée à la messagerie :
+3. Installer les dépendances PHP verrouillées : `composer install`.
+4. Installer les dépendances JavaScript : `npm install`.
+5. Copier `.env_default` vers `.env`, puis renseigner l'URL, la base de données et les clés API nécessaires.
+6. Générer une clé de chiffrement dédiée à la messagerie :
 
    ```bash
    php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
    ```
 
    Copier le résultat dans `MESSAGING_ENCRYPTION_KEY`. Cette clé doit rester identique dans le temps : la remplacer rendrait illisibles les messages déjà chiffrés. Ne jamais la versionner ni la partager.
-6. Lancer les migrations nécessaires après sauvegarde de la base :
+
+7. Lancer les migrations nécessaires après sauvegarde de la base :
 
    ```bash
    php spark migrate
@@ -30,9 +33,9 @@ Application web de gestion de collections et de progression (films, séries, ani
 
    Les migrations ajoutent notamment la colonne `item.titre_original` et la table `security_rate_limits`. Elles doivent être appliquées avant d'utiliser la réinitialisation de mot de passe.
 
-7. En production, renseigner `CI_ENVIRONMENT = production`, activer HTTPS au niveau de l'hébergement/proxy et vérifier que les IP du proxy sont correctement configurées avant d'activer les cookies sécurisés et HSTS.
+8. En production, renseigner `CI_ENVIRONMENT = production`, activer HTTPS au niveau de l'hébergement/proxy et vérifier que les IP du proxy sont correctement configurées avant d'activer les cookies sécurisés et HSTS.
 
-8. Démarrer le serveur de développement :
+9. Démarrer le serveur de développement :
 
    ```bash
    php spark serve
@@ -80,12 +83,21 @@ Le dépôt ne contient pas les identifiants de production ni un export SQL compl
 
 ## Tests et contrôles
 
-Le workflow GitHub Actions `.github/workflows/quality-audit.yml` contrôle la syntaxe PHP, JavaScript et CSS, audite les dépendances Composer, exécute PHPUnit et vérifie le chargement des routes.
+Le workflow GitHub Actions `.github/workflows/quality-audit.yml` contrôle les versions PHP/Node, les dépendances Composer, l'analyse statique PHPStan, le style PHP-CS-Fixer, PHPUnit, les tests JavaScript/DOM, les syntaxes JavaScript/CSS et le chargement des routes.
 
-Depuis `htdocs/`, les tests peuvent être lancés avec :
+Depuis `htdocs/` :
 
 ```bash
+composer validate --strict
+composer check-platform-reqs
+composer audit
+composer analyse
+composer style:check
 composer test
+npm install
+npm run test:dom
 ```
+
+La suite PHPUnit bascule automatiquement sur SQLite en mémoire lorsque l'environnement est `testing`. Ne pas utiliser une base de production pour exécuter les tests.
 
 Ne pas lancer de migration en production sans sauvegarde préalable de la base de données.
