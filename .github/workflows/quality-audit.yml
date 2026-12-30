@@ -110,7 +110,7 @@ jobs:
       - name: Installer Node.js
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22.22.1'
+          node-version: '22.23.3'
 
       - name: Installer les dépendances JavaScript déclarées
         working-directory: htdocs
