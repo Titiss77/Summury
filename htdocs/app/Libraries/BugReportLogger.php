@@ -71,10 +71,12 @@ class BugReportLogger
                     log_message('warning', 'BugReportLogger: session utilisateur présente mais compte non résolu pour le signalement automatique.');
                 }
             }
-            $safeDetails = self::sanitizeDetails($details);
+            $safeDetails = BugReportSanitizer::sanitizeDetails($details);
+            $safeMessage = mb_substr(trim($message), 0, 500);
+            $safeType = substr(preg_replace('/[^a-zA-Z0-9_-]/', '', $type) ?: 'unknown', 0, 30);
             $fingerprint = hash('sha256', implode('|', [
-                $type,
-                $message,
+                $safeType,
+                $safeMessage,
                 $url,
                 (string) ($safeDetails['source'] ?? $safeDetails['file'] ?? ''),
                 (string) ($safeDetails['line'] ?? ''),
@@ -95,10 +97,10 @@ class BugReportLogger
 
             $db->table('bug_reports')->insert([
                 'user_id' => $userId,
-                'type' => substr($type, 0, 30),
+                'type' => $safeType,
                 'severity' => in_array($severity, ['critical', 'error', 'warning', 'info'], true) ? $severity : 'warning',
-                'message' => substr(trim($message), 0, 500),
-                'details' => json_encode($safeDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'message' => $safeMessage,
+                'details' => (($encoded = json_encode($safeDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !== false ? $encoded : null),
                 'url' => $url,
                 'http_method' => substr($method, 0, 10),
                 'browser' => '' !== $browser ? $browser : null,
@@ -111,7 +113,12 @@ class BugReportLogger
                 'last_seen_at' => $now,
             ]);
         } catch (\Throwable $e) {
-            log_message('error', 'BugReportLogger: impossible d’enregistrer un incident : '.$e->getMessage());
+            // Une panne du collecteur ne doit jamais remplacer l'erreur initiale.
+            try {
+                log_message('error', 'BugReportLogger: impossible d’enregistrer un incident ({class}).', ['class' => $e::class]);
+            } catch (\Throwable) {
+                error_log('BugReportLogger: échec du stockage et de la journalisation du signalement.');
+            }
         }
     }
 
@@ -121,24 +128,4 @@ class BugReportLogger
         return substr((string) $request->getUri()->getPath(), 0, 500);
     }
 
-    private static function sanitizeDetails(array $details): array
-    {
-        $blocked = '/password|passwd|token|csrf|secret|authorization|cookie|message_body/i';
-        $safe = [];
-        foreach ($details as $key => $value) {
-            if (preg_match($blocked, (string) $key)) {
-                continue;
-            }
-            if (in_array((string) $key, ['source', 'browser_url', 'page', 'url'], true) && is_string($value)) {
-                $value = (string) parse_url($value, PHP_URL_PATH);
-            }
-            if (is_array($value)) {
-                $safe[$key] = self::sanitizeDetails($value);
-            } elseif (is_scalar($value) || null === $value) {
-                $safe[$key] = mb_substr((string) $value, 0, 6000);
-            }
-        }
-
-        return $safe;
-    }
 }

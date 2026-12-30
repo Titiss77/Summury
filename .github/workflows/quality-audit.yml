@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - chore/anti-fragility-phase-0
+      - chore/anti-fragility-phase-1
       - audit/fix-stability-2026-12
       - audit/fix-site-bugs
       - fix/dead-link-whitelist-4-days
