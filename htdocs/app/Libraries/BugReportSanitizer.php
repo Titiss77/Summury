@@ -28,7 +28,7 @@ final class BugReportSanitizer
             }
 
             if (is_string($value)) {
-                if (in_array($name, ['source', 'browser_url', 'page', 'url'], true)) {
+                if (in_array($name, ['source', 'browser_url', 'reported_page', 'page', 'url'], true)) {
                     $value = (string) (parse_url($value, PHP_URL_PATH) ?: '');
                 }
 
