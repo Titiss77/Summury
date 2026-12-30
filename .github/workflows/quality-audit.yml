@@ -3,59 +3,48 @@ name: Audit technique
 on:
   push:
     branches:
-      - main
-      - chore/anti-fragility-phase-0
-      - chore/anti-fragility-phase-1
-      - audit/fix-stability-2026-12
-      - audit/fix-site-bugs
-      - fix/dead-link-whitelist-4-days
-      - feature/mobile-profile-url-builder
-      - fix/audit-and-remove-docker
-      - fix/persistence-integrity
-      - fix/qa-security-hardening
-      - feature/maintenance-mode
-      - fix/account-deletion-identities
-      - fix/production-https-rate-limit
-      - Audit/migrate-to-php-8.5
-      - feature/dead-link-card-indicator
-      - feature/dead-link-title-and-block
-      - feature/organisation-navigation-maintenance
-      - feature/favorites-user-database
-      - fix/messaging-bug-reporting-reliability
-      - fix/favicon-display
+      - '**'
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   quality:
+    name: Qualité PHP 8.5 / Node 22
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php-version: ['8.5']
+    timeout-minutes: 30
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
-      - name: Installer PHP
-        uses: shivammathur/setup-php@v2
+      - name: Installer PHP 8.5
+        uses: shivammathur/setup-php@2.41.0
         with:
-          php-version: ${{ matrix.php-version }}
+          php-version: '8.5.14'
           extensions: curl, intl, mbstring, mysqli, openssl, pdo_sqlite, sqlite3
           coverage: none
+          tools: composer:2
+
+      - name: Vérifier la version PHP autorisée
+        run: |
+          php -r '$v = PHP_VERSION_ID; if ($v < 80500 || $v >= 80600) { fwrite(STDERR, "PHP 8.5.x requis, version détectée : " . PHP_VERSION . PHP_EOL); exit(1); } echo "PHP " . PHP_VERSION . " conforme." . PHP_EOL;'
+          composer --version
 
       - name: Vérifier la configuration Composer
         working-directory: htdocs
         run: composer validate --strict
 
-      - name: Installer les dépendances PHP
+      - name: Installer les dépendances PHP verrouillées
         working-directory: htdocs
-        run: composer install --no-interaction --prefer-dist
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Vérifier les exigences de la plateforme PHP
         working-directory: htdocs
@@ -97,27 +86,37 @@ jobs:
         working-directory: htdocs
         shell: bash
         run: |
-          if grep -R -nE '\b(curl_(close|share_close)|imagedestroy|finfo_close|xml_parser_free)[[:space:]]*\(' app system --include='*.php'; then
+          if grep -R -nE '\\b(curl_(close|share_close)|imagedestroy|finfo_close|xml_parser_free)[[:space:]]*\\(' app system --include='*.php'; then
             echo 'Un appel PHP obsolète pour PHP 8.5 a été détecté.'
             exit 1
           fi
 
-      - name: Exécuter PHPUnit
+      - name: Exécuter PHPStan
+        working-directory: htdocs
+        run: composer analyse
+
+      - name: Vérifier le style PHP
+        working-directory: htdocs
+        run: composer style:check
+
+      - name: Exécuter PHPUnit avec SQLite en mémoire
         working-directory: htdocs
         run: composer test
 
       - name: Installer Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '22.22.1'
+          cache: npm
+          cache-dependency-path: htdocs/package-lock.json
 
-      - name: Installer les dépendances de tests JavaScript
+      - name: Installer les dépendances JavaScript
         working-directory: htdocs
-        run: npm install --no-save --package-lock=false jsdom@26.1.0
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
 
       - name: Tester les interactions du tableau de bord dans un DOM réel
         working-directory: htdocs
-        run: node --test tests-js/dashboard-enhancements.test.cjs
+        run: npm run test:dom
 
       - name: Vérifier la syntaxe JavaScript
         shell: bash
@@ -129,7 +128,9 @@ jobs:
       - name: Vérifier la syntaxe CSS
         shell: bash
         run: |
-          npx --yes prettier@3 --parser css $(find htdocs/public/assets/css -type f -name '*.css' -print) > /dev/null
+          find htdocs/public/assets/css -type f -name '*.css' -print0 | while IFS= read -r -d '' file; do
+            npx --yes prettier@3.10.3 --parser css "$file" > /dev/null
+          done
 
       - name: Vérifier l'équilibre des blocs CSS
         shell: bash
