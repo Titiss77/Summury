@@ -1,6 +1,6 @@
 # Phase 2 — Qualité, tests et intégration continue
 
-**Statut : EN COURS** · **Priorité : critique** · **Dépendance : phases 0 et 1** · **Branche : `chore/anti-fragility-phase-2`**
+**Statut : VALIDATION PARTIELLE — socle CI validé, travaux de couverture restants** · **Priorité : critique** · **Dépendance : phases 0 et 1** · **Branche : `chore/anti-fragility-phase-2`**
 
 ## Objectif
 
@@ -8,7 +8,7 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 
 ## Changements appliqués
 
-- [x] Branche dédiée créée depuis `chore/anti-fragility-phase-1`.
+- [x] Branche dédiée créée depuis la phase 1 et conservée séparée de `main`.
 - [x] PHP limité à la ligne 8.5.x dans le workflow ; version CI fixée à PHP 8.5.14.
 - [x] Version Composer 2 explicitement demandée dans la CI.
 - [x] Version Node.js fixée dans la CI (22.23.3).
@@ -26,21 +26,26 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [x] Rapport PHPUnit JUnit publié comme artefact GitHub Actions.
 - [x] Documentation des prérequis, de l'installation et des commandes de contrôle mise à jour.
 - [x] SQLite en mémoire configuré pour PHPUnit en environnement `testing`.
-- [x] Contrôles locaux rapportés : `composer validate --strict`, exigences plateforme, PHPStan, PHP-CS-Fixer, PHPUnit (61 tests / 254 assertions, y compris ordre aléatoire) et tests DOM (11/11).
-- [x] CI GitHub Actions verte sur push pour le commit vérifié `5d1020ea719d5723b8f97fea2558fca127176a4e` (run 52851350347).
-- [x] Branche synchronisée avec `main` lors du dernier contrôle GitHub : 21 commits en avance, 0 en retard.
+- [x] Contrôles locaux exécutés : `composer validate --strict`, exigences plateforme, audit Composer, PHPStan, PHP-CS-Fixer, PHPUnit (61 tests / 254 assertions, y compris ordre aléatoire) et tests DOM (11 tests).
+- [x] Vérification Prettier des feuilles CSS et fichiers JavaScript après formatage ; revue des diffs CSS sans changement détecté hors espaces.
+- [x] Génération des routes avec `php spark routes` vérifiée ; une seule route GET `/favorites` est déclarée vers `FavoritesController::index`.
+- [x] Tests HTTP locaux non authentifiés effectués sur l'application : accueil, formulaire de signalement, routes de redirection et jeton CSRF répondent comme attendu ; `/favorites` et `/m` redirigent vers la connexion sans session.
+- [x] Configuration locale `development` vérifiée : cookies `HttpOnly` et `SameSite=Lax` ; l'absence de `Secure` et des en-têtes de production est cohérente avec les filtres conditionnés à l'environnement de production.
+- [x] CI GitHub Actions verte sur push et pull request pour le HEAD vérifié `9bca94d7686e9413832363a17aa8f3f1a6fcecd4` : runs [52854408565](https://github.com/Titiss77/Summury/actions/runs/52854408565) et [52854415213](https://github.com/Titiss77/Summury/actions/runs/52854415213).
+- [x] Dépôt local vérifié propre, sans modifications non commitées ; HEAD local et distant synchronisés sur `9bca94d7`.
+- [x] Branche comparée à `main` : 23 commits en avance et 0 en retard lors du dernier contrôle GitHub.
+- [x] Pull request [#11](https://github.com/Titiss77/Summury/pull/11) ouverte vers `main`, toujours en brouillon et non fusionnée.
 
-## Travail restant avant validation
+## Travail restant avant validation complète
 
 - [ ] Ajouter et exécuter des tests HTTP couvrant les routes publiques et privées, les redirections de session, les rôles, les erreurs et les codes de réponse.
-- [ ] Compléter les tests d'intégration des contrôleurs et modèles avec une base isolée ; en particulier les parcours favoris authentifiés.
+- [ ] Compléter les tests d'intégration des contrôleurs et modèles avec une base isolée ; en particulier les parcours favoris authentifiés (chargement, ajout, suppression, erreurs et CSRF).
 - [ ] Étendre les tests DOM aux favoris, cartes, navigation, recherche, messagerie, formulaires et maintenance.
 - [ ] Vérifier les différences SQLite / MariaDB et prévoir des tests SQL compatibles avec le moteur de production sans toucher à la base réelle.
 - [ ] Étendre progressivement PHPStan au reste de l'application et augmenter son niveau après correction des erreurs existantes.
 - [ ] Étendre progressivement PHP-CS-Fixer au code PHP restant après revue du diff de formatage.
 - [ ] Ajouter des contrôles de liens internes, routes et ressources statiques avec des assertions déterministes.
 - [ ] Déclencher un échec volontaire dans une branche de test isolée et vérifier que la CI échoue bien ; ne pas introduire cet échec dans `main`.
-- [ ] Ouvrir une pull request vers `main` et vérifier qu'un run `pull_request` est vert.
 - [ ] Configurer et vérifier la protection de `main` : pull request obligatoire, contrôle CI requis et interdiction des force-push.
 
 ## Périmètre des tests et commandes
@@ -58,22 +63,25 @@ composer test
 npm ci --ignore-scripts
 npm audit --audit-level=low
 npm run test:dom
+php spark routes
 ```
 
 La configuration PHPUnit utilise SQLite en mémoire lorsque `ENVIRONMENT=testing`. Aucun test ne doit utiliser les identifiants ni la base de production.
 
+Les contrôles HTTP locaux effectués en environnement `development` ne remplacent pas des tests d'intégration authentifiés ni une validation de la configuration de production.
+
 ## Critères de sortie
 
 - [x] Installation PHP et JavaScript reproductible à partir de leurs fichiers de verrouillage.
-- [ ] CI complète verte sur push et pull request.
+- [x] CI verte sur push et pull request pour le commit vérifié.
 - [x] Analyse PHPStan et vérification PHP-CS-Fixer exécutées sans erreur sur le périmètre initial convenu.
 - [ ] Tests unitaires, intégration, HTTP et DOM couvrant les fonctionnalités critiques.
-- [x] Audit des dépendances Composer et npm exécuté.
+- [x] Audit des dépendances Composer et npm exécuté sans vulnérabilité signalée.
 - [ ] Échec volontaire d'un test confirmé comme bloquant la CI.
 - [x] Erreurs de syntaxe PHP/JS/CSS et d'analyse statique contrôlées dans le workflow.
 - [ ] Protection de `main` configurée et vérifiée dans GitHub.
 - [x] Aucun secret ni aucune base de production utilisé par les tests de la suite actuelle.
 
-**État : socle de qualité initial installé et CI push verte ; phase non validée.**
+**État : socle de qualité installé ; contrôles locaux et CI push/PR réussis sur le HEAD vérifié. La phase 2 reste partiellement validée et ne doit pas encore être considérée comme terminée.**
 
-Ne pas fusionner ni déployer cette phase avant validation des éléments restants et examen de la CI sur une pull request.
+Ne pas fusionner ni déployer cette phase avant réalisation des contrôles restants, validation des parcours authentifiés et examen final de la pull request.
