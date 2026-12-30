@@ -23,7 +23,7 @@
     },
     "autoload": {
         "psr-4": {
-            "CodeIgniter\\": "system/"
+            "CodeIgniter\\\\": "system/"
         },
         "exclude-from-classmap": [
             "**/Database/Migrations/**",
@@ -32,11 +32,18 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\Support\\": "tests/_support/"
+            "Tests\\\\Support\\\\": "tests/_support/"
         }
     },
     "scripts": {
-        "test": "@php vendor/bin/phpunit"
+        "test": "@php vendor/bin/phpunit",
+        "analyse": "@php vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=1G",
+        "style:check": "@php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --using-cache=no",
+        "quality": [
+            "@test",
+            "@analyse",
+            "@style:check"
+        ]
     },
     "config": {
         "optimize-autoloader": true,
