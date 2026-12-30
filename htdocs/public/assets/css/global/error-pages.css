@@ -1,157 +1,282 @@
 /* Pages d’erreur — identité visuelle Summury, compatible avec les 7 palettes. */
 .error-page {
-    min-height: 100vh;
-    margin: 0;
-    padding: 28px 20px;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    color: var(--text-main);
-    background:
-        radial-gradient(ellipse at 50% 0, var(--primary-light), transparent 48%),
-        var(--bg-body);
-    font-family: var(--font-family);
+  min-height: 100vh;
+  margin: 0;
+  padding: 28px 20px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  color: var(--text-main);
+  background:
+    radial-gradient(ellipse at 50% 0, var(--primary-light), transparent 48%),
+    var(--bg-body);
+  font-family: var(--font-family);
 }
-.error-page *, .error-page *::before, .error-page *::after { box-sizing: border-box; }
-.error-shell { width: min(100%, 680px); margin: auto; }
+.error-page *,
+.error-page *::before,
+.error-page *::after {
+  box-sizing: border-box;
+}
+.error-shell {
+  width: min(100%, 680px);
+  margin: auto;
+}
 .error-brand {
-    display: inline-flex; align-items: center; gap: 10px;
-    margin: 0 0 22px 4px; color: var(--text-main);
-    font-size: 1.05rem; font-weight: 700; text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px 4px;
+  color: var(--text-main);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
 }
-.error-brand img { display: block; object-fit: contain; }
+.error-brand img {
+  display: block;
+  object-fit: contain;
+}
 .error-card {
-    padding: clamp(26px, 6vw, 58px);
-    text-align: center;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 22px;
-    box-shadow: 0 20px 60px var(--shadow-color);
+  padding: clamp(26px, 6vw, 58px);
+  text-align: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 22px;
+  box-shadow: 0 20px 60px var(--shadow-color);
 }
 .error-symbol {
-    width: 68px; height: 68px; margin: 0 auto 22px;
-    display: grid; place-items: center;
-    color: var(--primary);
-    background: var(--primary-light);
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 22px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-light);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
 }
-.error-symbol svg { width: 34px; height: 34px; }
+.error-symbol svg {
+  width: 34px;
+  height: 34px;
+}
 .error-eyebrow {
-    margin: 0 0 8px; color: var(--text-muted);
-    font-size: .76rem; font-weight: 700; letter-spacing: .12em;
-    text-transform: uppercase;
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .error-code {
-    margin: 0; color: var(--primary);
-    font-family: var(--title-font-family); font-size: clamp(3.6rem, 13vw, 6rem);
-    font-weight: 700; line-height: 1; letter-spacing: -.06em;
+  margin: 0;
+  color: var(--primary);
+  font-family: var(--title-font-family);
+  font-size: clamp(3.6rem, 13vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
 }
 .error-card h1 {
-    margin: 15px 0 10px; color: var(--text-main);
-    font-family: var(--title-font-family); font-size: clamp(1.55rem, 5vw, 2.15rem);
-    line-height: 1.2;
+  margin: 15px 0 10px;
+  color: var(--text-main);
+  font-family: var(--title-font-family);
+  font-size: clamp(1.55rem, 5vw, 2.15rem);
+  line-height: 1.2;
 }
 .error-message {
-    max-width: 470px; margin: 0 auto; color: var(--text-muted);
-    font-size: 1rem; line-height: 1.7; overflow-wrap: anywhere;
+  max-width: 470px;
+  margin: 0 auto;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 .error-details {
-    margin: 22px 0 0; padding: 13px 15px; text-align: left;
-    background: var(--bg-body); border: 1px solid var(--border-color);
-    border-radius: var(--radius-md); color: var(--text-muted);
+  margin: 22px 0 0;
+  padding: 13px 15px;
+  text-align: left;
+  background: var(--bg-body);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
 }
-.error-details summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
-.error-details pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+.error-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.error-details pre {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
 .error-actions {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
-    margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
 }
 .error-button {
-    min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
-    padding: 0 19px; border: 1px solid transparent; border-radius: var(--radius-md);
-    font: inherit; font-size: .92rem; font-weight: 650; text-decoration: none;
-    cursor: pointer; transition: transform var(--transition), background var(--transition), border-color var(--transition);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 19px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--transition),
+    background var(--transition),
+    border-color var(--transition);
 }
-.error-button:hover { transform: translateY(-1px); }
-.error-button-primary { color: #fff; background: var(--primary); }
-.error-button-primary:hover { color: #fff; filter: brightness(1.08); }
-.error-button-secondary { color: var(--text-main); background: var(--bg-body); border-color: var(--border-color); }
-.error-button-secondary:hover { border-color: var(--border-hover); }
-.error-footnote { margin: 24px 0 0; color: var(--text-subtle); font-size: .82rem; }
-.error-footer { margin-top: 18px; text-align: center; color: var(--text-subtle); font-size: .78rem; }
+.error-button:hover {
+  transform: translateY(-1px);
+}
+.error-button-primary {
+  color: #fff;
+  background: var(--primary);
+}
+.error-button-primary:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+.error-button-secondary {
+  color: var(--text-main);
+  background: var(--bg-body);
+  border-color: var(--border-color);
+}
+.error-button-secondary:hover {
+  border-color: var(--border-hover);
+}
+.error-footnote {
+  margin: 24px 0 0;
+  color: var(--text-subtle);
+  font-size: 0.82rem;
+}
+.error-footer {
+  margin-top: 18px;
+  text-align: center;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+}
 @media (max-width: 480px) {
-    .error-page { padding: 18px 12px; }
-    .error-brand { margin-left: 2px; }
-    .error-card { border-radius: 17px; }
-    .error-actions { flex-direction: column; }
-    .error-button { width: 100%; }
+  .error-page {
+    padding: 18px 12px;
+  }
+  .error-brand {
+    margin-left: 2px;
+  }
+  .error-card {
+    border-radius: 17px;
+  }
+  .error-actions {
+    flex-direction: column;
+  }
+  .error-button {
+    width: 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-    .error-button { transition: none; }
-    .error-button:hover { transform: none; }
+  .error-button {
+    transition: none;
+  }
+  .error-button:hover {
+    transform: none;
+  }
 }
 
 /* L’écran technique reste détaillé en développement, mais adopte la même palette. */
 .error-debug-page {
-    display: block;
-    min-height: 100vh;
-    padding: 0;
-    background: var(--bg-body);
-    color: var(--text-main);
+  display: block;
+  min-height: 100vh;
+  padding: 0;
+  background: var(--bg-body);
+  color: var(--text-main);
 }
 .error-debug-page .environment {
-    position: static;
-    width: 100%;
-    padding: 9px 16px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-muted);
-    font-size: .78rem;
+  position: static;
+  width: 100%;
+  padding: 9px 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.78rem;
 }
 .error-debug-page .header {
-    margin: 0;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-main);
+  margin: 0;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
 }
-.error-debug-page .header .container { padding: 28px 20px; }
+.error-debug-page .header .container {
+  padding: 28px 20px;
+}
 .error-debug-page .header h1 {
-    color: var(--text-main);
-    font-family: var(--title-font-family);
-    font-size: clamp(1.6rem, 4vw, 2.4rem);
-    font-weight: 700;
-    overflow-wrap: anywhere;
+  color: var(--text-main);
+  font-family: var(--title-font-family);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .error-debug-page .header p {
-    margin-top: 12px;
-    color: var(--text-muted);
-    font-size: 1rem;
-    line-height: 1.65;
-    overflow-wrap: anywhere;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
-.error-debug-page .container { width: min(100% - 32px, 1200px); padding: 18px 0; }
+.error-debug-page .container {
+  width: min(100% - 32px, 1200px);
+  padding: 18px 0;
+}
 .error-debug-page .source,
-.error-debug-page pre { max-width: 100%; overflow: auto; }
+.error-debug-page pre {
+  max-width: 100%;
+  overflow: auto;
+}
 .error-debug-page .tabs a:link,
 .error-debug-page .tabs a:visited {
-    color: var(--text-muted);
-    background: var(--bg-card);
-    border-color: var(--border-color);
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border-color: var(--border-color);
 }
 .error-debug-page .tabs a.active,
 .error-debug-page .tab-content {
-    color: var(--text-main);
-    background: var(--bg-card);
-    border-color: var(--border-color);
+  color: var(--text-main);
+  background: var(--bg-card);
+  border-color: var(--border-color);
 }
-.error-debug-page th { border-color: var(--border-color); }
-.error-debug-page tr:hover td { background: var(--primary-light); }
-.error-debug-page td { overflow-wrap: anywhere; }
+.error-debug-page th {
+  border-color: var(--border-color);
+}
+.error-debug-page tr:hover td {
+  background: var(--primary-light);
+}
+.error-debug-page td {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 640px) {
-    .error-debug-page .container { width: min(100% - 24px, 1200px); }
-    .error-debug-page .tabs { display: flex; flex-wrap: wrap; gap: 5px; }
-    .error-debug-page .tabs li { display: block; }
-    .error-debug-page .tabs a:link,
-    .error-debug-page .tabs a:visited { border: 1px solid var(--border-color); border-radius: 7px; }
+  .error-debug-page .container {
+    width: min(100% - 24px, 1200px);
+  }
+  .error-debug-page .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .error-debug-page .tabs li {
+    display: block;
+  }
+  .error-debug-page .tabs a:link,
+  .error-debug-page .tabs a:visited {
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+  }
 }
