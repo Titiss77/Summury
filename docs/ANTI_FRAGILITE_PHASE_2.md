@@ -11,7 +11,7 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [x] Branche dédiée créée depuis `chore/anti-fragility-phase-1`.
 - [x] PHP limité à la ligne 8.5.x dans le workflow ; version CI fixée à PHP 8.5.14.
 - [x] Version Composer 2 explicitement demandée dans la CI.
-- [x] Version Node.js fixée dans la CI (22.22.1).
+- [x] Version Node.js fixée dans la CI (22.23.3).
 - [x] Actions GitHub mises à jour vers des versions de publication précises : checkout 7.0.1, setup-php 2.41.0, setup-node 7.2.0 et upload-artifact 7.0.2.
 - [x] Workflow exécuté sur les pushes de toutes les branches et sur les pull requests vers `main`.
 - [x] Concurrence configurée pour annuler les exécutions obsolètes d'une même branche.
@@ -27,7 +27,7 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 
 ## Travail restant avant validation
 
-- [ ] Générer et versionner `htdocs/package-lock.json` à partir de `package.json`, puis remplacer l'installation npm non verrouillée par `npm ci`.
+- [ ] Générer et versionner `htdocs/package-lock.json` à partir de `package.json`, puis remplacer l'installation npm non verrouillée par `npm ci`. Depuis `htdocs/` : `npm install --package-lock-only --ignore-scripts --no-audit`, puis `npm ci --ignore-scripts` et `npm run test:dom`.
 - [ ] Activer l'audit des dépendances npm à partir du lockfile.
 - [ ] Exécuter localement `composer validate --strict`, `composer analyse`, `composer style:check`, `composer test` et les tests DOM.
 - [ ] Exécuter la CI complète sur cette branche et corriger toutes les régressions.
