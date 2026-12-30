@@ -6,7 +6,7 @@ Application web de gestion de collections et de progression (films, séries, ani
 
 - PHP 8.5.x (PHP 8.6 et supérieur sont exclus) ;
 - Composer 2 ;
-- Node.js 22.22.1 et npm pour les contrôles JavaScript/DOM ;
+- Node.js 22.23.3 et npm pour les contrôles JavaScript/DOM ;
 - MySQL/MariaDB en production (SQLite en mémoire est utilisé pour les tests) ;
 - extensions PHP utilisées par le projet : `intl`, `mbstring`, `mysqli`, `curl`, `openssl` et `pdo_sqlite` pour les tests.
 
