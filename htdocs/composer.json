@@ -4,22 +4,22 @@
     "license": "MIT",
     "type": "project",
     "require": {
-        "php": "^8.2",
+        "php": "~8.5.0",
         "ext-intl": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
-        "codeigniter4/framework": "^4.5",
-        "codeigniter4/shield": "^1.4",
+        "codeigniter4/framework": "^4.7",
+        "codeigniter4/shield": "^1.5",
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "codeigniter/coding-standard": "^1.7",
+        "codeigniter/coding-standard": "^1.9.2",
         "fakerphp/faker": "^1.24",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "kint-php/kint": "^6.0",
-        "nexusphp/cs-config": "^3.6",
-        "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "^10.5.16 || ^11.2"
+        "kint-php/kint": "^6.1",
+        "nexusphp/cs-config": "^3.29",
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^13.5.7"
     },
     "autoload": {
         "psr-4": {
@@ -42,8 +42,11 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
+        "platform-check": true,
         "platform": {
             "php": "8.5.0"
         }
-    }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
 }
