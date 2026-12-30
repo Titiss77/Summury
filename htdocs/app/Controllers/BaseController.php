@@ -36,29 +36,37 @@ abstract class BaseController extends Controller
      */
     protected function isRateLimited(int $maxAttempts, int $windowSeconds = 3600): bool
     {
-        $requestPath = null !== $this->request
-            ? (string) $this->request->getUri()->getPath()
-            : 'unknown';
+        try {
+            $requestPath = (string) $this->request->getUri()->getPath();
+            $key = 'bug-report-rate-limit-'.hash(
+                'sha256',
+                (string) $this->request->getIPAddress().'|'.$requestPath
+            );
 
-        // CodeIgniter interdit notamment les deux-points dans les clés de cache.
-        // Le suffixe est un SHA-256 hexadécimal : aucun caractère réservé ne peut y apparaître.
-        $key = 'bug-report-rate-limit-'.hash(
-            'sha256',
-            (string) $this->request->getIPAddress().'|'.$requestPath
-        );
+            $cache = service('cache');
+            $attempts = $cache->get($key);
 
-        $cache = service('cache');
-        $attempts = $cache->get($key);
+            if (null === $attempts || false === $attempts) {
+                $cache->save($key, 1, $windowSeconds);
 
-        if (null === $attempts || false === $attempts) {
-            $cache->save($key, 1, $windowSeconds);
+                return false;
+            }
+
+            $attempts = (int) $attempts + 1;
+            $cache->save($key, $attempts, $windowSeconds);
+
+            return $attempts > $maxAttempts;
+        } catch (\\Throwable $exception) {
+            // Le collecteur ne doit pas devenir indisponible parce que le cache l'est.
+            try {
+                log_message('warning', 'BugReport rate limiter indisponible : {message}', [
+                    'message' => $exception->getMessage(),
+                ]);
+            } catch (\\Throwable) {
+                error_log('BugReport rate limiter indisponible.');
+            }
 
             return false;
         }
-
-        $attempts = (int) $attempts + 1;
-        $cache->save($key, $attempts, $windowSeconds);
-
-        return $attempts > $maxAttempts;
     }
 }
