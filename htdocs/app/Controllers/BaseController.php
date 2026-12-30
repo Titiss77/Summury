@@ -59,8 +59,8 @@ abstract class BaseController extends Controller
         } catch (\Throwable $exception) {
             // Le collecteur ne doit pas devenir indisponible parce que le cache l'est.
             try {
-                log_message('warning', 'BugReport rate limiter indisponible : {message}', [
-                    'message' => $exception->getMessage(),
+                log_message('warning', 'BugReport rate limiter indisponible ({class}).', [
+                    'class' => $exception::class,
                 ]);
             } catch (\Throwable) {
                 error_log('BugReport rate limiter indisponible.');
