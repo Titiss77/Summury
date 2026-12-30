@@ -48,7 +48,7 @@
                 </svg>
             </div>
             <p class="error-eyebrow">Une petite interruption</p>
-            <p class="error-code">500</p>
+            <p class="error-code"><?= esc((string) http_response_code()) ?></p>
             <h1 id="error-title">Un imprévu est survenu.</h1>
             <p class="error-message">Summury rencontre actuellement une difficulté. Vos données ne sont pas nécessairement affectées. Réessayez dans quelques instants.</p>
             <?php if (ENVIRONMENT !== 'production') { ?>
