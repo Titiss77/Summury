@@ -10,7 +10,7 @@
     "test:dom": "node --test tests-js/dashboard-enhancements.test.cjs"
   },
   "devDependencies": {
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "prettier": "3.10.3"
   }
 }

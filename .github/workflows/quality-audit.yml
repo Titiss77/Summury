@@ -23,10 +23,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Installer PHP 8.5
-        uses: shivammathur/setup-php@2.41.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5.14'
           extensions: curl, intl, mbstring, mysqli, openssl, pdo_sqlite, sqlite3
@@ -108,15 +108,19 @@ jobs:
         run: vendor/bin/phpunit --log-junit=writable/cache/phpunit/junit.xml
 
       - name: Installer Node.js
-        uses: actions/setup-node@v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.23.3'
 
-      - name: Installer les dépendances JavaScript déclarées
+      - name: Installer les dépendances JavaScript verrouillées
         working-directory: htdocs
-        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Tester les interactions du tableau de bord dans un DOM réel
+      - name: Auditer les dépendances JavaScript
+        working-directory: htdocs
+        run: npm audit --audit-level=low
+
+      - name: Tester les interactions du tableau de bord dans jsdom
         working-directory: htdocs
         run: npm run test:dom
 
@@ -128,27 +132,12 @@ jobs:
           done
 
       - name: Vérifier la syntaxe CSS
+        working-directory: htdocs
         shell: bash
         run: |
-          find htdocs/public/assets/css -type f -name '*.css' -print0 | while IFS= read -r -d '' file; do
-            npx --yes prettier@3.10.3 --parser css "$file" > /dev/null
+          find public/assets/css -type f -name '*.css' -print0 | while IFS= read -r -d '' file; do
+            ./node_modules/.bin/prettier --parser css "$file" > /dev/null
           done
-
-      - name: Vérifier l'équilibre des blocs CSS
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          files = list(Path("htdocs/public/assets/css").rglob("*.css"))
-          errors = []
-          for path in files:
-              text = path.read_text(encoding="utf-8")
-              if text.count("{") != text.count("}"):
-                  errors.append(f"{path}: {text.count('{')} accolades ouvrantes / {text.count('}')} fermantes")
-          if errors:
-              raise SystemExit(chr(10).join(errors))
-          print(f"{len(files)} fichiers CSS contrôlés.")
-          PY
 
       - name: Vérifier le chargement des routes
         working-directory: htdocs
@@ -156,7 +145,7 @@ jobs:
 
       - name: Publier le rapport PHPUnit
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rapport-phpunit
           path: htdocs/writable/cache/phpunit/junit.xml

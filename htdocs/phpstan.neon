@@ -12,6 +12,10 @@ parameters:
 
     bootstrapFiles:
         - vendor/autoload.php
+        - system/Common.php
+        - system/Helpers/url_helper.php
+        - vendor/codeigniter4/settings/src/Helpers/setting_helper.php
+        - vendor/codeigniter4/shield/src/Helpers/auth_helper.php
 
     scanDirectories:
         - app

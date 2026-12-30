@@ -31,7 +31,7 @@ $routes->get('item/check-dispo', static fn () => redirect()->to('q'));
 // Routes protégées par session.
 $routes->group('', ['filter' => 'session'], static function (RouteCollection $routes): void {
     $routes->get('m', 'ItemController::form');
-    $routes->get('favorites', 'FavoriteController::index');
+    $routes->get('favorites', 'FavoritesController::index');
     $routes->post('favorites/(:num)', 'FavoriteController::set/$1');
     $routes->get('m/(:num)', 'ItemController::form/$1');
     $routes->post('s', 'ItemController::save');
@@ -50,7 +50,6 @@ $routes->group('', ['filter' => 'session'], static function (RouteCollection $ro
     $routes->post('rd/(:num)', 'ItemController::permanentDelete/$1');
     $routes->post('ra', 'ItemController::restoreAll');
     $routes->post('re', 'ItemController::emptyTrash');
-    $routes->get('favorites', 'FavoritesController::index');
     $routes->post('favorites/toggle', 'FavoritesController::toggle');
     $routes->get('community', 'CommunityController::index');
     $routes->get('community/u/(:num)', 'CommunityController::profile/$1');

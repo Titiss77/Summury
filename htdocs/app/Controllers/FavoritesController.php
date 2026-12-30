@@ -18,6 +18,10 @@ class FavoritesController extends BaseController
             return $this->jsonError(401, 'Connexion requise.');
         }
 
+        if (!db_connect()->tableExists('user_favorites')) {
+            return $this->jsonError(503, 'Les favoris ne sont pas encore initialisés. Exécutez les migrations.');
+        }
+
         $userId = (int) auth()->id();
         $rows = db_connect()->table('user_favorites uf')
             ->select('uf.item_id')
@@ -25,21 +29,20 @@ class FavoritesController extends BaseController
             ->where('uf.user_id', $userId)
             ->where('i.deleted_at IS NULL', null, false)
             ->groupStart()
-                ->where('i.id_user', $userId)
-                ->orGroupStart()
-                    ->where('i.id_user !=', 0)
-                    ->where('i.is_public', 1)
-                    ->where('i.id_division !=', self::PERSONAL_DIVISION_ID)
-                ->groupEnd()
+            ->where('i.id_user', $userId)
+            ->orGroupStart()
+            ->where('i.id_user !=', 0)
+            ->where('i.is_public', 1)
+            ->where('i.id_division !=', self::PERSONAL_DIVISION_ID)
+            ->groupEnd()
             ->groupEnd()
             ->get()
-            ->getResultArray()
-        ;
+            ->getResultArray();
 
         return $this->response->setJSON([
             'success' => true,
             'favorites' => array_map(
-                static fn (array $row): int => (int) $row['item_id'],
+                static fn(array $row): int => (int) $row['item_id'],
                 $rows
             ),
             'csrf_token' => csrf_hash(),
@@ -78,15 +81,14 @@ class FavoritesController extends BaseController
                 ->where('id', $itemId)
                 ->where('deleted_at IS NULL', null, false)
                 ->groupStart()
-                    ->where('id_user', $userId)
-                    ->orGroupStart()
-                        ->where('id_user !=', 0)
-                        ->where('is_public', 1)
-                        ->where('id_division !=', self::PERSONAL_DIVISION_ID)
-                    ->groupEnd()
+                ->where('id_user', $userId)
+                ->orGroupStart()
+                ->where('id_user !=', 0)
+                ->where('is_public', 1)
+                ->where('id_division !=', self::PERSONAL_DIVISION_ID)
                 ->groupEnd()
-                ->countAllResults() > 0
-            ;
+                ->groupEnd()
+                ->countAllResults() > 0;
 
             if (!$itemIsVisible) {
                 return $this->jsonError(404, 'Cette carte est introuvable ou inaccessible.');
@@ -95,8 +97,7 @@ class FavoritesController extends BaseController
             $exists = $db->table('user_favorites')
                 ->where('user_id', $userId)
                 ->where('item_id', $itemId)
-                ->countAllResults() > 0
-            ;
+                ->countAllResults() > 0;
 
             if (!$exists) {
                 $inserted = false;
@@ -117,8 +118,7 @@ class FavoritesController extends BaseController
                     $exists = $db->table('user_favorites')
                         ->where('user_id', $userId)
                         ->where('item_id', $itemId)
-                        ->countAllResults() > 0
-                    ;
+                        ->countAllResults() > 0;
 
                     if (!$exists) {
                         $error = $db->error();
@@ -136,8 +136,7 @@ class FavoritesController extends BaseController
             $deleted = $db->table('user_favorites')
                 ->where('user_id', $userId)
                 ->where('item_id', $itemId)
-                ->delete()
-            ;
+                ->delete();
 
             if (false === $deleted) {
                 $error = $db->error();
