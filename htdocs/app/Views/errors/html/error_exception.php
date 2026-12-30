@@ -5,9 +5,9 @@ use CodeIgniter\HTTP\Header;
 $errorId = uniqid('error', true);
 ?>
 <!doctype html>
-<html>
+<html lang="fr">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
 
     <title><?php echo esc($title); ?></title>
@@ -20,8 +20,8 @@ $errorCssVersion = file_exists(FCPATH.'assets/css/global/error-debug.css') ? fil
     <script>
         <?php echo file_get_contents(__DIR__.DIRECTORY_SEPARATOR.'debug.js'); ?>
     </script>
-</head>
-<body onload="init()">
+    <?php $errorPagesCssVersion = is_file(FCPATH.'assets/css/global/error-pages.css') ? (string) filemtime(FCPATH.'assets/css/global/error-pages.css') : '1'; ?>\n    <link rel="stylesheet" href="<?= esc(base_url('assets/css/global/error-pages.css?v='.$errorPagesCssVersion), 'attr') ?>">\n</head>
+<body class="error-page error-debug-page" onload="init()">
 
     <!-- Header -->
     <div class="header">
