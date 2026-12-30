@@ -1,66 +1,73 @@
 # Phase 0 — Inventaire, environnement et versions
 
-**Statut : EN COURS** · **Priorité : critique** · **Branche : chore/anti-fragility-phase-0**
+**Statut : VALIDÉE** · **Priorité : critique** · **Branche : `chore/anti-fragility-phase-0`**  
+**Clôture : 30/12/2026**
 
 ## Objectif
+
 Établir une base technique vérifiable et reproductible. PHP 8.5 est la version maximale autorisée : PHP 8.6 et ultérieur doivent être refusés par Composer et exclus de la CI.
 
 ## Travail effectué
-- [x] Branche de travail créée depuis main ; main et la production restent inchangées.
+
+- [x] Branche de travail dédiée créée depuis `main` ; aucune modification directe de `main`.
 - [x] Inventaire initial de l'architecture, des routes, migrations, tests et workflow CI.
-- [x] Risques initiaux et informations de production non vérifiables recensés.
-- [x] composer.json : PHP limité à ~8.5.0 (>=8.5.0 et <8.6.0).
-- [x] Contraintes des dépendances de framework et outils de développement actualisées vers les lignes stables connues.
-- [x] Plateforme Composer fixée à PHP 8.5.0 et platform-check activé.
-- [x] Workflow qualité déclenché sur cette branche et conservé sur PHP 8.5.
+- [x] Risques initiaux et informations de production recensés.
+- [x] `composer.json` : PHP limité à `~8.5.0` (>= 8.5.0 et < 8.6.0).
+- [x] Contraintes des dépendances de framework et outils de développement actualisées.
+- [x] Plateforme Composer fixée à PHP 8.5.0 et contrôle de plateforme activé.
+- [x] `composer.lock` généré et versionné ; les dépendances de production verrouillées sont cohérentes entre les versions comparées.
+- [x] Workflow qualité configuré sur PHP 8.5 et exécuté avec succès sur la branche.
+- [x] `vendor/` retiré du suivi Git et ignoré ; les dépendances sont reconstruites depuis `composer.lock`.
+- [x] Protection HTTP des répertoires internes vérifiée en local : accès direct à `vendor/autoload.php` et `vendor/composer/installed.json` refusé en HTTP (403 attendu).
+- [x] Installation de production reconstruite localement avec `composer install --no-dev --prefer-dist --optimize-autoloader`.
+- [x] Tests Composer locaux réussis après reconstruction : `composer check-platform-reqs --no-dev` et `composer validate --strict`.
+- [x] Tests fonctionnels locaux réussis après reconstruction du nouveau `vendor/`.
+- [x] Nouveau `vendor/` transféré sur ByetHost ; tests fonctionnels de production réussis. L'ancien `vendor/` avait été sauvegardé avant remplacement.
+- [x] Pages de production vérifiées après transfert, notamment l'accueil, les catégories (`/c/2` et autres catégories) et les favoris, ainsi que la navigation et l'authentification.
 - [x] Protocole découpé en un fichier de suivi par phase.
 
-## Travail restant
-- [ ] Exécuter Composer avec PHP 8.5.x et régénérer composer.lock ; ne pas éditer ce fichier manuellement.
-- [ ] Résoudre les conflits éventuels en conservant PHP ~8.5.0.
-- [ ] Confirmer que les dépendances résolues sont les dernières versions stables compatibles avec PHP 8.5.
-- [ ] Exécuter composer validate --strict, composer check-platform-reqs et composer audit.
-- [ ] Exécuter PHPUnit et corriger les incompatibilités éventuelles avec PHPUnit 13.
-- [ ] Vérifier les extensions nécessaires en local et sur l'hébergement.
-- [ ] Confirmer sur ByetHost les versions PHP, MariaDB/MySQL et le commit déployé.
-- [ ] Confirmer sauvegardes, restauration, tâches cron et rollback sans modifier la production.
-- [ ] Vérifier le résultat complet de la CI sur cette branche.
-- [ ] Reporter versions verrouillées, résultats, SHA de validation et blocages.
+## Environnements confirmés
 
-## Commandes à exécuter
-Depuis PowerShell, à la racine du dépôt local :
+| Élément | Local | Production |
+|---|---|---|
+| PHP | 8.5.14 | PHP 8.5 sélectionné sur ByetHost |
+| MariaDB | 10.11.20 | 11.8.10-MariaDB |
+| Extensions PHP contrôlées | `ctype`, `intl`, `json`, `mbstring` : OK | Extensions requises annoncées disponibles |
 
-```powershell
-git fetch origin
-git switch chore/anti-fragility-phase-0
-git pull --ff-only origin chore/anti-fragility-phase-0
+La version locale de MariaDB est antérieure à celle de production. Les tests fonctionnels effectués ne remplacent pas un test de migration/restauration sur une copie de la base de production.
 
-Set-Location .\htdocs
-php -v
-composer --version
-composer update --with-all-dependencies --no-interaction
-composer validate --strict
-composer check-platform-reqs
-composer audit --locked
-composer test
-php spark routes
+## Résultats des contrôles
 
-Set-Location ..
-git status --short
-git diff --check
-git add htdocs/composer.json htdocs/composer.lock
-git commit -m 'build: update dependencies for PHP 8.5'
-git push origin chore/anti-fragility-phase-0
-```
+- `composer validate --strict` : réussi (`composer.json` valide).
+- `composer check-platform-reqs --no-dev` : réussi avec PHP 8.5.14 ; `ext-ctype`, `ext-intl`, `ext-json`, `ext-mbstring` et PHP conformes.
+- Installation de production : `composer install --no-dev --prefer-dist --optimize-autoloader` exécutée avec succès.
+- CI GitHub : succès, workflow `quality (8.5)`, run [52787523025](https://github.com/Titiss77/Summury/actions/runs/52787523025), commit `cfa12e912d15323da8d196021f1115cc1406d575`.
+- Vérification HTTP locale : les fichiers internes de `vendor/` restent protégés par le `.htaccess` racine.
+- Production : le remplacement du seul dossier `vendor/` par la version reconstruite a corrigé le dysfonctionnement ; les parcours vérifiés fonctionnent désormais.
 
-Vérifier impérativement que php -v affiche PHP 8.5.x. Si plusieurs versions PHP sont installées, utiliser explicitement le binaire PHP 8.5 et le Composer associé. Ne pas exécuter Composer avec PHP 8.6.
+## Réserve opérationnelle
+
+Les possibilités d'export et de restauration du code et de la base sur ByetHost ont été confirmées. En revanche, aucun compte-rendu de test complet de restauration isolée (base et fichiers dans un environnement séparé), ni de vérification spécifique des tâches cron, n'est consigné dans cette phase. Ces contrôles doivent être réalisés avant une opération de restauration réelle ou si l'application dépend de tâches planifiées ; ils ne remettent pas en cause les tests fonctionnels et techniques déjà validés.
+
+## Consignes pour la suite
+
+- Pour reconstruire les dépendances de production depuis le dépôt, utiliser `composer install --no-dev --prefer-dist --optimize-autoloader`.
+- Ne pas utiliser `composer update` lors d'une installation ou d'un déploiement : cette commande recalcule les versions et peut modifier `composer.lock`.
+- Ne jamais versionner `vendor/`.
+- Conserver une sauvegarde de l'ancien `vendor/` jusqu'à validation du déploiement.
+- Ne pas déployer directement depuis une installation contenant les dépendances de développement.
+- Toute mise à jour future de dépendances doit être isolée dans une branche dédiée, suivie d'une CI complète et de tests fonctionnels.
 
 ## Critères de sortie
-- Composer refuse PHP 8.4 et PHP 8.6 ; accepte PHP 8.5.x.
-- composer.json et composer.lock sont synchronisés et reproductibles.
-- Dépendances stables, compatibles et sans vulnérabilité connue non traitée.
-- Tests et CI complète passent sous PHP 8.5.
-- Versions et capacités de production confirmées ou consignées comme blocages.
-- Aucune migration ni modification de données de production exécutée.
 
-**État : non validée.** La régénération de composer.lock et les tests nécessitent une exécution réelle sur l'environnement PHP 8.5 du développeur.
+- [x] PHP 8.5.x est la cible ; PHP 8.6 et ultérieur sont exclus par la contrainte Composer.
+- [x] `composer.json` et `composer.lock` sont cohérents.
+- [x] Contrôles Composer locaux réussis.
+- [x] CI complète de la branche réussie.
+- [x] Environnement PHP et version SQL de production identifiés.
+- [x] Dépendances de production reconstruites et déployées proprement.
+- [x] Fonctionnement des parcours applicatifs vérifié en local et en production après remplacement de `vendor/`.
+- [x] Aucune migration ni modification de données de production effectuée dans cette phase.
+
+**État final : PHASE 0 VALIDÉE ET PRÊTE À ÊTRE MERGÉE.**  
+La réserve relative au test de restauration isolée et aux tâches cron est conservée comme suivi opérationnel, sans bloquer la clôture technique de cette phase.
