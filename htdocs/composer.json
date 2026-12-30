@@ -23,7 +23,7 @@
     },
     "autoload": {
         "psr-4": {
-            "CodeIgniter\\\\": "system/"
+            "CodeIgniter\\": "system/"
         },
         "exclude-from-classmap": [
             "**/Database/Migrations/**",
@@ -32,7 +32,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\\\Support\\\\": "tests/_support/"
+            "Tests\\Support\\": "tests/_support/"
         }
     },
     "scripts": {
