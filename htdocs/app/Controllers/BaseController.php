@@ -56,7 +56,7 @@ abstract class BaseController extends Controller
             $cache->save($key, $attempts, $windowSeconds);
 
             return $attempts > $maxAttempts;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             // Le collecteur ne doit pas devenir indisponible parce que le cache l'est.
             try {
                 log_message('warning', 'BugReport rate limiter indisponible : {message}', [
