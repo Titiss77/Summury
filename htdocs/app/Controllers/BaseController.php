@@ -62,7 +62,7 @@ abstract class BaseController extends Controller
                 log_message('warning', 'BugReport rate limiter indisponible : {message}', [
                     'message' => $exception->getMessage(),
                 ]);
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 error_log('BugReport rate limiter indisponible.');
             }
 
