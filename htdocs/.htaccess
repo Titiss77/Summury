@@ -14,6 +14,15 @@ Options -Indexes
     Options +FollowSymlinks
     RewriteEngine On
 
+    # Bloquer les sondes automatisées visant des fichiers de configuration/build absents.
+    # Ces ressources ne sont pas utilisées par l'application.
+    RewriteRule ^(?:settings\.json|sw\.js|mix-manifest\.json|build-manifest\.json|appsettings\.json|webpack-manifest\.json)/?$ - [F,L,NC]
+
+    # Ces endpoints applicatifs acceptent exclusivement POST.
+    # Les GET/HEAD/OPTIONS de scanners sont refusés avant le démarrage de CodeIgniter.
+    RewriteCond %{REQUEST_METHOD} !POST
+    RewriteRule ^(?:o|favorites/toggle|p/(?:theme|avatar))/?$ - [F,L,NC]
+
     # Autoriser les challenges de validation SSL, bloquer les autres fichiers cachés.
     RewriteRule ^\.well-known/ - [L]
     RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
