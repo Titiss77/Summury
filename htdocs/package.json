@@ -4,7 +4,7 @@
   "description": "Outils de test et de vérification JavaScript/CSS pour Summury",
   "engines": {
     "node": "22.22.1",
-    "npm": "10.9.2"
+    "npm": ">=10 <11"
   },
   "scripts": {
     "test:dom": "node --test tests-js/dashboard-enhancements.test.cjs"
