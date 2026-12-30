@@ -38,7 +38,6 @@ git pull --ff-only origin chore/anti-fragility-phase-0
 Set-Location .\htdocs
 php -v
 composer --version
-composer validate --strict
 composer update --with-all-dependencies --no-interaction
 composer validate --strict
 composer check-platform-reqs
@@ -49,6 +48,9 @@ php spark routes
 Set-Location ..
 git status --short
 git diff --check
+git add htdocs/composer.json htdocs/composer.lock
+git commit -m 'build: update dependencies for PHP 8.5'
+git push origin chore/anti-fragility-phase-0
 ```
 
 Vérifier impérativement que php -v affiche PHP 8.5.x. Si plusieurs versions PHP sont installées, utiliser explicitement le binaire PHP 8.5 et le Composer associé. Ne pas exécuter Composer avec PHP 8.6.
