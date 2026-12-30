@@ -107,10 +107,8 @@ jobs:
         uses: actions/setup-node@v7.2.0
         with:
           node-version: '22.22.1'
-          cache: npm
-          cache-dependency-path: htdocs/package-lock.json
 
-      - name: Installer les dépendances JavaScript
+      - name: Installer les dépendances JavaScript déclarées
         working-directory: htdocs
         run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
 
