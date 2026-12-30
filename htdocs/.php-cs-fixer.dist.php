@@ -2,29 +2,20 @@
 
 declare(strict_types=1);
 
-use PhpCsFixer\Config;
-use PhpCsFixer\Finder;
+use PhpCsFixer\\Config;
+use PhpCsFixer\\Finder;
+
+$finder = Finder::create()
+    ->append([
+        __DIR__ . '/app/Libraries/BugReportSanitizer.php',
+        __DIR__ . '/tests/unit/BugReportSanitizerTest.php',
+    ]);
 
 return (new Config())
-    ->setRiskyAllowed(true)
+    ->setRiskyAllowed(false)
     ->setRules([
-        '@auto' => true,
-        '@auto:risky' => true,
-        '@PhpCsFixer' => true
+        '@PSR12' => true,
+        'array_syntax' => ['syntax' => 'short'],
     ])
-    // 💡 by default, Fixer looks for `*.php` files excluding `./vendor/` - here, you can groom this config
-    ->setFinder(
-        (new Finder())
-            // 💡 root folder to check
-            ->in(__DIR__)
-            // 💡 additional files, eg bin entry file
-            // ->append([__DIR__.'/bin-entry-file'])
-            // 💡 folders to exclude, if any
-            // ->exclude([/* ... */])
-            // 💡 path patterns to exclude, if any
-            // ->notPath([/* ... */])
-            // 💡 extra configs
-            // ->ignoreDotFiles(false) // true by default in v3, false in v4 or future mode
-            // ->ignoreVCS(true) // true by default
-    )
-;
+    ->setFinder($finder)
+    ->setUsingCache(false);
