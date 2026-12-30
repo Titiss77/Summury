@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\BugReportSanitizer;
 
 class BugController extends BaseController
 {
@@ -52,25 +53,24 @@ class BugController extends BaseController
         ];
 
         foreach ($bugs as $index => $bug) {
-            $lines[] = '## '.($index + 1).'. '.($bug['message'] ?: 'Incident sans titre');
+            $lines[] = '## '.($index + 1).'. '.self::markdownText($bug['message'] ?: 'Incident sans titre');
             $lines[] = '';
             $lines[] = '- **ID :** '.(int) $bug['id'];
-            $lines[] = '- **Type :** '.($bug['type'] ?? 'Inconnu');
-            $lines[] = '- **Sévérité :** '.($bug['severity'] ?? 'Non définie');
-            $lines[] = '- **Statut :** '.($statusLabels[$bug['status']] ?? ($bug['status'] ?? 'Inconnu'));
-            $lines[] = '- **Première occurrence :** '.($bug['created_at'] ?? 'Inconnue');
-            $lines[] = '- **Dernière occurrence :** '.($bug['last_seen_at'] ?? 'Inconnue');
+            $lines[] = '- **Type :** '.self::markdownText($bug['type'] ?? 'Inconnu');
+            $lines[] = '- **Sévérité :** '.self::markdownText($bug['severity'] ?? 'Non définie');
+            $lines[] = '- **Statut :** '.self::markdownText($statusLabels[$bug['status']] ?? ($bug['status'] ?? 'Inconnu'));
+            $lines[] = '- **Première occurrence :** '.self::markdownText($bug['created_at'] ?? 'Inconnue');
+            $lines[] = '- **Dernière occurrence :** '.self::markdownText($bug['last_seen_at'] ?? 'Inconnue');
             $lines[] = '- **Occurrences :** '.(int) ($bug['occurrences'] ?? 0);
-            $lines[] = '- **Page / méthode :** '.trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? ''));
-            $lines[] = '- **Utilisateur :** '.($bug['username'] ?? 'Identité indisponible');
-            $lines[] = '- **Adresse IP :** '.(!empty($bug['ip_address']) ? $bug['ip_address'] : 'Non renseignée');
-            $lines[] = '- **Navigateur :** '.($bug['browser'] ?? 'Non renseigné');
+            $lines[] = '- **Page / méthode :** '.self::markdownText(trim(($bug['http_method'] ?? '').' '.($bug['url'] ?? '')));
+            $lines[] = '- **Utilisateur :** '.self::markdownText($bug['username'] ?? 'Identité indisponible');
+            // Les IP et User-Agent ne sont pas exportés afin de limiter la diffusion de données personnelles.
 
             if (!empty($bug['details'])) {
-                $details = json_decode($bug['details'], true);
-                $details = is_array($details)
-                    ? json_encode($details, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-                    : (string) $bug['details'];
+                $decodedDetails = json_decode($bug['details'], true);
+                $details = is_array($decodedDetails)
+                    ? json_encode(BugReportSanitizer::sanitizeDetails($decodedDetails), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : false;
                 $lines[] = '';
                 $lines[] = '**Détails techniques :**';
                 $lines[] = '';
@@ -110,6 +110,11 @@ class BugController extends BaseController
         ]);
 
         return redirect()->back()->with('message', 'Statut du signalement mis à jour.');
+    }
+
+    private static function markdownText(string $value): string
+    {
+        return str_replace(["\r", "\n", '|', '`'], [' ', ' ', '\\|', '\\`'], trim($value));
     }
 
     private function getBugQuery($db, string $status)
