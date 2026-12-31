@@ -30,6 +30,31 @@ final class ExternalUrlGuardTest extends CIUnitTestCase
         }
     }
 
+    public function testAcceptsLocalHttpUrlsForStorageOnly(): void
+    {
+        foreach ([
+            'https://perso.local/titiss.space/htdocs/',
+            'http://localhost:8080/',
+            'http://127.0.0.1/',
+            'http://192.168.1.20/app/',
+            'http://[::1]/',
+        ] as $url) {
+            $this->assertTrue(ExternalUrlGuard::isLocalHttpUrl($url), $url);
+        }
+
+        $this->assertFalse(ExternalUrlGuard::isLocalHttpUrl('https://example.com/'));
+        $this->assertFalse(ExternalUrlGuard::isLocalHttpUrl('ftp://localhost/file'));
+        $this->assertFalse(ExternalUrlGuard::isLocalHttpUrl('https://user:password@perso.local/'));
+    }
+
+    public function testLocalUrlsAreNeverAllowedForPinnedServerRequests(): void
+    {
+        $url = 'https://perso.local/titiss.space/htdocs/';
+
+        $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl($url));
+        $this->assertNull(ExternalUrlGuard::pinnedPublicRequestOptions($url));
+    }
+
     public function testRejectsMalformedAndOversizedUrls(): void
     {
         $this->assertFalse(ExternalUrlGuard::isPublicHttpUrl('not a URL'));
