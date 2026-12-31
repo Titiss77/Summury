@@ -6,6 +6,46 @@ namespace App\Libraries;
 
 final class ExternalUrlGuard
 {
+    /**
+     * Vérifie qu'une URL HTTP(S) pointe vers une destination locale.
+     *
+     * Cette méthode autorise uniquement l'enregistrement de liens locaux.
+     * Elle ne doit jamais autoriser une requête serveur vers cette destination.
+     */
+    public static function isLocalHttpUrl(string $url): bool
+    {
+        if ('' === $url || strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        $parts = parse_url($url);
+        if (!is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        if (!in_array($scheme, ['http', 'https'], true)
+            || '' === $host
+            || isset($parts['user'])
+            || isset($parts['pass'])) {
+            return false;
+        }
+
+        $ipHost = trim($host, '[]');
+        if (false !== filter_var($ipHost, FILTER_VALIDATE_IP)) {
+            return false === filter_var(
+                $ipHost,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE,
+            );
+        }
+
+        return 'localhost' === $host
+            || str_ends_with($host, '.localhost')
+            || (bool) preg_match('/\\.(?:local|localdomain|lan|internal|intranet|test)$/i', $host);
+    }
+
     public static function isPublicHttpUrl(string $url): bool
     {
         if ('' === $url || strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL)) {
@@ -20,11 +60,6 @@ final class ExternalUrlGuard
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
         if (!in_array($scheme, ['http', 'https'], true) || '' === $host || isset($parts['user']) || isset($parts['pass'])) {
-            return false;
-        }
-
-        $port = $parts['port'] ?? null;
-        if (null !== $port && !in_array((int) $port, [80, 443], true)) {
             return false;
         }
 
