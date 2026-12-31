@@ -28,6 +28,8 @@ Thumbs.db
 *.tar.gz
 *.sql
 *.sql.gz
+/npm-audit.txt
+/phpstan-errors.txt
 
 # PHP CS Fixer configuration
 /.php-cs-fixer.php

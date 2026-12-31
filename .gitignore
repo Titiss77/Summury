@@ -3,8 +3,9 @@
 .env.*
 !.env.example
 
-# Dépendances Composer
-htdocs/vendor/
+# Dépendances Composer et Node.js
+/htdocs/vendor/
+/htdocs/node_modules/
 
 # Runtime CodeIgniter
 writable/cache/*
