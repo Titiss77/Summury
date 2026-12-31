@@ -101,6 +101,9 @@ $subCategoriesByDivision ??= [];
                     </small>
                     <div id="public-preview" class="form-help" hidden>Le titre, l’image, la description et le lien
                         seront visibles sur la carte publique. La progression peut être partagée avec cette carte.</div>
+                    <small id="local-url-notice" class="form-help" role="status" hidden>
+                        Les cartes utilisant une URL locale (par exemple un domaine .local ou localhost) restent privées.
+                    </small>
                 </div>
             </div>
         </div>
@@ -241,6 +244,53 @@ $maxLimitAttr = ($descLen > 250) ? '' : 'maxlength="250"';
 </div>
 
 <script>
+(function() {
+    const linkInput = document.getElementById('lien');
+    const imageInput = document.getElementById('img');
+    const publicCheckbox = document.getElementById('is_public');
+    const localNotice = document.getElementById('local-url-notice');
+
+    function isLocalUrl(value) {
+        if (!value.trim()) return false;
+
+        try {
+            const url = new URL(value.trim());
+            const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+
+            return host === 'localhost'
+                || host.endsWith('.localhost')
+                || /\.(local|localdomain|lan|internal|intranet|test)$/.test(host)
+                || /^(10\.|127\.|192\.168\.|169\.254\.)/.test(host)
+                || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host)
+                || host === '::1'
+                || /^f[cd][0-9a-f]{2}:/i.test(host)
+                || /^fe[89ab][0-9a-f]:/i.test(host);
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function updateLocalUrlVisibility() {
+        if (!publicCheckbox) return;
+
+        const hasLocalUrl = isLocalUrl(linkInput?.value || '')
+            || isLocalUrl(imageInput?.value || '');
+
+        if (hasLocalUrl) {
+            publicCheckbox.checked = false;
+            publicCheckbox.disabled = true;
+            if (localNotice) localNotice.hidden = false;
+        } else {
+            publicCheckbox.disabled = false;
+            if (localNotice) localNotice.hidden = true;
+        }
+    }
+
+    linkInput?.addEventListener('input', updateLocalUrlVisibility);
+    imageInput?.addEventListener('input', updateLocalUrlVisibility);
+    updateLocalUrlVisibility();
+})();
+
 (function() {
     const subCategoriesByDivision = <?php echo json_encode($subCategoriesByDivision, JSON_UNESCAPED_UNICODE); ?>;
     const divisionSelect = document.getElementById('id_division');
