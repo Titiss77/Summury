@@ -26,14 +26,15 @@ Détecter les régressions avant fusion et rendre les contrôles de qualité rep
 - [x] Rapport PHPUnit JUnit publié comme artefact GitHub Actions.
 - [x] Documentation des prérequis, de l'installation et des commandes de contrôle mise à jour.
 - [x] SQLite en mémoire configuré pour PHPUnit en environnement `testing`.
-- [x] Contrôles locaux exécutés : `composer validate --strict`, exigences plateforme, audit Composer, PHPStan, PHP-CS-Fixer, PHPUnit (61 tests / 254 assertions, y compris ordre aléatoire) et tests DOM (11 tests).
-- [x] Vérification Prettier des feuilles CSS et fichiers JavaScript après formatage ; revue des diffs CSS sans changement détecté hors espaces.
+- [x] Contrôles locaux exécutés : `composer validate --strict`, exigences plateforme, audit Composer, PHPStan, PHP-CS-Fixer et PHPUnit (61 tests / 254 assertions).
+- [x] Tests DOM exécutés après formatage : 11 tests réussis, 0 échec.
+- [x] Prettier appliqué aux 38 fichiers CSS/JS concernés ; `prettier --check` confirme que tous les fichiers respectent le format attendu.
+- [x] Diff des 38 fichiers CSS/JS vide avec `git diff --ignore-all-space` : les modifications locales observées sont limitées aux espaces/à la présentation, sans différence de contenu détectée.
+- [x] `git diff --check` ne signale aucune erreur d'espacement.
 - [x] Génération des routes avec `php spark routes` vérifiée ; une seule route GET `/favorites` est déclarée vers `FavoritesController::index`.
 - [x] Tests HTTP locaux non authentifiés effectués sur l'application : accueil, formulaire de signalement, routes de redirection et jeton CSRF répondent comme attendu ; `/favorites` et `/m` redirigent vers la connexion sans session.
 - [x] Configuration locale `development` vérifiée : cookies `HttpOnly` et `SameSite=Lax` ; l'absence de `Secure` et des en-têtes de production est cohérente avec les filtres conditionnés à l'environnement de production.
-- [x] CI GitHub Actions verte sur push et pull request pour le HEAD vérifié `9bca94d7686e9413832363a17aa8f3f1a6fcecd4` : runs [52854408565](https://github.com/Titiss77/Summury/actions/runs/52854408565) et [52854415213](https://github.com/Titiss77/Summury/actions/runs/52854415213).
-- [x] Dépôt local vérifié propre, sans modifications non commitées ; HEAD local et distant synchronisés sur `9bca94d7`.
-- [x] Branche comparée à `main` : 23 commits en avance et 0 en retard lors du dernier contrôle GitHub.
+- [x] CI GitHub Actions verte sur push et pull request pour le HEAD vérifié `f8a6b54e9239e1c294e17add8a883296f320de05` : runs [52855530390](https://github.com/Titiss77/Summury/actions/runs/52855530390) et [52855537662](https://github.com/Titiss77/Summury/actions/runs/52855537662).
 - [x] Pull request [#11](https://github.com/Titiss77/Summury/pull/11) ouverte vers `main`, toujours en brouillon et non fusionnée.
 
 ## Travail restant avant validation complète
@@ -63,6 +64,7 @@ composer test
 npm ci --ignore-scripts
 npm audit --audit-level=low
 npm run test:dom
+npx prettier --check ".\\public\\assets\\css\\**\\*.css" ".\\public\\assets\\js\\**\\*.js"
 php spark routes
 ```
 
