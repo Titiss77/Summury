@@ -133,13 +133,22 @@ class ItemController extends BaseController
                     $rawLink
                 );
                 if (preg_match('/[{}]/', $validationLink)
-                    || !ExternalUrlGuard::isPublicHttpUrl($validationLink)) {
-                    return redirect()->back()->withInput()->with('error', 'Le lien doit être une URL HTTP(S) publique valide. Vérifie aussi les marqueurs {s}, {ep}, {ep2}, {ep3} ou {ep4}.');
+                    || (!ExternalUrlGuard::isPublicHttpUrl($validationLink)
+                        && !ExternalUrlGuard::isLocalHttpUrl($validationLink))) {
+                    return redirect()->back()->withInput()->with('error', 'Le lien doit être une URL HTTP(S) publique ou locale valide. Vérifie aussi les marqueurs {s}, {ep}, {ep2}, {ep3} ou {ep4}.');
                 }
                 $data['lien'] = $rawLink;
             } else {
                 $data['lien'] = null;
             }
+
+            $hasLocalUrl = '' !== $rawLink && ExternalUrlGuard::isLocalHttpUrl(
+                str_replace(
+                    ['{ep4}', '{ep3}', '{ep2}', '{ep}', '{s}'],
+                    ['0001', '001', '01', '1', '1'],
+                    $rawLink
+                )
+            );
 
             $rawImage = $data['image'] ?? '';
             if (!is_string($rawImage)) {
@@ -147,10 +156,13 @@ class ItemController extends BaseController
             }
             if ('' !== trim($rawImage)) {
                 $rawImage = trim($rawImage);
-                if (!ExternalUrlGuard::isPublicHttpUrl($rawImage)
-                    || null === ExternalUrlGuard::pinnedPublicRequestOptions($rawImage)) {
-                    return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) valide.');
+                $isLocalImage = ExternalUrlGuard::isLocalHttpUrl($rawImage);
+                if (!$isLocalImage
+                    && (!ExternalUrlGuard::isPublicHttpUrl($rawImage)
+                        || null === ExternalUrlGuard::pinnedPublicRequestOptions($rawImage))) {
+                    return redirect()->back()->withInput()->with('error', 'L’image doit être une URL HTTP(S) publique ou locale valide.');
                 }
+                $hasLocalUrl = $hasLocalUrl || $isLocalImage;
                 $data['image'] = $rawImage;
             } elseif ('' === trim((string) $rawImage)) {
                 $data['image'] = null;
@@ -165,7 +177,9 @@ class ItemController extends BaseController
 
             $wantsPublic = $this->request->getPost('is_public');
             $data['is_public'] = $wantsPublic ? ($isSuperAdmin ? 1 : 2) : 0;
-            if (ItemModel::PERSONAL_DIVISION_ID === (int) ($data['id_division'] ?? 0)) {
+            if (ItemModel::PERSONAL_DIVISION_ID === (int) ($data['id_division'] ?? 0) || $hasLocalUrl) {
+                // Une carte qui dépend d'un serveur local ne peut pas être partagée.
+                // Cette règle est appliquée côté serveur, même si le POST force is_public.
                 $data['is_public'] = 0;
             }
 
