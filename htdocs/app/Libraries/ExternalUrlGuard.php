@@ -64,7 +64,7 @@ final class ExternalUrlGuard
         }
 
         $port = $parts['port'] ?? null;
-        if (null !== $port && !in_array((int) $port, [80, 443], true)) {
+        if (null !== $port && 80 !== (int) $port && 443 !== (int) $port) {
             return false;
         }
 
