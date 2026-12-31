@@ -63,6 +63,11 @@ final class ExternalUrlGuard
             return false;
         }
 
+        $port = $parts['port'] ?? null;
+        if (null !== $port && 80 !== (int) $port && 443 !== (int) $port) {
+            return false;
+        }
+
         $ipHost = trim($host, '[]');
         if (false !== filter_var($ipHost, FILTER_VALIDATE_IP)) {
             return false !== filter_var(
