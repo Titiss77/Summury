@@ -3,6 +3,13 @@
 <?php echo $this->section('content'); ?>
 <div class="actions-container">
     <a href="<?php echo base_url('a/sc/new'); ?>" class="btn btn-success">+ Ajouter une configuration</a>
+    <form action="<?php echo base_url('a/sc/scan'); ?>" method="post" class="php-css-cucers">
+        <?php echo csrf_field(); ?>
+        <button type="submit" class="btn btn-primary"
+            onclick="return confirm('Scanner tous les liens des cartes et ajouter uniquement les domaines manquants ? Les configurations existantes ne seront pas modifiées.');">
+            <i class="bi bi-search"></i> Scanner les liens
+        </button>
+    </form>
     <a href="<?php echo base_url('/'); ?>" onclick="return retourAuxCartes(event, this.href);"
         class="btn btn-cancel">Retour aux cartes</a>
 </div>
