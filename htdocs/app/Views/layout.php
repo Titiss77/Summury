@@ -16,7 +16,7 @@ use App\Libraries\AvatarCatalog;
     <meta property="og:url" content="<?php echo base_url(); ?>">
     <meta property="og:type" content="website">
 
-    <link rel="icon" type="image/svg+xml" href="<?php echo base_url('favicon.svg?v=1'); ?>">
+    <link rel="icon" type="image/svg+xml" href="<?php echo $appUrl('favicon.svg').'?v=1'; ?>">
 
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
@@ -94,6 +94,11 @@ use App\Libraries\AvatarCatalog;
 
     <!-- Gestion du cache des assets -->
     <?php
+    // Les ressources statiques restent sur l'origine courante, même si app.baseURL
+    // pointe vers un alias canonique différent (www / sans www).
+    $appBasePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
+    $appUrl = static fn (string $path): string => $appBasePath.'/'.ltrim($path, '/');
+
     // Feuilles de style chargées dans l'ordre de cascade attendu.
     // Chaque fichier possède sa propre version de cache : une modification
     // d'un module invalide uniquement ce fichier, sans bundle ni @import.
@@ -140,7 +145,7 @@ use App\Libraries\AvatarCatalog;
         $stylesheetVersion = is_file($stylesheetPath) ? filemtime($stylesheetPath) : '1';
         ?>
     <link rel="stylesheet"
-        href="<?php echo base_url($stylesheet.'?v='.$stylesheetVersion); ?>">
+        href="<?php echo $appUrl($stylesheet).'?v='.$stylesheetVersion; ?>">
     <?php } ?>
 
     <!-- Sécurité CSRF pour les requêtes AJAX -->
@@ -150,13 +155,13 @@ use App\Libraries\AvatarCatalog;
     <!-- Variables globales exposées pour les scripts JS -->
     <script>
     window.siteConfig = {
-        "baseUrl": "<?php echo rtrim(base_url(), '/').'/'; ?>",
-        "updateOrderUrl": "<?php echo base_url('o'); ?>",
-        "updateAvatarUrl": "<?php echo base_url('p/avatar'); ?>",
-        "updateThemeUrl": "<?php echo base_url('p/theme'); ?>",
+        "baseUrl": "<?php echo $appUrl(''); ?>",
+        "updateOrderUrl": "<?php echo $appUrl('o'); ?>",
+        "updateAvatarUrl": "<?php echo $appUrl('p/avatar'); ?>",
+        "updateThemeUrl": "<?php echo $appUrl('p/theme'); ?>",
         "isLoggedIn": <?php echo auth()->loggedIn() ? 'true' : 'false'; ?>,
-        "favoritesUrl": "<?php echo base_url('favorites'); ?>",
-        "favoriteToggleUrl": "<?php echo base_url('favorites/toggle'); ?>",
+        "favoritesUrl": "<?php echo $appUrl('favorites'); ?>",
+        "favoriteToggleUrl": "<?php echo $appUrl('favorites/toggle'); ?>",
         "csrfHeader": "<?php echo csrf_header(); ?>",
         "csrfToken": "<?php echo csrf_hash(); ?>"
     };
@@ -165,16 +170,16 @@ use App\Libraries\AvatarCatalog;
     <?php if (auth()->loggedIn()) { ?>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
     <?php } ?>
-    <script src="<?php echo base_url('assets/js/script.js?v='.$scriptJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/js/profile.js?v='.$profileJsVersion); ?>" defer></script>
-    <script src="<?php echo base_url('assets/js/categories-nav.js?v='.$categoriesNavVersion); ?>" defer></script>
+    <script src="<?php echo $appUrl('assets/js/script.js').'?v='.$scriptJsVersion; ?>" defer></script>
+    <script src="<?php echo $appUrl('assets/js/profile.js').'?v='.$profileJsVersion; ?>" defer></script>
+    <script src="<?php echo $appUrl('assets/js/categories-nav.js').'?v='.$categoriesNavVersion; ?>" defer></script>
     <?php $dashboardEnhancementsVersion = file_exists(FCPATH.'assets/js/dashboard-enhancements.js') ? filemtime(FCPATH.'assets/js/dashboard-enhancements.js') : '1'; ?>
-    <script src="<?php echo base_url('assets/js/dashboard-enhancements.js?v='.$dashboardEnhancementsVersion); ?>" defer></script>
+    <script src="<?php echo $appUrl('assets/js/dashboard-enhancements.js').'?v='.$dashboardEnhancementsVersion; ?>" defer></script>
     <?php
         if ($isFormPage) {
             $mediaAutofillVersion = file_exists(FCPATH.'assets/js/media-autofill.js') ? filemtime(FCPATH.'assets/js/media-autofill.js') : '1';
             ?>
-    <script src="<?php echo base_url('assets/js/media-autofill.js?v='.$mediaAutofillVersion); ?>" defer></script>
+    <script src="<?php echo $appUrl('assets/js/media-autofill.js').'?v='.$mediaAutofillVersion; ?>" defer></script>
     <?php } ?>
 
     <?php
