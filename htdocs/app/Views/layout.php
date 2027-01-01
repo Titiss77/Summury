@@ -228,7 +228,7 @@ use App\Libraries\AvatarCatalog;
     <header class="main-header">
         <h1>
             <a href="<?php echo base_url('/'); ?>" class="site-brand-link">
-                <img class="logo-site" src="<?php echo base_url('favicon.svg?v=1'); ?>"
+                <img class="logo-site" src="<?php echo $appUrl('favicon.svg').'?v=1'; ?>"
                     alt="<?php echo env('SITENAME'); ?> Logo" decoding="async"><?php echo env('SITENAME'); ?>
             </a>
         </h1>
@@ -660,7 +660,7 @@ use App\Libraries\AvatarCatalog;
             <div>
                 <h3
                     class="site-footer-brand">
-                    <img src="<?php echo base_url('favicon.svg?v=1'); ?>" alt="Logo" class="logo-footer">
+                    <img src="<?php echo $appUrl('favicon.svg').'?v=1'; ?>" alt="Logo" class="logo-footer">
                     <?php echo env('SITENAME'); ?>
                 </h3>
                 <p class="site-footer-description">
