@@ -49,7 +49,6 @@ class SiteConfigController extends BaseController
 
         $rules = [
             'domain' => 'required',
-            'regex_episode' => 'required',
         ];
 
         if (!$this->validate($rules)) {
@@ -80,7 +79,8 @@ class SiteConfigController extends BaseController
         }
 
         $regexEpisode = $this->request->getPost('regex_episode');
-        if (!is_string($regexEpisode) || false === @preg_match($regexEpisode, '')) {
+        $regexEpisode = is_string($regexEpisode) ? trim($regexEpisode) : '';
+        if ('' !== $regexEpisode && false === @preg_match($regexEpisode, '')) {
             return redirect()->back()->withInput()->with('error', 'L’expression régulière des épisodes est invalide.');
         }
 
@@ -123,6 +123,95 @@ class SiteConfigController extends BaseController
         cache()->delete('parsing_sites_config');
 
         return redirect()->to('a/sc')->with('message', $message);
+    }
+
+
+    /**
+     * Scanne tous les liens des cartes et ajoute les domaines absents.
+     * Les configurations existantes ne sont jamais modifiées.
+     */
+    public function scanDomains()
+    {
+        $this->checkSuperAdmin();
+
+        $links = db_connect()->table('item')
+            ->distinct()
+            ->select('lien')
+            ->where('lien IS NOT NULL', null, false)
+            ->where('lien !=', '')
+            ->get()
+            ->getResultArray();
+
+        $existing = [];
+        foreach ($this->model->findAll() as $config) {
+            $existing[strtolower(trim((string) $config['domain']))] = true;
+        }
+
+        $domains = [];
+        foreach ($links as $row) {
+            $url = trim((string) ($row['lien'] ?? ''));
+            if ('' === $url) {
+                continue;
+            }
+
+            if (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $url)) {
+                $url = 'https://' . ltrim($url, '/');
+            }
+
+            $parts = parse_url($url);
+            $host = is_array($parts) ? strtolower(rtrim((string) ($parts['host'] ?? ''), '.')) : '';
+            if ('' === $host || !preg_match('/^[a-z0-9.-]+$/i', $host)) {
+                continue;
+            }
+
+            $domains[$host] = true;
+        }
+
+        $toInsert = [];
+        foreach (array_keys($domains) as $domain) {
+            if (!isset($existing[$domain])) {
+                $toInsert[] = [
+                    'domain' => $domain,
+                    'regex_episode' => '',
+                    'indicateurs_page_invalide' => '[]',
+                    'indicateurs_lecteur' => '[]',
+                    'is_active' => 0,
+                ];
+            }
+        }
+
+        $db = db_connect();
+        $inserted = 0;
+        if ([] !== $toInsert) {
+            $db->transStart();
+            foreach ($toInsert as $config) {
+                $exists = $db->table('sites_config')
+                    ->where('domain', $config['domain'])
+                    ->countAllResults();
+                if (0 === $exists && $db->table('sites_config')->insert($config)) {
+                    ++$inserted;
+                }
+            }
+            $db->transComplete();
+
+            if (!$db->transStatus()) {
+                log_message('error', '[SiteConfig] Échec du scan des domaines.');
+                return redirect()->to('a/sc')->with('error', 'Le scan des domaines a échoué.');
+            }
+        }
+
+        $this->model->clearCache();
+        (new AuditLogModel())->logAction(
+            'Scan des domaines',
+            "Le SuperAdmin a scanné les liens et ajouté {$inserted} domaine(s) à la configuration (" . count($domains) . ' domaine(s) détecté(s)).'
+        );
+
+        return redirect()->to('a/sc')->with(
+            'message',
+            0 === $inserted
+                ? 'Scan terminé : aucun nouveau domaine à ajouter.'
+                : $inserted . ' nouveau(x) domaine(s) ajouté(s), inactif(s) par défaut.'
+        );
     }
 
     public function delete($id)
