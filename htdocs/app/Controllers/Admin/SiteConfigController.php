@@ -134,41 +134,33 @@ class SiteConfigController extends BaseController
     {
         $this->checkSuperAdmin();
 
-        $links = db_connect()->table('item')
-            ->distinct()
-            ->select('lien')
-            ->where('lien IS NOT NULL', null, false)
-            ->where('lien !=', '')
-            ->get()
-            ->getResultArray();
+        $domainExpression = "SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(lien, '://', -1), '/', 1), '?', 1)";
+
+        // Ne conserve que les domaines référencés par au moins deux cartes.
+        $domains = db_connect()->query(
+            "SELECT {$domainExpression} AS domaine, COUNT(*) AS total
+             FROM item
+             WHERE lien IS NOT NULL AND lien <> ''
+             GROUP BY domaine
+             HAVING COUNT(*) > 1
+             ORDER BY total DESC"
+        )->getResultArray();
 
         $existing = [];
         foreach ($this->model->findAll() as $config) {
             $existing[strtolower(trim((string) $config['domain']))] = true;
         }
 
-        $domains = [];
-        foreach ($links as $row) {
-            $url = trim((string) ($row['lien'] ?? ''));
-            if ('' === $url) {
-                continue;
+        $uniqueDomains = [];
+        foreach ($domains as $row) {
+            $domain = strtolower(rtrim(trim((string) ($row['domaine'] ?? '')), '.'));
+            if ('' !== $domain && preg_match('/^[a-z0-9.-]+$/i', $domain)) {
+                $uniqueDomains[$domain] = true;
             }
-
-            if (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $url)) {
-                $url = 'https://' . ltrim($url, '/');
-            }
-
-            $parts = parse_url($url);
-            $host = is_array($parts) ? strtolower(rtrim((string) ($parts['host'] ?? ''), '.')) : '';
-            if ('' === $host || !preg_match('/^[a-z0-9.-]+$/i', $host)) {
-                continue;
-            }
-
-            $domains[$host] = true;
         }
 
         $toInsert = [];
-        foreach (array_keys($domains) as $domain) {
+        foreach (array_keys($uniqueDomains) as $domain) {
             if (!isset($existing[$domain])) {
                 $toInsert[] = [
                     'domain' => $domain,
