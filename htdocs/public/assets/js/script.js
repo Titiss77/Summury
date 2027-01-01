@@ -123,7 +123,7 @@ window.retourAuxCartes = function (event, fallbackUrl) {
     const refUrl = new URL(document.referrer);
     let path = refUrl.pathname;
 
-    const base = new URL(window.siteConfig.baseUrl).pathname;
+    const base = new URL(window.siteConfig.baseUrl, window.location.origin).pathname;
     if (path.startsWith(base)) {
       path = "/" + path.substring(base.length);
     }
