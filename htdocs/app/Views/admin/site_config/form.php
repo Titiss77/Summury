@@ -33,11 +33,11 @@
                     value="<?php echo isset($config) ? esc($config['domain']) : old('domain'); ?>" required>
             </div>
             <div class="col-half">
-                <label for="regex_episode" class="form-label">Regex Épisode *</label>
+                <label for="regex_episode" class="form-label">Regex Épisode</label>
                 <input type="text" id="regex_episode" name="regex_episode" class="form-control"
                     placeholder="ex: /-(\d+)-vostfr/i"
-                    value="<?php echo isset($config) ? esc($config['regex_episode']) : old('regex_episode'); ?>"
-                    required>
+                    value="<?php echo isset($config) ? esc($config['regex_episode']) : old('regex_episode'); ?>">
+                <small class="form-help">Peut rester vide tant que le domaine est inactif.</small>
             </div>
         </div>
 
@@ -60,7 +60,7 @@
         <div class="form-group">
             <div class="form-check">
                 <input type="checkbox" id="is_active" name="is_active" class="form-check-input" value="1"
-                    <?php echo (!isset($config) || 1 == $config['is_active']) ? 'checked' : ''; ?>>
+                    <?php echo (isset($config) && 1 == $config['is_active']) ? 'checked' : ''; ?>>
                 <label for="is_active" class="form-check-label php-css-6e5w1p"
                    >Activer le parsing pour ce domaine</label>
             </div>
