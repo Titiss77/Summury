@@ -195,7 +195,7 @@ class SiteConfigController extends BaseController
         $this->model->clearCache();
         (new AuditLogModel())->logAction(
             'Scan des domaines',
-            "Le SuperAdmin a scanné les liens et ajouté {$inserted} domaine(s) à la configuration (" . count($domains) . ' domaine(s) détecté(s)).'
+            "Le SuperAdmin a scanné les liens et ajouté {$inserted} domaine(s) à la configuration (" . count($uniqueDomains) . ' domaine(s) détecté(s) avec au moins deux cartes).'
         );
 
         return redirect()->to('a/sc')->with(
