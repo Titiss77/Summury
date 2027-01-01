@@ -16,6 +16,13 @@ use App\Libraries\AvatarCatalog;
     <meta property="og:url" content="<?php echo base_url(); ?>">
     <meta property="og:type" content="website">
 
+    <?php
+    // Les ressources et appels AJAX restent sur l'origine courante, même si app.baseURL
+    // pointe vers un alias canonique différent (www / sans www).
+    $appBasePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
+    $appUrl = static fn (string $path): string => $appBasePath.'/'.ltrim($path, '/');
+    ?>
+
     <link rel="icon" type="image/svg+xml" href="<?php echo $appUrl('favicon.svg').'?v=1'; ?>">
 
     <!-- Préconnexion aux API externes pour optimiser le chargement des images -->
@@ -94,11 +101,6 @@ use App\Libraries\AvatarCatalog;
 
     <!-- Gestion du cache des assets -->
     <?php
-    // Les ressources statiques restent sur l'origine courante, même si app.baseURL
-    // pointe vers un alias canonique différent (www / sans www).
-    $appBasePath = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/');
-    $appUrl = static fn (string $path): string => $appBasePath.'/'.ltrim($path, '/');
-
     // Feuilles de style chargées dans l'ordre de cascade attendu.
     // Chaque fichier possède sa propre version de cache : une modification
     // d'un module invalide uniquement ce fichier, sans bundle ni @import.
