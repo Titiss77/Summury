@@ -38,7 +38,14 @@
             <tbody>
                 <?php foreach ($configs as $config) { ?>
                 <tr>
-                    <td><strong><?php echo esc($config['domain']); ?></strong></td>
+                    <td>
+                        <strong>
+                            <a href="<?php echo esc('https://' . $config['domain'], 'attr'); ?>"
+                                target="_blank" rel="noopener noreferrer">
+                                <?php echo esc($config['domain']); ?>
+                            </a>
+                        </strong>
+                    </td>
                     <td class="php-css-tyzxeo">
                         <?php echo esc($config['regex_episode']); ?></td>
                     <td>
