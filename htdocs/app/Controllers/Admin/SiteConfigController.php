@@ -173,8 +173,8 @@ class SiteConfigController extends BaseController
                 $toInsert[] = [
                     'domain' => $domain,
                     'regex_episode' => '',
-                    'indicateurs_page_invalide' => '[]',
-                    'indicateurs_lecteur' => '[]',
+                    'indicateurs_page_invalide' => '',
+                    'indicateurs_lecteur' => '',
                     'is_active' => 0,
                 ];
             }
