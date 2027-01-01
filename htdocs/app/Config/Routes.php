@@ -164,6 +164,7 @@ $routes->group('a/sc', ['filter' => 'group:superadmin'], static function ($route
     $routes->get('new', 'Admin\SiteConfigController::form');
     $routes->get('(:num)', 'Admin\SiteConfigController::form/$1');
     $routes->post('save', 'Admin\SiteConfigController::save');
+    $routes->post('scan', 'Admin\SiteConfigController::scanDomains');
     $routes->post('delete/(:num)', 'Admin\SiteConfigController::delete/$1');
 });
 
