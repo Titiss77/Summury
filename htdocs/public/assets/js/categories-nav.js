@@ -45,10 +45,10 @@
   }
 
   function normalizeCategoryUrl(rawUrl) {
-    const parsed = new URL(rawUrl, window.location.origin);
-    parsed.search = "";
-    parsed.hash = "";
-    return parsed.toString();
+    const parsed = new URL(rawUrl, window.location.href);
+    // Les URLs de catégories sont internes : conserver le chemin, mais toujours
+    // utiliser l'origine de la page pour éviter les prévols CORS entre alias.
+    return `${parsed.pathname}${parsed.search}`;
   }
 
   function getCachedHtml(key) {
