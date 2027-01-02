@@ -397,8 +397,7 @@ use App\Libraries\AvatarCatalog;
                     <div class="profile-dropdown-group">
                         <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-item" role="menuitem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
-                                viewBox="0 0 16 16">
-                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+                                viewBox="0 0 16 16">                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
                                 <path fill-rule="evenodd"
                                     d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
                             </svg>
@@ -797,8 +796,7 @@ use App\Libraries\AvatarCatalog;
             return !!error && (
                 error.name === 'AbortError' ||
                 error.code === 20
-            );
-        }
+            );        }
 
         function report(type, message, extra) {
             message = String(message || '').trim().slice(0, 500);
@@ -883,10 +881,33 @@ use App\Libraries\AvatarCatalog;
             var resourcePath = safePath(resource);
             if (!resourcePath) return;
 
-            report('resource', 'Échec de chargement de la ressource ' + tag + ' : ' + resourcePath, {
+            // L'événement "error" ne donne pas le statut HTTP. Resource Timing
+            // fournit toutefois des indices lorsqu'une entrée a été créée.
+            var timing = null;
+            try {
+                var entries = performance.getEntriesByName(resource, 'resource');
+                if (entries.length) timing = entries[entries.length - 1];
+            } catch (_) {}
+
+            var resourceDetails = {
                 source: resourcePath,
-                resource_type: tag
-            });
+                resource_type: tag,
+                resource_status: timing && typeof timing.responseStatus === 'number'
+                    ? timing.responseStatus : null,
+                duration_ms: timing ? Math.round(timing.duration) : null,
+                transfer_size: timing && typeof timing.transferSize === 'number'
+                    ? timing.transferSize : null,
+                encoded_body_size: timing && typeof timing.encodedBodySize === 'number'
+                    ? timing.encodedBodySize : null,
+                initiator_type: timing && timing.initiatorType ? String(timing.initiatorType).slice(0, 40) : null,
+                next_hop_protocol: timing && timing.nextHopProtocol ? String(timing.nextHopProtocol).slice(0, 30) : null,
+                online: typeof navigator.onLine === 'boolean' ? navigator.onLine : null,
+                effective_type: navigator.connection && navigator.connection.effectiveType
+                    ? String(navigator.connection.effectiveType).slice(0, 20) : null,
+                visibility_state: document.visibilityState || null
+            };
+
+            report('resource', 'Échec de chargement de la ressource ' + tag + ' : ' + resourcePath, resourceDetails);
         }, true);
 
         // Promesses rejetées sans gestionnaire.
