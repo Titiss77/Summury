@@ -87,6 +87,21 @@ class BugReportController extends BaseController
                 'column' => max(0, (int) ($payload['column'] ?? 0)),
                 'stack' => mb_substr((string) ($payload['stack'] ?? ''), 0, 6000),
                 'browser_url' => mb_substr((string) ($payload['page'] ?? ''), 0, 2000),
+                'status' => isset($payload['status']) && is_numeric($payload['status'])
+                    ? max(0, (int) $payload['status']) : null,
+                'resource_status' => isset($payload['resource_status']) && is_numeric($payload['resource_status'])
+                    ? max(0, (int) $payload['resource_status']) : null,
+                'duration_ms' => isset($payload['duration_ms']) && is_numeric($payload['duration_ms'])
+                    ? max(0, (int) $payload['duration_ms']) : null,
+                'transfer_size' => isset($payload['transfer_size']) && is_numeric($payload['transfer_size'])
+                    ? max(0, (int) $payload['transfer_size']) : null,
+                'encoded_body_size' => isset($payload['encoded_body_size']) && is_numeric($payload['encoded_body_size'])
+                    ? max(0, (int) $payload['encoded_body_size']) : null,
+                'initiator_type' => mb_substr((string) ($payload['initiator_type'] ?? ''), 0, 40),
+                'next_hop_protocol' => mb_substr((string) ($payload['next_hop_protocol'] ?? ''), 0, 30),
+                'online' => isset($payload['online']) ? (bool) $payload['online'] : null,
+                'effective_type' => mb_substr((string) ($payload['effective_type'] ?? ''), 0, 20),
+                'visibility_state' => mb_substr((string) ($payload['visibility_state'] ?? ''), 0, 20),
             ],
             $this->request
         );
