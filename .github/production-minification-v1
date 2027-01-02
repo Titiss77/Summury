@@ -1,0 +1,1 @@
+Version 1 : le premier paquet de déploiement inclut tous les fichiers CSS et JavaScript publics minifiés. Les paquets suivants ne contiennent que les fichiers modifiés.
