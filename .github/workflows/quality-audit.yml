@@ -152,7 +152,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-
   production-package:
     name: Préparer le ZIP de déploiement production
     needs: quality
@@ -195,54 +194,16 @@ jobs:
             git diff --name-only --diff-filter=ACMRT "$BASE_SHA" "$HEAD_SHA" -- htdocs/
           )
 
-          # Premier déploiement avec ce mécanisme : inclure tous les assets
-          # CSS/JS pour que l'installation existante soit entièrement minifiée.
-          # Les pushes suivants ne contiendront que les fichiers réellement modifiés.
+          # Le premier paquet initialise la production avec tous les assets minifiés.
+          # Ensuite, seuls les fichiers modifiés sont ajoutés au ZIP.
           if ! git cat-file -e "$BASE_SHA:.github/production-minification-v1" 2>/dev/null; then
             mapfile -t initial_assets < <(
-              git ls-files htdocs/public/assets | grep -E '\\.(css|js)
-            [[ -f "$file" ]] || continue
-            relative="${file#htdocs/}"
-            destination="$STAGING/$relative"
-            mkdir -p "$(dirname "$destination")"
-
-            case "$file" in
-              *.css|*.js)
-                esbuild "$file" --minify --outfile="$destination"
-                ;;
-              *)
-                cp "$file" "$destination"
-                ;;
-            esac
-          done
-
-          deleted_file="$STAGING/.deploy-deletions.txt"
-          git diff --name-only --diff-filter=D "$BASE_SHA" "$HEAD_SHA" -- htdocs/ |
-            sed 's#^htdocs/##' > "$deleted_file"
-
-          if [[ ! -s "$deleted_file" ]]; then
-            rm -f "$deleted_file"
-          fi
-
-          if [[ -z "$(find "$STAGING" -type f -print -quit)" ]]; then
-            echo "Aucun fichier de htdocs à déployer pour ce push."
-            echo "has_files=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "Fichiers préparés :"
-          find "$STAGING" -type f -printf '%P\n' | sort
-          echo "has_files=true" >> "$GITHUB_OUTPUT"
-
-      - name: Publier le ZIP de déploiement
-        if: steps.package.outputs.has_files == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: summury-production-${{ github.sha }}
-          path: ${{ runner.temp }}/summury-production/
-          if-no-files-found: error
-          retention-days: 14
- || true
+              git ls-files htdocs/public/assets |
+                while IFS= read -r asset; do
+                  case "$asset" in
+                    *.css|*.js) printf '%s\\n' "$asset" ;;
+                  esac
+                done
             )
             changed_files+=("${initial_assets[@]}")
           fi
@@ -266,7 +227,6 @@ jobs:
           deleted_file="$STAGING/.deploy-deletions.txt"
           git diff --name-only --diff-filter=D "$BASE_SHA" "$HEAD_SHA" -- htdocs/ |
             sed 's#^htdocs/##' > "$deleted_file"
-
           if [[ ! -s "$deleted_file" ]]; then
             rm -f "$deleted_file"
           fi
@@ -278,7 +238,7 @@ jobs:
           fi
 
           echo "Fichiers préparés :"
-          find "$STAGING" -type f -printf '%P\n' | sort
+          find "$STAGING" -type f -printf '%P\\n' | sort
           echo "has_files=true" >> "$GITHUB_OUTPUT"
 
       - name: Publier le ZIP de déploiement
@@ -289,3 +249,4 @@ jobs:
           path: ${{ runner.temp }}/summury-production/
           if-no-files-found: error
           retention-days: 14
+
