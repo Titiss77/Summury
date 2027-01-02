@@ -397,8 +397,7 @@ use App\Libraries\AvatarCatalog;
                     <div class="profile-dropdown-group">
                         <a href="<?php echo base_url('p'); ?>" class="profile-dropdown-item" role="menuitem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor"
-                                viewBox="0 0 16 16">                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
-                                <path fill-rule="evenodd"
+                                viewBox="0 0 16 16">                                <path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />                                <path fill-rule="evenodd"
                                     d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1" />
                             </svg>
                             <span>Mon profil</span>
@@ -797,7 +796,6 @@ use App\Libraries\AvatarCatalog;
                 error.name === 'AbortError' ||
                 error.code === 20
             );        }
-
         function report(type, message, extra) {
             message = String(message || '').trim().slice(0, 500);
             if (!message || pageReportCount >= maxReportsPerPage) return;
@@ -931,7 +929,7 @@ use App\Libraries\AvatarCatalog;
 
                 return nativeFetch.apply(window, arguments).then(function (response) {
                     var path = safePath(requestUrl);
-                    if (response.status >= 500 && path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
+                    if (response.status >= 400 && path !== safePath(endpoint) && path !== safePath(csrfEndpoint)) {
                         report('http', 'Réponse HTTP ' + response.status + ' sur ' + path, {
                             source: path,
                             status: response.status
@@ -973,7 +971,7 @@ use App\Libraries\AvatarCatalog;
                     var path = safePath(xhr.__bugReportUrl || '');
                     if (path === safePath(endpoint) || path === safePath(csrfEndpoint)) return;
 
-                    if (xhr.status >= 500) {
+                    if (xhr.status >= 400) {
                         report('http', 'Réponse HTTP ' + xhr.status + ' sur ' + path, {
                             source: path,
                             status: xhr.status
