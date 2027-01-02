@@ -201,7 +201,7 @@ jobs:
               git ls-files htdocs/public/assets |
                 while IFS= read -r asset; do
                   case "$asset" in
-                    *.css|*.js) printf '%s\\n' "$asset" ;;
+                    *.css|*.js) printf '%s\n' "$asset" ;;
                   esac
                 done
             )
@@ -238,7 +238,7 @@ jobs:
           fi
 
           echo "Fichiers préparés :"
-          find "$STAGING" -type f -printf '%P\\n' | sort
+          find "$STAGING" -type f -printf '%P\n' | sort
           echo "has_files=true" >> "$GITHUB_OUTPUT"
 
       - name: Publier le ZIP de déploiement
